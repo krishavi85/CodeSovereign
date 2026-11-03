@@ -1,0 +1,9 @@
+{
+  "name": "@codesovereign/agent-core",
+  "version": "0.1.0",
+  "description": "Shared infrastructure for SovereignClaw and SovereignMind: provider, tools, permissions, storage contracts, run loop, local API. Holds no agent state; each runtime passes its own data directory.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "index.js",
+  "engines": { "node": ">=24" }
+}

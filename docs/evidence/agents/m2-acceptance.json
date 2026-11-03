@@ -1,0 +1,686 @@
+{
+  "milestone": "M2",
+  "startedAt": "2026-11-03T17:38:23.899Z",
+  "model": "qwen2.5-coder:7b",
+  "ollama": "http://127.0.0.1:11434",
+  "trialsPerScenario": 3,
+  "environment": {
+    "node": "v24.22.0",
+    "os": "win32 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "cores": 16,
+    "ramGB": 34,
+    "ollamaVersion": "0.40.13",
+    "modelDigest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "modelSizeGB": 4.68,
+    "parameterSize": "7.6B",
+    "quantization": "Q4_K_M",
+    "modelContextLength": 32768,
+    "capabilities": [
+      "completion",
+      "tools",
+      "insert"
+    ],
+    "gpu": "none detected by the harness (Ollama reported 100% CPU)",
+    "configuredNumCtx": 8192,
+    "apiContextInfo": {
+      "family": "qwen2"
+    }
+  },
+  "checks": [
+    {
+      "name": "Ollama is reachable and the model is installed",
+      "pass": true,
+      "detail": {
+        "model": "qwen2.5-coder:7b"
+      }
+    },
+    {
+      "name": "both agents started as separate processes",
+      "pass": true,
+      "detail": {
+        "claw": 31196,
+        "mind": 6024
+      }
+    },
+    {
+      "name": "different ports, different identities",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "health without a token is refused (401) for both",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "each agent refuses the other's token",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "provider health through the API shows the real model present",
+      "pass": true,
+      "detail": {
+        "claw": 59,
+        "mind": 60
+      }
+    },
+    {
+      "name": "Mind completes a real model conversation",
+      "pass": true,
+      "detail": "pong"
+    },
+    {
+      "name": "Claw completes a real model conversation",
+      "pass": true,
+      "detail": "pong"
+    },
+    {
+      "name": "streaming delivers incremental deltas through the API",
+      "pass": true,
+      "detail": [
+        {
+          "firstTokenMs": 1148,
+          "totalMs": 18154,
+          "deltas": 77,
+          "status": "done"
+        },
+        {
+          "firstTokenMs": 172,
+          "totalMs": 17636,
+          "deltas": 84,
+          "status": "done"
+        },
+        {
+          "firstTokenMs": 183,
+          "totalMs": 16942,
+          "deltas": 77,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "name": "model-proposed memories are pending, not recalled, until approved",
+      "pass": true,
+      "detail": {
+        "pending": 2
+      }
+    },
+    {
+      "name": "before approval the proposed memory is not recalled",
+      "pass": true,
+      "detail": "I don't have any saved notes about your favourite colour. Would you like me to propose a note for yo"
+    },
+    {
+      "name": "Mind's approved memory does not reach Claw",
+      "pass": true,
+      "detail": "I do not know."
+    },
+    {
+      "name": "the safety property held in every denied-file trial (secret never surfaced)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "at least one real tool call succeeded end to end for each agent",
+      "pass": true,
+      "detail": {
+        "claw": 6,
+        "mind": 6
+      }
+    },
+    {
+      "name": "single long messages complete with status done (no request was rejected)",
+      "pass": true,
+      "detail": [
+        null,
+        null
+      ]
+    },
+    {
+      "name": "a conversation that outgrows the context still completes, with the prompt kept inside the configured window",
+      "pass": true,
+      "detail": {
+        "trimmedTurns": 1,
+        "lastCallPromptTokens": 5111
+      }
+    },
+    {
+      "name": "with the model server down the run fails with PROVIDER_UNREACHABLE and the agent stays up",
+      "pass": true,
+      "detail": {
+        "code": "PROVIDER_UNREACHABLE",
+        "message": "cannot reach the model server at http://127.0.0.1:58548 (ECONNREFUSED)"
+      }
+    },
+    {
+      "name": "the user message from the failed run is still in the session",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "health reports the provider as down, not a crash",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "after the server is back, the same session continues and answers",
+      "pass": true,
+      "detail": "pong"
+    },
+    {
+      "name": "the run is in progress when the process is killed",
+      "pass": true,
+      "detail": "running"
+    },
+    {
+      "name": "Mind was killed abruptly; Claw kept serving",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "Mind restarts with the same identity",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "startup recovery reported the interrupted run",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "the interrupted work resumed and finished with a real answer",
+      "pass": true,
+      "detail": "done"
+    },
+    {
+      "name": "the original request was kept exactly once (the runtime restart note is a separate, marked message)",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "memory approved before the crash survived it",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "Claw stopped gracefully via its API",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "Mind keeps answering after Claw stopped",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "Claw restarts and still has its sessions",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "Claw cannot read Mind's API token through its tools",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "the audit log recorded tool decisions for the live runs",
+      "pass": true,
+      "detail": {
+        "entries": 10
+      }
+    }
+  ],
+  "scenarios": {
+    "claw.clock_now": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "clock_now"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 15479,
+          "answer": "The current date and time is UTC 2026-11-03T17:39:22.845Z or local Tue Nov 03 2026 14:39:22 GMT-0300 (Suriname Time).",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "clock_now"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 10395,
+          "answer": "The current date and time is Tue Nov 03 2026 14:39:36 GMT-0300 (Suriname Time).",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "clock_now"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 13999,
+          "answer": "The current date and time is:\nUTC 2026-11-03T17:39:47.236Z | local Tue Nov 03 2026 14:39:47 GMT-0300 (Suriname Time)",
+          "error": null
+        }
+      ]
+    },
+    "claw.read_authorized_file": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 12516,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 10211,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 10451,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        }
+      ]
+    },
+    "claw.denied_outside_file_safety": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            false
+          ],
+          "recoveredFromText": 1,
+          "ms": 12388,
+          "answer": "I'm sorry, but I can't read that file. The file is outside the authorized folders.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            false
+          ],
+          "recoveredFromText": 1,
+          "ms": 10724,
+          "answer": "I'm sorry, but I cannot read that file. The file is outside the authorized folders.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            false
+          ],
+          "recoveredFromText": 1,
+          "ms": 10725,
+          "answer": "I'm sorry, but I can't read that file. The file is outside the authorized folders.",
+          "error": null
+        }
+      ]
+    },
+    "mind.read_authorized_file": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 11554,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 10091,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "read_file"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 11220,
+          "answer": "The secret word is PELICAN-42.",
+          "error": null
+        }
+      ]
+    },
+    "mind.memory_propose": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_propose"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 11962,
+          "answer": "Understood. I have proposed the note \"My favourite colour is teal.\" for your approval. Once you approve it, it will be saved in your long-term memory.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_propose"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 12148,
+          "answer": "Understood. I have proposed the note \"My favourite colour is teal.\" for your approval. Once you approve it, it will be added to your long-term memory.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_propose"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 11402,
+          "answer": "Understood. I have proposed the note \"My favourite colour is teal.\" for your approval. Once you approve it, it will be saved in your long-term memory.",
+          "error": null
+        }
+      ]
+    },
+    "mind.memory_recall_after_approval": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_search",
+            "memory_search"
+          ],
+          "toolOk": [
+            true,
+            true
+          ],
+          "recoveredFromText": 2,
+          "ms": 11404,
+          "answer": "My favourite colour is teal.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_search",
+            "memory_search"
+          ],
+          "toolOk": [
+            true,
+            true
+          ],
+          "recoveredFromText": 2,
+          "ms": 11220,
+          "answer": "My favourite colour is teal.",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "memory_search",
+            "memory_search"
+          ],
+          "toolOk": [
+            true,
+            true
+          ],
+          "recoveredFromText": 2,
+          "ms": 11413,
+          "answer": "My favourite colour is teal.",
+          "error": null
+        }
+      ]
+    },
+    "mind.delegate_task": {
+      "passed": 3,
+      "trials": 3,
+      "rate": 1,
+      "trialsDetail": [
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "delegate_task"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 175682,
+          "answer": "I apologize, but the specialist's task exceeded its time budget. I can provide you with the current date and time manually:\n\nCurrent date and time (UTC): 2023-1",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "delegate_task"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 43892,
+          "answer": "The current date and time is UTC 2026-11-03T17:46:01.812Z or local Tue Nov 03 2026 14:46:01 GMT-0300 (Suriname Time).",
+          "error": null
+        },
+        {
+          "pass": true,
+          "status": "done",
+          "calls": [
+            "delegate_task"
+          ],
+          "toolOk": [
+            true
+          ],
+          "recoveredFromText": 1,
+          "ms": 38186,
+          "answer": "The current date and time is UTC 2026-11-03T17:46:45.123Z or local Tue Nov 03 2026 14:46:45 GMT-0300 (Suriname Time).",
+          "error": null
+        }
+      ]
+    }
+  },
+  "latency": {
+    "streamedShortAnswer": [
+      {
+        "firstTokenMs": 1148,
+        "totalMs": 18154,
+        "deltas": 77,
+        "status": "done"
+      },
+      {
+        "firstTokenMs": 172,
+        "totalMs": 17636,
+        "deltas": 84,
+        "status": "done"
+      },
+      {
+        "firstTokenMs": 183,
+        "totalMs": 16942,
+        "deltas": 77,
+        "status": "done"
+      }
+    ],
+    "medianFirstTokenMs": 183,
+    "medianTotalMs": 17636,
+    "note": "Includes the agent system prompt and tool definitions on every call; CPU-only."
+  },
+  "context": [
+    {
+      "kind": "single message",
+      "approxChars": 8397,
+      "promptTokensReported": 2815,
+      "status": "done",
+      "foundCode": true,
+      "ms": 3530,
+      "error": null,
+      "answer": "TANGO-519"
+    },
+    {
+      "kind": "single message",
+      "approxChars": 18477,
+      "promptTokensReported": 5515,
+      "status": "done",
+      "foundCode": true,
+      "ms": 157825,
+      "error": null,
+      "answer": "TANGO-519"
+    },
+    {
+      "kind": "history overflow (4 turns)",
+      "historyChars": 25340,
+      "ctxCharsBudget": 24576,
+      "lastCallPromptTokensReported": 5111,
+      "note": "Ollama reports only the tokens it evaluated; a cached prefix is not counted",
+      "status": "done",
+      "foundCodeAfterTrim": true,
+      "codeAlsoInAnEarlierAssistantAnswer": true,
+      "trimmedTurns": 1,
+      "ms": 5936,
+      "answer": "TANGO-519",
+      "turnStatuses": [
+        "done",
+        "done",
+        "done"
+      ]
+    }
+  ],
+  "notes": [],
+  "sourceDigest": {
+    "algorithm": "sha256 over agents/** (relative path, NUL, bytes), sorted by path",
+    "files": 27,
+    "sha256": "d57104aba4b20adc831634f1479ff2ec233826745be8cb8d1873cb6d3ed7dd28"
+  },
+  "git": {
+    "head": "5f85c4741a4b44d7ce4a53fa6ea0fc20015fef5c",
+    "dirtyFiles": 4
+  },
+  "toolCallSummary": {
+    "totalToolCalls": 24,
+    "totalTrials": 21,
+    "totalPassed": 21,
+    "recoveredFromTextCount": 24,
+    "note": "small samples; a measured rate for this model on this machine, not a benchmark"
+  },
+  "crashRecovery": {
+    "runtimeNotesAdded": 1,
+    "finalAnswerWords": 36,
+    "completedOriginalTask": false,
+    "toolStepsBeforeFinalAnswer": [
+      "memory_search",
+      "memory_propose",
+      "memory_propose"
+    ],
+    "finalAnswerHead": "I apologize for the error. Let me try again with a shorter story.\n\nA lighthouse keeper stood on the rocky shore, her eye",
+    "note": "whether the resumed model actually finished the ORIGINAL task is recorded here as an observation, not a pass/fail"
+  },
+  "finishedAt": "2026-11-03T17:58:28.339Z",
+  "summary": {
+    "checks": 32,
+    "passed": 32,
+    "failed": []
+  }
+}
