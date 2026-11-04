@@ -45,8 +45,9 @@ Model `qwen2.5:7b-instruct` (Ollama 0.40.13, CPU only, `num_ctx` 4096, registry 
 | Keyword only | 1.00 | **0.13** | 0/10 |
 | Hashing embeddings + keyword (default) | 1.00 | **0.13** | 0/10 |
 | Ollama `qwen2.5:7b-instruct` as embedder | not available | not available | – |
+| **Ollama `nomic-embed-text` (274 MB, download approved) + keyword** | 1.00 | **0.60** (recall@3 1.00, MRR 0.79) | **3/10** |
 
-**Honest result: the default embedder adds nothing over keywords on paraphrases.** It is lexical. The installed chat model cannot be used as an embedder (Ollama answers HTTP 501), so the search correctly fell back to keywords and reported the failure. The semantic path is implemented and tested against a stand-in, but **real semantic recall is not demonstrated** because no embedding model is installed and I was told not to download any without approval. A small embedding model (for example `nomic-embed-text`) is the obvious next step; run `M3_EMBED_MODEL=<name> node agents/eval-m3b.js` with `M3_SECTIONS=retrieval` to measure it.
+**Honest result.** The default embedder adds nothing over keywords on paraphrases; it is lexical. The installed chat model cannot embed (HTTP 501), so search fell back to keywords and said so. After the download was approved, `nomic-embed-text` was measured (`M3_EMBED_MODEL=nomic-embed-text M3_SECTIONS=retrieval node agents/eval-m3b.js`, evidence `m3b-retrieval-nomic-embed-text.json`): paraphrase recall@1 rose from 0.13 to **0.60**, and the right note is in the top 3 for all 15 paraphrases. The cost: **3 of 10 unanswerable questions now get a (wrong) note back**, where keyword and hashing return none. Indexing 30 notes took 5.6 s; a query takes ~74 ms. The abstention threshold was **not tuned** to hide this. Treat embedding recall as a good candidate list, not proof that a returned note answers the question; recalled notes are labelled data, and a threshold sweep on a larger set is the next step. The benchmark is small (15 paraphrases, 10 negatives, one embedding model). This run covered retrieval only; the 16/17 model-scenario evidence is unchanged. (The first run overwrote that file with a 0/0 result; I restored it from git before committing.)
 
 ### 3.2 The one failed trial, kept
 
@@ -68,7 +69,7 @@ Model `qwen2.5:7b-instruct` (Ollama 0.40.13, CPU only, `num_ctx` 4096, registry 
 
 ## 6. Limitations
 
-* No semantic retrieval is demonstrated (3.1). The hashing embedder is a fuzzy keyword matcher.
+* Semantic retrieval is shown only on a small benchmark with one embedding model (3.1), with 3/10 false answers to unanswerable questions. The default hashing embedder is a fuzzy keyword matcher, so semantic search is opt-in via `config.memory.embedder`.
 * Memory holds at most 2000 notes of 500 characters; there is no summarisation, no consolidation of related notes, no automatic recall injected before a task (the model must call `memory_search`).
 * Skill evaluation graders are mechanical; they cannot judge answer quality. Samples are small and the verdict is advice.
 * Skill text is only guidance read through `skill_view`; the runtime does not yet narrow a run's tools while a skill is in use.
