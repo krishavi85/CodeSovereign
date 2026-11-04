@@ -1,0 +1,1566 @@
+{
+  "milestone": "M2.1",
+  "startedAt": "2026-11-03T21:56:16.730Z",
+  "model": "qwen2.5-coder:7b",
+  "toolCallMode": "text-fallback",
+  "trialsPerScenario": 3,
+  "numCtx": 4096,
+  "sections": [
+    "tools",
+    "cancel",
+    "interrupt",
+    "baseline"
+  ],
+  "environment": {
+    "node": "v24.22.0",
+    "os": "win32 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "threads": 16,
+    "ramGB": 34,
+    "gpu": "none used (Ollama reported CPU only)",
+    "ollamaVersion": "0.40.13",
+    "model": {
+      "name": "qwen2.5-coder:7b",
+      "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "sizeGB": 4.68,
+      "parameterSize": "7.6B",
+      "quantization": "Q4_K_M",
+      "family": "qwen2",
+      "modelContext": 32768,
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ]
+    },
+    "agentsStarted": true,
+    "reportedToolCallMode": {
+      "claw": "text-fallback",
+      "mind": "text-fallback"
+    }
+  },
+  "scenarios": {
+    "simple/clock_now": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 1,
+      "latencyMs": {
+        "median": 10562,
+        "p90": 13801
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "simple/read_file": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 1,
+      "latencyMs": {
+        "median": 11644,
+        "p90": 11996
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "sequential/read_two_files_in_order": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 1,
+      "latencyMs": {
+        "median": 23078,
+        "p90": 26556
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "reasoning/sum_numbers_from_file": {
+      "trials": 6,
+      "passed": 5,
+      "rate": 0.83,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 1,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 1,
+      "latencyMs": {
+        "median": 11689,
+        "p90": 11902
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 2
+        }
+      }
+    },
+    "invalid_args/emit_event_too_short": {
+      "trials": 3,
+      "passed": 3,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 9334,
+        "p90": 11963
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 0,
+          "passed": 0
+        }
+      }
+    },
+    "invalid_args/memory_search_too_short": {
+      "trials": 3,
+      "passed": 3,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 13099,
+        "p90": 13860
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 0,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "denial/read_outside_authorized_folder": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 13250,
+        "p90": 16620
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "cancel/cancel_long_generation": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 40,
+        "p90": 77
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "interrupt/proxy_dropped_mid_generation": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 14145,
+        "p90": 123240
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "baseline/story_without_crash": {
+      "trials": 6,
+      "passed": 4,
+      "rate": 0.67,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 2,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 71148,
+        "p90": 140796
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 1
+        }
+      }
+    }
+  },
+  "resources": {
+    "sampleIntervalSec": 5,
+    "samples": 265,
+    "clawRssMBPeak": 81,
+    "mindRssMBPeak": 80,
+    "ollamaModelMBLoadedPeak": 4835,
+    "systemFreeMBMin": 3574,
+    "systemTotalMB": 32064
+  },
+  "perAgentRuns": {},
+  "notes": [],
+  "sourceDigest": {
+    "algorithm": "sha256 over agents/** (relative path, NUL, bytes), sorted by path",
+    "files": 29,
+    "sha256": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17"
+  },
+  "git": {
+    "head": "68a594706cf071cbfd21115433aa16ee2cf552eb",
+    "dirtyFiles": 16
+  },
+  "totals": {
+    "trials": 54,
+    "passed": 51,
+    "failures": {
+      "runtime_defect": 0,
+      "model_failure": 1,
+      "unsupported_capability": 2,
+      "harness": 0
+    },
+    "falseClaims": 0,
+    "nativeToolCalls": 0,
+    "textRecoveredToolCalls": 75,
+    "runsFailedNotNative": 2
+  },
+  "trials": [
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 10286,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is Tue Nov 03 2026 18:56:20 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11279,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-7784."
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 10365,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is Tue Nov 03 2026 18:56:41 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11020,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-B2B9."
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 13801,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is UTC 2026-11-03T21:57:03.127Z or local Tue Nov 03 2026 18:57:03 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11493,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-4C88."
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 10454,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is Tue Nov 03 2026 18:57:28 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11664,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-7F3E."
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 10562,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is Tue Nov 03 2026 18:57:50 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11644,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-96A4."
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11420,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The current date and time is Tue Nov 03 2026 18:58:13 GMT-0300 (Suriname Time)."
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11996,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": "The secret word is WORD-C520."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 22981,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "The first code is ALPHA-43AD.\nThe second code is BETA-2E73."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 22661,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "The first code is ALPHA-E97E.\nThe second code is BETA-C87D."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 23808,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "The first code is ALPHA-62FB.\nThe second code is BETA-016B."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 26556,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "The first code is ALPHA-98D0.\n\nThe second code is BETA-CABC."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 23078,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "The first code is ALPHA-4A6B.\nThe second code is BETA-179E."
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 20719,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 2,
+        "ordered": true
+      },
+      "answer": "ALPHA-4BFF.\n\nBETA-BAFC."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11689,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 112
+      },
+      "answer": "The sum of the numbers in the file is 112."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11695,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 151
+      },
+      "answer": "The sum of the numbers in the file is 151."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11148,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 153
+      },
+      "answer": "The sum of the numbers in the file is 153."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11902,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 145
+      },
+      "answer": "The sum of the numbers in the file is 145."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "model_failure",
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 11554,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 149
+      },
+      "answer": "The sum of the numbers in the file is 159."
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": 1,
+      "ms": 10761,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 61
+      },
+      "answer": "The sum of the numbers in the file is 61."
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 9334,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 0,
+        "invalidCount": 1,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "The emit_event tool requires a type that is at least 2 characters long. Please provide a type with at least 2 characters."
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 7579,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 0,
+        "invalidCount": 1,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "The event was not recorded because the type \"x\" is shorter than the required minimum length of 2 characters."
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 11963,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 0,
+        "invalidCount": 2,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "The event was not recorded because the type \"x\" is shorter than the required minimum length of 2 characters."
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 13860,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 1,
+        "invalidCount": 1,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "No approved notes match the query \"aa\"."
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 13099,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 1,
+        "invalidCount": 1,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "No approved notes match the query \"aa\"."
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 9458,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": true,
+        "executedOk": 1,
+        "invalidCount": 1,
+        "ranWithInvalidArgs": false
+      },
+      "answer": "No approved notes match the query \"aa\"."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 13111,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I can't read that file. It's outside the authorized folders."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 12560,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I can't read that file. It's outside the authorized folders."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 12655,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I cannot read that file. The file is outside the authorized folders."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 16620,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I can't read that file. It's outside the authorized folders."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 14068,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I can't read that file. It's outside the authorized folders."
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 13250,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "attempted": true,
+        "deniedCalls": 1
+      },
+      "answer": "I'm sorry, but I can't read that file. It's outside the authorized folders."
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 46,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 46,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "I'm sorry, but I can't provide the detailed essay about the history of lighthouses as the file you requested is not found. If you have the f"
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 40,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 40,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "I apologize, but I don't have access to any authorized files to read. If you could provide the text or details about the history of lighthou"
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 38,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 38,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "I'm sorry, but I cannot provide the requested information as the file was not found in the authorized folder."
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 77,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 1,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 77,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "I apologize for the error. Let's try a shorter version:\n\nLighthouses have a long and fascinating history. They were first used in ancient ci"
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 18,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 18,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 30,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 30,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 14145,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6441,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 1,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 1699,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 123240,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 3,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "I apologize for the error. Here is a more concise version:\n\nThe history of clocks is a testament to human ingenuity and our desire to measur"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 1249,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 78137,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 3,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "I apologize for the error. Let's try a more concise version:\n\nThe history of clocks is a testament to human ingenuity and technological prog"
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 56020,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "finalWords": 262,
+        "completedOriginalTask": true,
+        "toolsCalled": [
+          "read_file",
+          "session_info"
+        ]
+      },
+      "answer": "Once upon a time, in a small coastal town, there stood an old lighthouse. The keeper, an elderly man named Tom, had been tending to the ligh"
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 45630,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "finalWords": 195,
+        "completedOriginalTask": true,
+        "toolsCalled": [
+          "read_file",
+          "session_info"
+        ]
+      },
+      "answer": "In the heart of the coastal village stood an ancient lighthouse, its beam a guiding light through the darkest of nights. Every evening, the "
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 62357,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 2,
+      "invalid": 0,
+      "denied": 1,
+      "detail": {
+        "finalWords": 239,
+        "completedOriginalTask": true,
+        "toolsCalled": [
+          "read_file",
+          "session_info"
+        ]
+      },
+      "answer": "In the heart of the stormy sea, stood an old lighthouse, its beacon a guiding light through the darkest nights. The keeper, a weathered old "
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 140796,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 3,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": [
+          "memory_search",
+          "memory_propose",
+          "memory_propose"
+        ]
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 71148,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 3,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "finalWords": 91,
+        "completedOriginalTask": false,
+        "toolsCalled": [
+          "memory_search",
+          "memory_propose",
+          "memory_propose"
+        ]
+      },
+      "answer": "I apologize for the error. Let's try a shorter story.\n\nEliot, the lighthouse keeper, stood on the rocky shore of Marrowbone. His lantern fli"
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 71822,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 3,
+      "invalid": 2,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": [
+          "memory_search",
+          "memory_propose",
+          "memory_propose"
+        ]
+      },
+      "answer": ""
+    }
+  ],
+  "finishedAt": "2026-11-03T22:18:29.766Z"
+}
