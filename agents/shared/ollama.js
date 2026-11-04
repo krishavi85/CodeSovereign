@@ -33,8 +33,30 @@ function callFromText(text, tools) {
   return { id: uid('call'), name, arguments: args };
 }
 
+// several calls written as text, one JSON object per line (what some models do instead of native calls); every line must be a valid call to a known tool
+function callsFromText(text, tools) {
+  if (!text || !tools || !tools.length) return null;
+  let s = text.trim();
+  if (s.startsWith('```') && s.endsWith('```') && s.length > 6) s = s.slice(3, -3).replace(/^json/, '').trim();
+  const one = callFromText(s, tools);
+  if (one) return [one];
+  const parts = s.split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 8) return null;
+  const out = [];
+  for (const p of parts) { const c = callFromText(p, tools); if (!c) return null; out.push(c); }
+  return out;
+}
+
+// anything that looks like the model TRIED to call a tool in text (used only to refuse to call it a finished answer, never to execute)
+function looksLikeCall(text, tools) {
+  if (!text || !tools || !tools.length) return null;
+  if (/<tool_call>/.test(text)) return 'unknown';
+  for (const t of tools) if (new RegExp('"name"[ ]*:[ ]*"' + t.name + '"').test(text)) return t.name;
+  return null;
+}
+
 function createOllamaProvider(cfg) {
-  const c = Object.assign({ baseUrl: 'http://127.0.0.1:11434', model: '', timeoutMs: 180000, firstTokenMs: 180000, idleMs: 60000, retries: 2, backoffMs: 300, numCtx: 8192, temperature: 0.2, keepAlive: '10m' }, cfg || {});
+  const c = Object.assign({ toolCallMode: 'native', baseUrl: 'http://127.0.0.1:11434', model: '', timeoutMs: 180000, firstTokenMs: 180000, idleMs: 60000, retries: 2, backoffMs: 300, numCtx: 8192, temperature: 0.2, keepAlive: '10m' }, cfg || {});
   const base = c.baseUrl.replace(/\/+$/, '');
   const doFetch = c.fetch || fetch;
 
@@ -89,14 +111,21 @@ function createOllamaProvider(cfg) {
         if (buf.trim()) handle(buf);
       } catch (e) { if (typeof e.code === 'string' && e.code.indexOf('PROVIDER_') === 0) throw e; throw classify(e); }
       if (!done) throw err('PROVIDER_TRUNCATED', 'the model stream ended early', { retryable: !streamed });
-      let recovered = false;
-      if (!calls.length) { const tc = callFromText(text, toolSpecs); if (tc) { calls = [tc]; text = ''; recovered = true; } }
-      return { text, toolCalls: calls, usage, recoveredFromText: recovered };
+      // Native mode (default): only structured tool_calls from the server are calls. A reply that merely LOOKS like a call is reported as
+      // unparsedToolCall and is never executed. 'text-fallback' mode accepts exactly one well-formed JSON call naming a known tool; it goes
+      // through the same validation and permission checks as a native call and is flagged recoveredFromText.
+      let recovered = false, unparsed = null;
+      if (!calls.length) {
+        const tcs = callsFromText(text, toolSpecs);
+        if (tcs && c.toolCallMode === 'text-fallback') { calls = tcs; text = ''; recovered = true; }
+        else { const lk = looksLikeCall(text, toolSpecs); if (tcs || lk) unparsed = { name: (tcs && tcs[0].name) || lk }; }
+      }
+      return { text, toolCalls: calls, usage, recoveredFromText: recovered, unparsedToolCall: unparsed, nativeCalls: recovered ? 0 : calls.length };
     } finally { clearTimeout(total); clearTimeout(idle); }
   }
 
   return {
-    kind: 'ollama', model: c.model, baseUrl: base,
+    kind: 'ollama', model: c.model, baseUrl: base, toolCallMode: c.toolCallMode,
     async chat(req) {
       const body = {
         model: c.model, stream: true, keep_alive: c.keepAlive,
@@ -134,4 +163,4 @@ function createOllamaProvider(cfg) {
   };
 }
 
-module.exports = { createOllamaProvider, callFromText, toWire };
+module.exports = { createOllamaProvider, callFromText, callsFromText, looksLikeCall, toWire };

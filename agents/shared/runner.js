@@ -3,6 +3,8 @@ const { EventEmitter } = require('events');
 const { Budget } = require('./budget');
 const { err, now } = require('./util');
 
+const MAX_CALLS_PER_TURN = 8;   // more calls than this in one model turn are dropped (the model is told nothing; they are counted in the run record)
+const MAX_INVALID_STREAK = 3;   // consecutive invalid or unknown tool calls end the run
 const RUNTIME_NOTE = '[runtime] The process was restarted while you were working. Your task is still the original request above. Continue it from the last step shown; do not start unrelated actions and do not repeat steps that already have results.';
 
 /* One agent's run loop: model call -> tool calls -> model call ... until the model answers without tools, a budget runs out,
@@ -51,7 +53,7 @@ class Runner extends EventEmitter {
     if (o.note) this.store.appendMessage(sessionId, { role: 'user', content: o.note, runtime: true });
     this.store.touch(sessionId);
     emit('run.started', { resumed: run.resumed });
-    let text = '', lastSig = '', repeats = 0;
+    let text = '', lastSig = '', repeats = 0, invalidStreak = 0;
     const overhead = String(sys).length + JSON.stringify(registry.specs()).length;
     const finish = (status, error) => { run.status = status; run.error = error || null; run.finishedAt = now(); run.budget = budget.snapshot(); try { this.store.saveRun(run); } catch (_) { /* disk gone */ } };
     try {
@@ -64,7 +66,18 @@ class Runner extends EventEmitter {
         if (fit.trimmed) { run.trimmedTurns = (run.trimmedTurns || 0) + 1; emit('context.trimmed', {}); }
         const res = await this.provider.chat({ messages: [{ role: 'system', content: sys }].concat(fit.messages), tools: registry.specs(), signal: ctl.signal, onDelta: (d) => emit('delta', { text: d }) });
         if (res.usage) budget.addTokens((res.usage.promptTokens || 0) + (res.usage.completionTokens || 0));
-        const calls = res.toolCalls || [];
+        if (res.unparsedToolCall) {
+          // the model printed something shaped like a tool call instead of making one. It is never executed in native mode, and the run is
+          // not reported as finished: a final answer made of call text would look like success to the user.
+          this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', unparsedToolCall: res.unparsedToolCall.name, usage: res.usage || undefined });
+          const info = { code: 'TOOL_CALL_NOT_NATIVE', message: 'the model wrote a call to "' + res.unparsedToolCall.name + '" as plain text instead of a native tool call; it was not executed (tool-call mode: native)' };
+          this.store.appendMessage(sessionId, { role: 'event', kind: 'run.failed', content: 'Failed: ' + info.message });
+          finish('failed', info); emit('run.failed', { error: info });
+          return { runId: run.id, status: 'failed', error: info, text: '' };
+        }
+        const all = res.toolCalls || [];
+        const calls = all.slice(0, MAX_CALLS_PER_TURN);
+        if (all.length > calls.length) run.droppedCalls = (run.droppedCalls || 0) + all.length - calls.length;
         this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', tool_calls: calls.length ? calls : undefined, usage: res.usage || undefined, recoveredFromText: res.recoveredFromText || undefined });
         if (!calls.length) { text = res.text || '(the model returned no text)'; finish('done'); emit('run.finished', { text }); return { runId: run.id, status: 'done', text, budget: budget.snapshot() }; }
         for (const c of calls) {
@@ -76,6 +89,11 @@ class Runner extends EventEmitter {
           else { emit('tool.requested', { tool: c.name }); r = await registry.call(c.name, c.arguments, ctx); }
           this.store.appendMessage(sessionId, { role: 'tool', tool_call_id: c.id, name: c.name, content: r.text, ok: r.ok, denied: r.denied || undefined });
           emit(r.denied ? 'tool.denied' : 'tool.result', { tool: c.name, ok: r.ok });
+          run.toolCalls = (run.toolCalls || 0) + 1;
+          if (res.recoveredFromText) run.recoveredCalls = (run.recoveredCalls || 0) + 1; else run.nativeCalls = (run.nativeCalls || 0) + 1;
+          if (r.denied) run.deniedCalls = (run.deniedCalls || 0) + 1;
+          if (r.invalid) { run.invalidCalls = (run.invalidCalls || 0) + 1; invalidStreak++; } else invalidStreak = 0;
+          if (invalidStreak >= MAX_INVALID_STREAK) { finish('failed', { code: 'TOOL_ARGS_INVALID', message: 'the model sent ' + MAX_INVALID_STREAK + ' invalid tool calls in a row' }); this.store.appendMessage(sessionId, { role: 'event', kind: 'run.failed', content: 'Stopped: repeated invalid tool calls' }); emit('run.failed', { error: run.error }); return { runId: run.id, status: 'failed', error: run.error, text }; }
           if (repeats >= 6) { finish('failed', { code: 'LOOP_DETECTED', message: 'repeated identical tool calls' }); emit('run.failed', { error: run.error }); return { runId: run.id, status: 'failed', error: run.error, text }; }
         }
         run.step++; this.store.saveRun(run);

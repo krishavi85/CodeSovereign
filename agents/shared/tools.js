@@ -33,11 +33,11 @@ class ToolRegistry {
     const started = Date.now();
     const audit = (extra) => { try { ctx.audit && ctx.audit.record(Object.assign({ sessionId: ctx.sessionId, runId: ctx.runId, tool: name, ms: Date.now() - started }, extra)); } catch (_) { /* never block on audit */ } };
     const tool = this.tools.get(name);
-    if (!tool) { audit({ decision: 'deny', ok: false, error: 'unknown tool' }); return { ok: false, denied: true, text: 'Error: unknown tool "' + name + '". Available: ' + this.names().join(', ') }; }
+    if (!tool) { audit({ decision: 'deny', ok: false, error: 'unknown tool' }); return { ok: false, denied: true, invalid: true, text: 'Error: unknown tool "' + name + '". Available: ' + this.names().join(', ') }; }
     let args = rawArgs;
-    if (typeof args === 'string') { try { args = args.trim() ? JSON.parse(args) : {}; } catch (_) { audit({ decision: 'n/a', ok: false, error: 'bad json' }); return { ok: false, text: 'Error: arguments were not valid JSON.' }; } }
+    if (typeof args === 'string') { try { args = args.trim() ? JSON.parse(args) : {}; } catch (_) { audit({ decision: 'n/a', ok: false, error: 'bad json' }); return { ok: false, invalid: true, text: 'Error: arguments were not valid JSON.' }; } }
     const v = validate(tool.parameters, args || {});
-    if (!v.ok) { audit({ decision: 'n/a', ok: false, error: 'invalid arguments', detail: v.errors.slice(0, 5), args: summarize(args) }); return { ok: false, text: 'Error: invalid arguments: ' + v.errors.join('; ') }; }
+    if (!v.ok) { audit({ decision: 'n/a', ok: false, error: 'invalid arguments', detail: v.errors.slice(0, 5), args: summarize(args) }); return { ok: false, invalid: true, text: 'Error: invalid arguments: ' + v.errors.join('; ') }; }
     args = v.value;
     let d = ctx.permissions.decide(tool, args);
     if (d.decision === 'ask') {
@@ -61,9 +61,11 @@ class ToolRegistry {
       audit({ decision: 'allow', ok: true, bytes: out.length, clipped, args: summarize(args) });
       return { ok: true, text: out };
     } catch (e) {
-      audit({ decision: 'allow', ok: false, error: e.code || 'ERROR', message: String(e.message).slice(0, 200), args: summarize(args) });
+      // a tool that refuses a path (PATH_DENIED) is a permission denial, not a plain failure: audit and count it as one
+      const pd = e.code === 'PATH_DENIED';
+      audit({ decision: pd ? 'deny' : 'allow', ok: false, error: e.code || 'ERROR', message: String(e.message).slice(0, 200), args: summarize(args) });
       if (e.code === 'ABORTED') throw e;
-      return { ok: false, text: 'Error: ' + e.message };
+      return pd ? { ok: false, denied: true, text: 'Denied: ' + e.message } : { ok: false, text: 'Error: ' + e.message };
     } finally { clearTimeout(timer); }
   }
 }

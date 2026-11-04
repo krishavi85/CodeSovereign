@@ -26,7 +26,7 @@ module.exports = async function (t) {
   fs.writeFileSync(path.join(homeA, 'permissions.json'), JSON.stringify({ version: 1, tools: { clock_now: 'deny' }, readRoots: [rootA], maxFileBytes: 200000, askTimeoutMs: 120000 }));
   fs.writeFileSync(path.join(homeB, 'permissions.json'), JSON.stringify({ version: 1, tools: {}, readRoots: [rootB], maxFileBytes: 200000, askTimeoutMs: 120000 }));
   fs.writeFileSync(path.join(homeA, 'config.json'), JSON.stringify({ model: 'fake:1b', ollamaUrl: fake.url, port: 0, channels: { allow: { telegram: ['u1'] } } }));
-  fs.writeFileSync(path.join(homeB, 'config.json'), JSON.stringify({ model: 'fake:1b', ollamaUrl: fake.url, port: 0 }));
+  fs.writeFileSync(path.join(homeB, 'config.json'), JSON.stringify({ model: 'fake:1b', ollamaUrl: fake.url, port: 0, toolCallMode: 'text-fallback' }));
 
   const procs = {};
   const info = (home) => { try { return JSON.parse(fs.readFileSync(path.join(home, 'runtime.json'), 'utf8')); } catch (_) { return null; } };
@@ -90,8 +90,10 @@ module.exports = async function (t) {
     t.ok('Mind cannot read Claw\'s API token', toolMsgs(mReadTok.messages).some((m) => !m.ok) && !JSON.stringify(mReadTok.messages).includes(tokenOf(homeA)));
     const cShell = await chat(homeA, 'SHELL');
     t.ok('a request for a shell tool is refused as an unknown tool', toolMsgs(cShell.messages).some((m) => /unknown tool/.test(m.content)));
+    const cText = await chat(homeA, 'TEXTCALL');
+    t.ok('Claw (native mode) does not execute a call written as text and fails the run with a clear code', cText.result.status === 'failed' && cText.result.error.code === 'TOOL_CALL_NOT_NATIVE' && toolMsgs(cText.messages).length === 0);
     const mText = await chat(homeB, 'TEXTCALL');
-    t.ok('a text-form tool call is recovered and executed (and recorded as recovered)', mText.messages.some((m) => m.role === 'assistant' && m.recoveredFromText) && toolMsgs(mText.messages).some((m) => m.ok));
+    t.ok('Mind (text-fallback mode) recovers and executes the same text, validated like a native call, and records it as recovered', mText.messages.some((m) => m.role === 'assistant' && m.recoveredFromText) && toolMsgs(mText.messages).some((m) => m.ok));
     const audit = (await call(homeA, 'GET', '/v1/audit?limit=200')).body.entries;
     t.ok('the audit log records allowed and denied calls with decisions', audit.some((e) => e.tool === 'clock_now' && e.decision === 'deny') && audit.some((e) => e.tool === 'read_file' && e.decision === 'allow'));
 

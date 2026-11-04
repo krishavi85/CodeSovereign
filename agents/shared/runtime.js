@@ -47,7 +47,7 @@ async function createRuntime(spec, overrides) {
   const permissions = new Permissions(readJson(polFile, {}), { dataDir: home });
   const logger = createLogger({ file: path.join(home, 'logs', 'agent.log'), agent: spec.name, echo: !!ov.echoLogs });
   const audit = createAudit(path.join(home, 'logs', 'audit.jsonl'), spec.name);
-  const provider = ov.provider || createOllamaProvider(Object.assign({ baseUrl: cfg.ollamaUrl, model: cfg.model, numCtx: cfg.numCtx }, cfg.provider || {}));
+  const provider = ov.provider || createOllamaProvider(Object.assign({ baseUrl: cfg.ollamaUrl, model: cfg.model, numCtx: cfg.numCtx, toolCallMode: cfg.toolCallMode || 'native' }, cfg.provider || {}));
   const registry = new ToolRegistry();
   const approvals = new ApprovalQueue({ timeoutMs: permissions.policy.askTimeoutMs, onChange: (k, d) => logger.info('approval ' + k, d) });
   const tokenFile = path.join(home, 'api-token');
@@ -73,7 +73,7 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/health', handler: async () => {
       const p = await provider.health();
       return { agent: { name: spec.name, id: identity.agentId, version: VERSION }, pid: process.pid, uptimeMs: Date.now() - rt.startedAt, ready: rt.ready, port: rt.api && rt.api.port,
-        model: cfg.model, provider: p, activeRuns: rt.runner.activeRuns().length, sessions: store.listSessions().length, recovery: rt.recovery, tools: registry.names(), dataDir: home };
+        model: cfg.model, toolCallMode: provider.toolCallMode || null, memory: { rssMB: Math.round(process.memoryUsage().rss / 1048576), heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1048576) }, provider: p, activeRuns: rt.runner.activeRuns().length, sessions: store.listSessions().length, recovery: rt.recovery, tools: registry.names(), dataDir: home };
     } },
     { method: 'GET', path: '/v1/config', handler: () => ({ model: cfg.model, ollamaUrl: cfg.ollamaUrl, numCtx: cfg.numCtx, limits: Object.assign({}, rt.runner.limits), autoResume: cfg.autoResume, permissions: permissions.view() }) },
     { method: 'GET', path: '/v1/sessions', handler: () => ({ sessions: store.listSessions() }) },

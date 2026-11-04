@@ -5,7 +5,7 @@ const http = require('http');
 
 function startFakeOllama(opts) {
   const o = opts || {};
-  const state = { calls: 0, bodies: [], failNext: 0, hang: false, tokenDelayMs: 100 };
+  const state = { calls: 0, bodies: [], failNext: 0, hang: false, tokenDelayMs: 100, native: true };
   const srv = http.createServer((req, res) => {
     const send = (s, j) => { const b = JSON.stringify(j); res.writeHead(s, { 'content-type': 'application/json' }); res.end(b); };
     if (req.url === '/api/tags') return send(200, { models: [{ name: o.model || 'fake:1b' }] });
@@ -31,12 +31,21 @@ function startFakeOllama(opts) {
         done();
         res.end();
       };
-      const call = (name, args) => { line({ model: body.model, message: { role: 'assistant', content: '', tool_calls: [{ function: { name, arguments: args } }] }, done: false }); done(); res.end(); };
-      if (last.role === 'tool') return say('Tool said: ' + String(last.content).slice(0, 200));
+      const call = (name, args) => { if (!state.native) return say(JSON.stringify({ name, arguments: args })); line({ model: body.model, message: { role: 'assistant', content: '', tool_calls: [{ function: { name, arguments: args } }] }, done: false }); done(); res.end(); };
+      const calls = (list, perChunk) => { if (!state.native) return say(JSON.stringify(list[0])); if (perChunk) for (const c of list) line({ model: body.model, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: c.name, arguments: c.arguments } }] }, done: false }); else line({ model: body.model, message: { role: 'assistant', content: '', tool_calls: list.map((c) => ({ function: { name: c.name, arguments: c.arguments } })) }, done: false }); done(); res.end(); };
+      if (msgs.some((m) => m.role === 'user' && /BADLOOP/.test(m.content || ''))) return call('read_file', {});
+      if (last.role === 'tool') return say('Tool said: ' + msgs.filter((m) => m.role === 'tool').map((m) => String(m.content).slice(0, 120)).join(' | '));
       const u = String(last.content || '');
       if (isSpecialist) return say('specialist says hi');
       let m;
       if (/SLOW/.test(u)) { const n = 200; return say(Array.from({ length: n }, (_, i) => 'word' + i).join(' ') + ' ', true); }
+      if ((m = /MULTI ([^ ]+) ([^ ]+)/.exec(u))) return calls([{ name: 'read_file', arguments: { path: m[1] } }, { name: 'read_file', arguments: { path: m[2] } }], false);
+      if (/SPLITCALL/.test(u)) { line({ model: body.model, message: { role: 'assistant', content: 'checking. ' }, done: false }); return calls([{ name: 'clock_now', arguments: {} }, { name: 'clock_now', arguments: {} }], true); }
+      if (/MANY/.test(u)) return calls(Array.from({ length: 12 }, (_, i) => ({ name: 'read_file', arguments: { path: '/no-such-file-' + i } })), false);
+      if (/BADARGS/.test(u)) return call('read_file', {});
+      if (/STRARGS/.test(u)) { line({ model: body.model, message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'clock_now', arguments: '{}' } }] }, done: false }); done(); return res.end(); }
+      if (/TEXTMULTI/.test(u)) return say(['{"name":"clock_now","arguments":{}}', '{"name":"clock_now","arguments":{}}'].join(String.fromCharCode(10)));
+      if (/TEXTPROSE/.test(u)) return say('Sure, I will call {"name": "clock_now", "arguments": {}} for you now.');
       if (/TEXTCALL/.test(u)) return say('{"name":"clock_now","arguments":{}}');
       if (/TIME/.test(u)) return call('clock_now', {});
       if ((m = /READ (\S+)/.exec(u))) return call('read_file', { path: m[1] });
