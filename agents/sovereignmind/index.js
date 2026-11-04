@@ -2,6 +2,8 @@
 const { clockNow, readFileTool } = require('../shared/basetools');
 const { err } = require('../shared/util');
 const { createMemory, DEFAULT_NS } = require('./memory');
+const { packRetrieval } = require('./answerability');
+const { createVerifier } = require('./verifier');
 const { createSkills } = require('./skills');
 const { createEmbedder } = require('./embed');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
@@ -28,7 +30,11 @@ const spec = {
   registerTools(reg, rt) {
     const m = Object.assign({ embedder: { type: 'hashing' }, namespaces: [DEFAULT_NS], writeNamespaces: [DEFAULT_NS], packChars: 900 }, rt.cfg.memory || {});
     rt.memoryCfg = m;
-    rt.extra.memory = createMemory(rt.home, { embedder: createEmbedder(m.embedder, rt.cfg.ollamaUrl), minCosine: m.minCosine });
+    // M3.1: memory.retrieval 'gated' makes memory_search answer only from notes that SUPPORT the question (it abstains otherwise); 'legacy' (default) is the M3 search.
+    // memory.verifier = true (the agent's own model) or { model } adds an independent sufficiency check; it can only remove evidence.
+    const vcfg = m.verifier === true ? { model: rt.cfg.model } : (m.verifier && m.verifier.model ? m.verifier : null);
+    const verifier = m.retrieval === 'gated' && vcfg ? createVerifier({ baseUrl: vcfg.baseUrl || rt.cfg.ollamaUrl, model: vcfg.model, timeoutMs: vcfg.timeoutMs }) : null;
+    rt.extra.memory = createMemory(rt.home, { embedder: createEmbedder(m.embedder, rt.cfg.ollamaUrl), minCosine: m.minCosine, gate: m.gate, verifier });
     // skills may only declare tools that exist and are plain reads or the agent's own state
     rt.extra.skills = createSkills(rt.home, { knownTools: () => reg.describe().filter((t) => (t.perm === 'own' || t.perm === 'read') && ['skill_propose', 'memory_propose', 'delegate_task'].indexOf(t.name) < 0).map((t) => t.name) });
     const memoryTool = (namespaces) => ({
@@ -37,6 +43,7 @@ const spec = {
       async run(a) {
         const ns = a.namespace ? [a.namespace] : namespaces;
         if (ns.some((n) => namespaces.indexOf(n) < 0)) throw err('PATH_DENIED', 'that memory namespace is not readable here');
+        if (m.retrieval === 'gated') return packRetrieval(await rt.extra.memory.retrieve(a.query, { namespaces: ns, limit: 5 }), m.packChars);
         const found = await rt.extra.memory.search(a.query, { namespaces: ns, limit: 5 });
         return rt.extra.memory.pack(found, m.packChars);
       }
@@ -88,6 +95,7 @@ const spec = {
       { method: 'GET', path: '/v1/memory', handler: (c) => ({ items: m().list(c.query.status, c.query.namespace), namespaces: m().namespaces() }) },
       { method: 'GET', path: '/v1/memory/health', handler: () => m().health() },
       { method: 'GET', path: '/v1/memory/search', handler: async (c) => { need(typeof c.query.q === 'string' && c.query.q, 'q is required'); const f = await m().search(c.query.q, { namespaces: (c.query.ns || DEFAULT_NS).split(','), limit: Number(c.query.limit) || 5 }); return { results: f.results.map((r) => ({ id: r.item.id, text: r.item.text, namespace: r.item.namespace, score: r.score, via: r.via })), abstained: f.abstained, degraded: f.degraded }; } },
+      { method: 'GET', path: '/v1/memory/retrieve', handler: async (c) => { need(typeof c.query.q === 'string' && c.query.q, 'q is required'); const r = await m().retrieve(c.query.q, { namespaces: (c.query.ns || DEFAULT_NS).split(','), limit: Number(c.query.limit) || 4 }); return { outcome: r.outcome, reason: r.reason, evidence: r.evidence.map((e) => ({ id: e.item.id, text: e.item.text, namespace: e.item.namespace, createdAt: e.item.createdAt, via: e.via, flags: e.item.flags })), unanswered: r.unanswered, verified: r.verified, degraded: r.degraded }; } },
       { method: 'POST', path: '/v1/memory', handler: (c) => { need(typeof c.body.text === 'string', 'text is required'); const it = m().propose(c.body.text, c.body.tags, { by: 'user' }, { namespace: c.body.namespace, ttlDays: c.body.ttlDays, supersedes: c.body.supersedes }); return m().decide(it.id, 'approved'); } },
       { method: 'POST', path: '/v1/memory/:id/approve', handler: (c) => { const r = m().decide(c.params.id, 'approved'); rt.audit.record({ tool: 'memory.approved', decision: 'allow', ok: true, id: c.params.id }); return r; } },
       { method: 'POST', path: '/v1/memory/:id/reject', handler: (c) => m().decide(c.params.id, 'rejected') },

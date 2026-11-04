@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { atomicWrite, readJson, uid, now, err } = require('../shared/util');
 const { hashingEmbedder, dot, toB64, fromB64, words } = require('./embed');
 const { signals } = require('./lint');
+const { splitQuery, decide } = require('./answerability');
 
 const MAX_ITEMS = 2000;
 const MAX_TEXT = 500;
@@ -104,7 +105,7 @@ function createMemory(home, o) {
       const dup = items.find((i) => i.status !== 'rejected' && i.status !== 'superseded' && i.namespace === namespace && norm(i.text) === norm(text));
       if (dup) return dup;
       if (opts.supersedes && !items.find((i) => i.id === opts.supersedes && i.status === 'approved')) throw err('BAD_REQUEST', 'supersedes must name an approved note');
-      const it = { id: uid('mem'), text, tags: (tags || []).map((x) => String(x).slice(0, 30)).slice(0, 8), namespace, status: 'pending', source: source || null, createdAt: now() };
+      const it = { id: uid('mem'), text, tags: (tags || []).map((x) => String(x).slice(0, 30)).slice(0, 8), namespace, status: 'pending', source: source || null, createdAt: new Date(clock()).toISOString() };
       const sig = signals(text + ' ' + it.tags.join(' ')); if (sig.length) it.flags = sig;
       if (opts.ttlDays > 0) it.expiresAt = new Date(clock() + Math.min(opts.ttlDays, 3650) * 86400000).toISOString();
       if (opts.supersedes) it.supersedes = opts.supersedes;
@@ -148,6 +149,76 @@ function createMemory(home, o) {
       sem.forEach((x, r) => { const f = fused.get(x.item.id); if (f) { f.score += 1 / (RRF_K + r + 1); f.via.push('embedding'); } else fused.set(x.item.id, { item: x.item, score: 1 / (RRF_K + r + 1), via: ['embedding'] }); });
       const results = Array.from(fused.values()).sort((a, b) => b.score - a.score).slice(0, opts.limit || 5);
       return { results, abstained: !results.length, degraded };
+    },
+
+    /* M3.1 stage 1: CANDIDATES. Lexical and semantic evidence for every readable note, kept apart from the notes themselves: the records returned
+     * are frozen copies, scores live next to them, and nothing here writes to items or to the vector cache. Returns { pool, query, cands, degraded }. */
+    async candidates(query, opts) {
+      opts = opts || {};
+      const spaces = Array.isArray(opts.namespaces) && opts.namespaces.length ? opts.namespaces : null;
+      if (!spaces) throw err('BAD_REQUEST', 'a search must name the namespaces it may read');
+      const t = clock();
+      const pool = items.filter((i) => active(i, t) && spaces.indexOf(i.namespace) >= 0);
+      const q = words(query);
+      const out = { poolSize: pool.length, terms: q, cands: [], cosStats: null, degraded: false, embedder: embedder.id };
+      if (!q.length || !pool.length) return out;
+      const df = {}; for (const i of pool) for (const w of new Set(words(i.text + ' ' + i.tags.join(' ')))) df[w] = (df[w] || 0) + 1;
+      const idf = (w) => Math.log(1 + pool.length / (1 + (df[w] || 0)));
+      const qset = Array.from(new Set(q));
+      const totalIdf = qset.reduce((a, w) => a + idf(w), 0) || 1;
+      let cos = new Map();
+      if (!(await ensureVectors())) out.degraded = true;
+      else {
+        try {
+          const [qv] = await embedder.embed([String(query)]);
+          for (const i of pool) if (cache.has(i.id)) cos.set(i.id, dot(qv, cache.get(i.id)));
+        } catch (e) { out.degraded = true; health.embedderError = String(e.message); health.failedAt = clock(); }
+      }
+      let mu = 0, sd = 1;
+      if (cos.size > 2) { const v = Array.from(cos.values()); mu = v.reduce((a, x) => a + x, 0) / v.length; sd = Math.sqrt(v.reduce((a, x) => a + (x - mu) * (x - mu), 0) / v.length) || 1; out.cosStats = { mean: mu, sd }; }
+      out.idf = {}; for (const w of qset) out.idf[w] = idf(w);
+      out.cands = pool.map((i) => {
+        const ws = new Set(words(i.text + ' ' + i.tags.join(' ')));
+        const hit = qset.filter((w) => ws.has(w));
+        const c = cos.has(i.id) ? cos.get(i.id) : null;
+        return { item: Object.freeze(Object.assign({}, i)), covered: hit, cov: hit.reduce((a, w) => a + idf(w), 0) / totalIdf, cos: c, z: c == null ? null : (c - mu) / sd, vec: cache.get(i.id) || null };
+      });
+      return out;
+    },
+
+    /* M3.1 stages 2-3: rank the candidates by evidence and decide whether they SUPPORT an answer.
+     * -> { outcome: 'supported' | 'multiple' | 'unsupported', evidence: [{ item, ... }], reason, features, degraded }
+     * 'unsupported' returns no notes at all (abstention). 'multiple' = several notes answer the same question: ambiguity or a conflict. */
+    async retrieve(query, opts) {
+      opts = opts || {};
+      const parts = splitQuery(query);
+      const cs = []; for (const part of parts) cs.push(await this.candidates(part, opts));
+      const vfy = opts.verifier === undefined ? o.verifier : opts.verifier;
+      const r = decide(cs, parts, Object.assign({ embedderId: embedder.id, profile: vfy ? 'lenient' : 'strict' }, o.gate || {}, opts.gate || {}), opts.limit || 4);
+      r.degraded = cs.some((c) => c.degraded);
+      const vf = vfy;
+      if (vf && r.outcome !== 'unsupported') {
+        // each note is checked on its own against the part of the question it was matched to, so ambiguity (several notes, each an answer)
+        // is not mistaken for insufficiency; a rejected note is removed and the outcome is recomputed from what is left
+        const keep = [], vetoed = []; let ms = 0, error = null;
+        for (const e of r.evidence) {
+          const v = await vf.check(e.partText || query, [e.item.text]);
+          ms += v.ms || 0;
+          if (v.error) { error = v.error; keep.push(e); } else if (v.answerable) keep.push(e); else vetoed.push(e.item.id);
+        }
+        r.verifyMs = ms; r.verified = !error; if (error) r.verifyError = error;
+        if (vetoed.length) {
+          r.vetoed = vetoed; r.evidence = keep;
+          if (!keep.length) { r.outcome = 'unsupported'; r.reason = 'the verifier found no explicit answer in the notes'; }
+          else {
+            const perPart = {}; for (const e of keep) perPart[e.part] = (perPart[e.part] || 0) + 1;
+            r.outcome = keep.some((e) => e.partOutcome === 'multiple' && perPart[e.part] > 1) ? 'multiple' : 'supported';
+            const answered = new Set(keep.map((e) => e.part)), un = parts.filter((_, i) => !answered.has(i));
+            if (un.length && parts.length > 1) r.unanswered = un;
+          }
+        }
+      }
+      return r;
     },
 
     // compact, bounded text for the model: a stable header, then one short line per note, cut at maxChars
