@@ -14,6 +14,7 @@ const { createOllamaProvider } = require('./ollama');
 const { createApiServer } = require('./server');
 const { atomicWrite, readJson, err, validSessionId, sleep } = require('./util');
 const { VERSION } = require('./version');
+const { CapabilityRegistry, decide } = require('./capabilities');
 
 function resolveHome(spec) {
   const env = process.env[spec.envPrefix + '_HOME'];
@@ -55,7 +56,27 @@ async function createRuntime(spec, overrides) {
   const token = fs.readFileSync(tokenFile, 'utf8').trim();
 
   const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
-  rt.runner = new Runner({ agent: spec.name, provider, registry, store, permissions, approvals, audit, logger, systemPrompt: (r) => spec.systemPrompt(rt, r), limits: cfg.limits, ctxChars: Math.floor(cfg.numCtx * 2.6) });
+  /* Measured model capabilities: shared evidence, read-only here; the policy that uses it is this agent's own (config.capabilityPolicy). */
+  const capPolicy = Object.assign({ mode: 'enforce', allowUnsupported: false }, cfg.capabilityPolicy || {});
+  const capView = { enabled: cfg.capabilities !== false, registry: cfg.capabilities === false ? null : new CapabilityRegistry({ dir: cfg.capabilityDir, readOnly: true }), identity: null, decision: null, checkedAt: null, error: null };
+  rt.capabilityView = capView;
+  rt.refreshCapabilities = async function () {
+    if (!capView.enabled || typeof provider.identity !== 'function') return capView.decision;
+    try {
+      const id = await provider.identity();
+      capView.identity = id; capView.error = null;
+      const lk = capView.registry.lookup(Object.assign({}, id, { config: { numCtx: cfg.numCtx } }));
+      capView.decision = decide(lk, { toolCallMode: provider.toolCallMode || 'native', numCtx: cfg.numCtx, policy: capPolicy });
+      capView.lookup = lk;
+    } catch (e) {
+      // provider outage: keep any earlier decision; otherwise say plainly that nothing is known (this never blocks by itself)
+      capView.error = String(e.message);
+      if (!capView.decision) capView.decision = { level: 'warn', blocked: false, overridden: false, policyMode: capPolicy.mode, toolCallMode: provider.toolCallMode || 'native', match: 'none', reasons: [{ level: 'warn', code: 'PROVIDER_UNREACHABLE', message: 'could not identify the model, so no capability evidence was applied' }], suggestions: [], evidence: {} };
+    }
+    capView.checkedAt = Date.now();
+    return capView.decision;
+  };
+  rt.runner = new Runner({ gate: () => (capView.enabled ? capView.decision : null), agent: spec.name, provider, registry, store, permissions, approvals, audit, logger, systemPrompt: (r) => spec.systemPrompt(rt, r), limits: cfg.limits, ctxChars: Math.floor(cfg.numCtx * 2.6) });
   spec.registerTools && spec.registerTools(registry, rt);
 
   function startRun(sessionId, text, extra) {
@@ -101,6 +122,7 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/runs', handler: () => ({ runs: store.listRuns().slice(0, 100), active: rt.runner.activeRuns() }) },
     { method: 'GET', path: '/v1/runs/:id', handler: (c) => { const r = (/^run-[a-f0-9]{16}$/.test(c.params.id) && store.loadRun(c.params.id)) || null; if (!r) throw err('NOT_FOUND', 'run not found'); return r; } },
     { method: 'POST', path: '/v1/runs/:id/cancel', handler: (c) => ({ cancelled: rt.runner.cancel(c.params.id) }) },
+    { method: 'GET', path: '/v1/capabilities', handler: async () => { await rt.refreshCapabilities(); const lk = capView.lookup; return { enabled: capView.enabled, policy: capPolicy, model: cfg.model, numCtx: cfg.numCtx, identity: capView.identity, decision: capView.decision, error: capView.error, entry: lk && lk.entry ? { key: lk.entry.key, capabilities: lk.entry.capabilities, perf: lk.entry.perf, resources: lk.entry.resources } : null, relatedBuilds: lk ? lk.related.map((e) => ({ key: e.key, digest: e.identity.digest, runtimeVersion: e.identity.runtimeVersion, numCtx: e.identity.config.numCtx })) : [] }; } },
     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
     { method: 'GET', path: '/v1/approvals', handler: () => ({ pending: approvals.list() }) },
@@ -115,6 +137,8 @@ async function createRuntime(spec, overrides) {
     try {
       rt.startedAt = Date.now();
       rt.recovery = rt.runner.recover();
+      await rt.refreshCapabilities();
+      rt.capTimer = capView.enabled ? setInterval(() => { rt.refreshCapabilities().catch(() => {}); }, 60000) : null; if (rt.capTimer && rt.capTimer.unref) rt.capTimer.unref();
       spec.onStart && await spec.onStart(rt);
       const port = await rt.api.listen(cfg.port);
       atomicWrite(path.join(home, 'runtime.json'), JSON.stringify({ pid: process.pid, port, agent: spec.name, agentId: identity.agentId, startedAt: new Date(rt.startedAt).toISOString(), version: VERSION }));
@@ -129,6 +153,7 @@ async function createRuntime(spec, overrides) {
     if (rt.stopping) return rt.stopping;
     rt.stopping = (async () => {
       rt.ready = false;
+      if (rt.capTimer) clearInterval(rt.capTimer);
       approvals.denyAll('shutting down');
       rt.runner.cancelAll();
       for (let i = 0; i < 50 && rt.runner.activeRuns().length; i++) await sleep(100);

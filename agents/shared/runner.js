@@ -17,6 +17,7 @@ class Runner extends EventEmitter {
     this.permissions = o.permissions; this.approvals = o.approvals; this.audit = o.audit; this.log = o.logger;
     this.systemPrompt = o.systemPrompt; this.limits = o.limits || {}; this.ctxChars = o.ctxChars || 24000;
     this.active = new Map();
+    this.gate = o.gate || null; // () => capability decision {level, blocked, reasons}; may only narrow what runs
   }
 
   isBusy(sessionId) { return this.active.has(sessionId); }
@@ -57,6 +58,13 @@ class Runner extends EventEmitter {
     const overhead = String(sys).length + JSON.stringify(registry.specs()).length;
     const finish = (status, error) => { run.status = status; run.error = error || null; run.finishedAt = now(); run.budget = budget.snapshot(); try { this.store.saveRun(run); } catch (_) { /* disk gone */ } };
     try {
+      const gate = this.gate ? this.gate() : null;
+      if (gate && gate.level !== 'ok') run.capability = { level: gate.level, codes: gate.reasons.map((r) => r.code), overridden: !!gate.overridden };
+      if (gate && gate.blocked) {
+        const info = { code: 'CAPABILITY_BLOCKED', message: 'blocked by the model capability policy: ' + gate.reasons.filter((r) => r.level === 'block').map((r) => r.message).join('; ') + (gate.suggestions && gate.suggestions.length ? ' (suggestion: ' + gate.suggestions.map((x) => x.setting + '=' + x.value + (x.requiresExplicitOptIn ? ', explicit opt-in' : '')).join('; ') + ')' : '') };
+        finish('failed', info); this.store.appendMessage(sessionId, { role: 'event', kind: 'run.failed', content: 'Stopped: ' + info.message }); emit('run.failed', { error: info });
+        return { runId: run.id, status: 'failed', error: info, text: '' };
+      }
       for (;;) {
         if (ctl.signal.aborted) throw err('ABORTED', 'cancelled');
         const why = budget.check();

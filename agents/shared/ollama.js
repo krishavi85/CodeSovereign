@@ -75,6 +75,7 @@ function createOllamaProvider(cfg) {
       if (timedOut) return err('PROVIDER_TIMEOUT', 'the model did not answer in time', { retryable: !streamed });
       return err('PROVIDER_UNREACHABLE', 'cannot reach the model server at ' + base + ' (' + (e && (e.cause && e.cause.code || e.message)) + ')', { retryable: !streamed });
     };
+    const tStart = Date.now(); // time to first token counts from the request, including the server's prompt processing
     try {
       arm(c.firstTokenMs);
       let res;
@@ -84,21 +85,21 @@ function createOllamaProvider(cfg) {
         if (res.status === 404 && /model/i.test(t)) throw err('PROVIDER_MODEL_MISSING', 'model "' + c.model + '" is not available on the server: ' + t);
         throw err('PROVIDER_HTTP', 'model server answered HTTP ' + res.status + ' ' + t, { status: res.status, retryable: res.status >= 500 });
       }
-      let text = '', calls = [], usage = null, done = false, buf = '';
+      let text = '', calls = [], usage = null, done = false, buf = '', ttftMs = null;
       const dec = new TextDecoder();
       const handle = (line) => {
         if (!line.trim()) return;
         let o; try { o = JSON.parse(line); } catch (_) { throw err('PROVIDER_ERROR', 'unreadable stream line from the model server'); }
         if (o.error) throw err('PROVIDER_ERROR', 'model server error: ' + String(o.error).slice(0, 300));
         const m = o.message || {};
-        if (m.content) { text += m.content; streamed = true; if (onDelta) onDelta(m.content); }
+        if (m.content) { if (ttftMs == null) ttftMs = Date.now() - tStart; text += m.content; streamed = true; if (onDelta) onDelta(m.content); }
         for (const tc of m.tool_calls || []) {
           const f = tc.function || {};
           let a = f.arguments;
           if (typeof a === 'string') { try { a = JSON.parse(a); } catch (_) { a = {}; } }
           calls.push({ id: uid('call'), name: f.name, arguments: a || {} }); streamed = true;
         }
-        if (o.done) { done = true; usage = { promptTokens: o.prompt_eval_count || 0, completionTokens: o.eval_count || 0, totalMs: o.total_duration ? Math.round(o.total_duration / 1e6) : null, loadMs: o.load_duration ? Math.round(o.load_duration / 1e6) : null }; }
+        if (o.done) { done = true; usage = { promptTokens: o.prompt_eval_count || 0, completionTokens: o.eval_count || 0, totalMs: o.total_duration ? Math.round(o.total_duration / 1e6) : null, loadMs: o.load_duration ? Math.round(o.load_duration / 1e6) : null, promptEvalMs: o.prompt_eval_duration ? Math.round(o.prompt_eval_duration / 1e6) : null, evalMs: o.eval_duration ? Math.round(o.eval_duration / 1e6) : null }; }
       };
       try {
         for await (const chunk of res.body) {
@@ -120,7 +121,7 @@ function createOllamaProvider(cfg) {
         if (tcs && c.toolCallMode === 'text-fallback') { calls = tcs; text = ''; recovered = true; }
         else { const lk = looksLikeCall(text, toolSpecs); if (tcs || lk) unparsed = { name: (tcs && tcs[0].name) || lk }; }
       }
-      return { text, toolCalls: calls, usage, recoveredFromText: recovered, unparsedToolCall: unparsed, nativeCalls: recovered ? 0 : calls.length };
+      return { text, toolCalls: calls, usage, ttftMs, recoveredFromText: recovered, unparsedToolCall: unparsed, nativeCalls: recovered ? 0 : calls.length };
     } finally { clearTimeout(total); clearTimeout(idle); }
   }
 
@@ -132,6 +133,7 @@ function createOllamaProvider(cfg) {
         messages: (req.messages || []).map(toWire),
         options: Object.assign({ temperature: c.temperature, num_ctx: c.numCtx }, req.options || {})
       };
+      if (req.format) body.format = req.format;
       if (req.tools && req.tools.length) body.tools = req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
       for (let attempt = 0; ; attempt++) {
         try { return await once(body, req.signal, req.onDelta, req.tools); } catch (e) {
@@ -139,6 +141,31 @@ function createOllamaProvider(cfg) {
           throw e;
         }
       }
+    },
+    // who this is: used to key measured capabilities (provider, model, digest, runtime version)
+    async identity() {
+      const get = async (p, init) => { const res = await doFetch(base + p, Object.assign({ signal: AbortSignal.timeout(8000) }, init || {})); if (!res.ok) throw err('PROVIDER_HTTP', p + ' HTTP ' + res.status); return res.json(); };
+      const [ver, tags, show] = await Promise.all([
+        get('/api/version').catch(() => ({})),
+        get('/api/tags').catch(() => ({ models: [] })),
+        get('/api/show', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: c.model }) }).catch(() => ({}))
+      ]);
+      const tag = (tags.models || []).find((m) => m.name === c.model || m.name === c.model + ':latest');
+      const mi = show.model_info || {}; const key = Object.keys(mi).find((k) => /\.context_length$/.test(k));
+      const d = show.details || {};
+      return { provider: 'ollama', model: c.model, digest: tag ? tag.digest : null, runtimeVersion: ver.version || null, family: d.family || null, parameterSize: d.parameter_size || null, quantization: d.quantization_level || null, modelContext: key ? mi[key] : null, advertised: show.capabilities || [], numCtx: c.numCtx };
+    },
+    // what the server currently has loaded for this model (memory), or null
+    async ps() {
+      try {
+        const res = await doFetch(base + '/api/ps', { signal: AbortSignal.timeout(5000) }); if (!res.ok) return null;
+        const j = await res.json(); const m = (j.models || []).find((x) => x.name === c.model || x.name === c.model + ':latest');
+        return m ? { sizeBytes: m.size, sizeVramBytes: m.size_vram || 0, contextLength: m.context_length || null } : null;
+      } catch (_) { return null; }
+    },
+    // ask the server to drop the model from memory (so the next call measures a cold start)
+    async unload() {
+      try { const res = await doFetch(base + '/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: c.model, keep_alive: 0 }), signal: AbortSignal.timeout(15000) }); await res.text(); return res.ok; } catch (_) { return false; }
     },
     async health() {
       const t0 = Date.now();
