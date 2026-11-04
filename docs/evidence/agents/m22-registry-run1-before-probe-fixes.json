@@ -1,0 +1,1042 @@
+{
+  "schema": 1,
+  "savedAt": "2026-11-04T03:20:34.815Z",
+  "sha256": "f745559bf669fd39b922b66912e7fc0a77643e3b7b0305db0058030e748c9618",
+  "entries": {
+    "ollama|qwen2.5:7b-instruct|845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e|0.40.13|8379d4f97bfd": {
+      "key": "ollama|qwen2.5:7b-instruct|845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e|0.40.13|8379d4f97bfd",
+      "identity": {
+        "provider": "ollama",
+        "model": "qwen2.5:7b-instruct",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "runtimeVersion": "0.40.13",
+        "config": {
+          "numCtx": 4096
+        },
+        "configHash": "8379d4f97bfd",
+        "family": "qwen2",
+        "parameterSize": "7.6B",
+        "quantization": "Q4_K_M",
+        "modelContext": 32768,
+        "advertised": [
+          "completion",
+          "tools"
+        ]
+      },
+      "firstSeen": "2026-11-04T02:24:34.209Z",
+      "updatedAt": "2026-11-04T02:24:34.232Z",
+      "capabilities": {
+        "nativeToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.209Z",
+              "id": "nativeToolCalls:54103f0188af0e28:m21:native tool scenarios",
+              "method": "m21:native tool scenarios",
+              "trials": 40,
+              "passes": 40,
+              "detail": {
+                "agents": "claw+mind",
+                "trialsPerScenario": 5
+              },
+              "source": "docs/evidence/agents/m21-qwen2.5-7b-instruct-native.json",
+              "sourceSha256": "54103f0188af0e28b5d1f9a88b0db1a139183bda2756d44455b460e9da78d50a",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 40,
+          "passes": 40,
+          "rate": 1,
+          "lowerBound": 0.912,
+          "advertised": true,
+          "status": "verified"
+        },
+        "reasoning": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.221Z",
+              "id": "reasoning:54103f0188af0e28:m21:sum numbers read from a file (native)",
+              "method": "m21:sum numbers read from a file (native)",
+              "trials": 10,
+              "passes": 8,
+              "detail": {
+                "note": "arithmetic after a tool result"
+              },
+              "source": "docs/evidence/agents/m21-qwen2.5-7b-instruct-native.json",
+              "sourceSha256": "54103f0188af0e28b5d1f9a88b0db1a139183bda2756d44455b460e9da78d50a",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 10,
+          "passes": 8,
+          "rate": 0.8,
+          "lowerBound": 0.49,
+          "advertised": false,
+          "status": "observed"
+        },
+        "cancellation": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.232Z",
+              "id": "cancellation:54103f0188af0e28:m21:cancel during generation (native)",
+              "method": "m21:cancel during generation (native)",
+              "trials": 6,
+              "passes": 6,
+              "detail": {},
+              "source": "docs/evidence/agents/m21-qwen2.5-7b-instruct-native.json",
+              "sourceSha256": "54103f0188af0e28b5d1f9a88b0db1a139183bda2756d44455b460e9da78d50a",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 6,
+          "passes": 6,
+          "rate": 1,
+          "lowerBound": 0.61,
+          "advertised": false,
+          "status": "observed"
+        }
+      },
+      "perf": {
+        "runs": []
+      },
+      "resources": {},
+      "advertisedMismatch": []
+    },
+    "ollama|qwen2.5-coder:7b|dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364|0.40.13|8379d4f97bfd": {
+      "key": "ollama|qwen2.5-coder:7b|dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364|0.40.13|8379d4f97bfd",
+      "identity": {
+        "provider": "ollama",
+        "model": "qwen2.5-coder:7b",
+        "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "runtimeVersion": "0.40.13",
+        "config": {
+          "numCtx": 4096
+        },
+        "configHash": "8379d4f97bfd",
+        "family": "qwen2",
+        "parameterSize": "7.6B",
+        "quantization": "Q4_K_M",
+        "modelContext": 32768,
+        "advertised": [
+          "completion",
+          "tools",
+          "insert"
+        ]
+      },
+      "firstSeen": "2026-11-04T02:24:34.247Z",
+      "updatedAt": "2026-11-04T02:24:34.302Z",
+      "capabilities": {
+        "nativeToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.247Z",
+              "id": "nativeToolCalls:fec1372389927109:m21:native tool scenarios",
+              "method": "m21:native tool scenarios",
+              "trials": 24,
+              "passes": 0,
+              "detail": {
+                "agents": "claw+mind",
+                "trialsPerScenario": 3
+              },
+              "source": "docs/evidence/agents/m21-qwen2.5-coder-7b-native.json",
+              "sourceSha256": "fec13723899271095656f567fe6db6d2b37816d59198d5c188f46cf29bbbb88f",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 24,
+          "passes": 0,
+          "rate": 0,
+          "lowerBound": 0,
+          "advertised": true,
+          "status": "unsupported"
+        },
+        "cancellation": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.259Z",
+              "id": "cancellation:fec1372389927109:m21:cancel during generation (native)",
+              "method": "m21:cancel during generation (native)",
+              "trials": 6,
+              "passes": 6,
+              "detail": {},
+              "source": "docs/evidence/agents/m21-qwen2.5-coder-7b-native.json",
+              "sourceSha256": "fec13723899271095656f567fe6db6d2b37816d59198d5c188f46cf29bbbb88f",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            },
+            {
+              "at": "2026-11-04T02:24:34.302Z",
+              "id": "cancellation:3f82c7dc5cbe14c4:m21:cancel during generation (text-fallback)",
+              "method": "m21:cancel during generation (text-fallback)",
+              "trials": 6,
+              "passes": 6,
+              "detail": {},
+              "source": "docs/evidence/agents/m21-qwen2.5-coder-7b-text-fallback.json",
+              "sourceSha256": "3f82c7dc5cbe14c428af15a98aefb294a95e57ff67d13c0971063b4916a4a670",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 12,
+          "rate": 1,
+          "lowerBound": 0.757,
+          "advertised": false,
+          "status": "verified"
+        },
+        "textRecovery": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.274Z",
+              "id": "textRecovery:3f82c7dc5cbe14c4:m21:text-fallback tool scenarios",
+              "method": "m21:text-fallback tool scenarios",
+              "trials": 24,
+              "passes": 23,
+              "detail": {
+                "agents": "claw+mind",
+                "trialsPerScenario": 3
+              },
+              "source": "docs/evidence/agents/m21-qwen2.5-coder-7b-text-fallback.json",
+              "sourceSha256": "3f82c7dc5cbe14c428af15a98aefb294a95e57ff67d13c0971063b4916a4a670",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 24,
+          "passes": 23,
+          "rate": 0.958,
+          "lowerBound": 0.798,
+          "advertised": false,
+          "status": "verified"
+        },
+        "reasoning": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:24:34.287Z",
+              "id": "reasoning:3f82c7dc5cbe14c4:m21:sum numbers read from a file (text-fallback)",
+              "method": "m21:sum numbers read from a file (text-fallback)",
+              "trials": 6,
+              "passes": 5,
+              "detail": {
+                "note": "arithmetic after a tool result"
+              },
+              "source": "docs/evidence/agents/m21-qwen2.5-coder-7b-text-fallback.json",
+              "sourceSha256": "3f82c7dc5cbe14c428af15a98aefb294a95e57ff67d13c0971063b4916a4a670",
+              "sourceDigest": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17",
+              "imported": true,
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 6,
+          "passes": 5,
+          "rate": 0.833,
+          "lowerBound": 0.436,
+          "advertised": false,
+          "status": "observed"
+        }
+      },
+      "perf": {
+        "runs": []
+      },
+      "resources": {},
+      "advertisedMismatch": [
+        "nativeToolCalls"
+      ]
+    },
+    "ollama|qwen2.5:7b-instruct|845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e|0.40.13|d2acf07d0b28": {
+      "key": "ollama|qwen2.5:7b-instruct|845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e|0.40.13|d2acf07d0b28",
+      "identity": {
+        "provider": "ollama",
+        "model": "qwen2.5:7b-instruct",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "runtimeVersion": "0.40.13",
+        "config": {
+          "numCtx": 8192
+        },
+        "configHash": "d2acf07d0b28",
+        "family": "qwen2",
+        "parameterSize": "7.6B",
+        "quantization": "Q4_K_M",
+        "modelContext": 32768,
+        "advertised": [
+          "completion",
+          "tools"
+        ]
+      },
+      "firstSeen": "2026-11-04T02:26:22.258Z",
+      "updatedAt": "2026-11-04T02:52:04.354Z",
+      "capabilities": {
+        "nativeToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:26:22.259Z",
+              "method": "probe:single-tool-call (tool offered natively, call never executed)",
+              "trials": 12,
+              "passes": 12,
+              "detail": {
+                "requested": 12,
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 12,
+          "rate": 1,
+          "lowerBound": 0.757,
+          "advertised": true,
+          "status": "verified"
+        },
+        "parallelToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:28:58.154Z",
+              "method": "probe:two independent calls in one reply",
+              "trials": 6,
+              "passes": 6,
+              "detail": {
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 6,
+          "passes": 6,
+          "rate": 1,
+          "lowerBound": 0.61,
+          "advertised": false,
+          "status": "observed"
+        },
+        "structuredJson": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:31:02.873Z",
+              "method": "probe:prompted JSON object, strict parse (no coercion, no code fence)",
+              "trials": 12,
+              "passes": 12,
+              "detail": {
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            },
+            {
+              "at": "2026-11-04T02:31:02.887Z",
+              "method": "probe:schema-constrained output (server \"format\" parameter)",
+              "trials": 12,
+              "passes": 12,
+              "excluded": true,
+              "detail": {
+                "note": "reported separately; not counted in the prompted-JSON reliability",
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 12,
+          "rate": 1,
+          "lowerBound": 0.757,
+          "advertised": false,
+          "status": "verified"
+        },
+        "streaming": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:31:47.473Z",
+              "method": "probe:incremental chunks arrive before the reply ends",
+              "trials": 3,
+              "passes": 3,
+              "detail": {
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 3,
+          "passes": 3,
+          "rate": 1,
+          "lowerBound": 0.438,
+          "advertised": false,
+          "status": "observed"
+        },
+        "cancellation": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:31:52.241Z",
+              "method": "probe:abort mid-generation, must stop within 2 s",
+              "trials": 5,
+              "passes": 5,
+              "detail": {
+                "stopMs": [
+                  16,
+                  13,
+                  14,
+                  12,
+                  17
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 5,
+          "passes": 5,
+          "rate": 1,
+          "lowerBound": 0.566,
+          "advertised": false,
+          "status": "observed"
+        },
+        "context": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:44:41.316Z",
+              "method": "probe:needle in 35% of num_ctx",
+              "trials": 2,
+              "passes": 2,
+              "tokens": 4352,
+              "detail": {
+                "promptTokens": 4381,
+                "numCtx": 8192,
+                "serverTruncatedTrials": 0,
+                "failures": [
+                  "provider error PROVIDER_TIMEOUT"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            },
+            {
+              "at": "2026-11-04T02:44:41.326Z",
+              "method": "probe:needle in 70% of num_ctx",
+              "trials": 3,
+              "passes": 0,
+              "tokens": 4096,
+              "detail": {
+                "promptTokens": 4098,
+                "numCtx": 8192,
+                "serverTruncatedTrials": 0,
+                "failures": [
+                  "code not recalled",
+                  "code not recalled",
+                  "code not recalled"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 5,
+          "passes": 2,
+          "rate": 0.4,
+          "lowerBound": 0.118,
+          "advertised": false,
+          "usableTokens": 0,
+          "testedTokens": 4352,
+          "status": "observed"
+        },
+        "reasoning": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:45:10.139Z",
+              "method": "probe:arithmetic and word problems, exact numeric answer",
+              "trials": 12,
+              "passes": 11,
+              "detail": {
+                "failures": [
+                  "expected 80 got 70"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 11,
+          "rate": 0.917,
+          "lowerBound": 0.646,
+          "advertised": false,
+          "status": "observed"
+        },
+        "coding": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:45:40.542Z",
+              "method": "probe:code reading (predict program output; the code is not run)",
+              "trials": 12,
+              "passes": 8,
+              "detail": {
+                "failures": [
+                  "expected 2-4-6 got 1-2-3",
+                  "expected CBA got cba",
+                  "expected 0-1-2 got -0-1-2",
+                  "expected 2-4-6 got 1-2-3"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 8,
+          "rate": 0.667,
+          "lowerBound": 0.391,
+          "advertised": false,
+          "status": "observed"
+        }
+      },
+      "perf": {
+        "runs": [
+          {
+            "at": "2026-11-04T02:52:04.312Z",
+            "kind": "cold",
+            "totalMs": 46407,
+            "loadMs": 12300,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 15.2,
+            "tokensPerSec": 5.47,
+            "cpuPercentSystemWide": 93,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T02:52:04.323Z",
+            "kind": "warm",
+            "totalMs": 31651,
+            "loadMs": 22,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 254.4,
+            "tokensPerSec": 5.44,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T02:52:04.333Z",
+            "kind": "warm",
+            "totalMs": 32158,
+            "loadMs": 18,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 207.7,
+            "tokensPerSec": 5.36,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T02:52:04.344Z",
+            "kind": "warm",
+            "totalMs": 31977,
+            "loadMs": 17,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 244.3,
+            "tokensPerSec": 5.38,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          }
+        ]
+      },
+      "resources": {
+        "ramMBLoaded": 5217,
+        "vramMB": 0,
+        "loadedContext": 8192,
+        "cpuModel": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+        "threads": 16,
+        "systemRamMB": 32064,
+        "unloadedBeforeColdRun": true
+      },
+      "advertisedMismatch": []
+    },
+    "ollama|qwen2.5-coder:7b|dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364|0.40.13|d2acf07d0b28": {
+      "key": "ollama|qwen2.5-coder:7b|dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364|0.40.13|d2acf07d0b28",
+      "identity": {
+        "provider": "ollama",
+        "model": "qwen2.5-coder:7b",
+        "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "runtimeVersion": "0.40.13",
+        "config": {
+          "numCtx": 8192
+        },
+        "configHash": "d2acf07d0b28",
+        "family": "qwen2",
+        "parameterSize": "7.6B",
+        "quantization": "Q4_K_M",
+        "modelContext": 32768,
+        "advertised": [
+          "completion",
+          "tools",
+          "insert"
+        ]
+      },
+      "firstSeen": "2026-11-04T02:53:43.805Z",
+      "updatedAt": "2026-11-04T03:20:34.815Z",
+      "capabilities": {
+        "nativeToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:53:43.806Z",
+              "method": "probe:single-tool-call (tool offered natively, call never executed)",
+              "trials": 12,
+              "passes": 0,
+              "detail": {
+                "requested": 12,
+                "failures": [
+                  "wrote the call as text",
+                  "wrote the call as text",
+                  "wrote the call as text",
+                  "wrote the call as text",
+                  "wrote the call as text"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 0,
+          "rate": 0,
+          "lowerBound": 0,
+          "advertised": true,
+          "status": "unsupported"
+        },
+        "textRecovery": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:54:52.859Z",
+              "method": "probe:text-form call recovery (explicit text-fallback mode, same validation, never executed)",
+              "trials": 12,
+              "passes": 12,
+              "detail": {
+                "requested": 12,
+                "answeredNativelyInstead": 0,
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 12,
+          "rate": 1,
+          "lowerBound": 0.757,
+          "advertised": false,
+          "status": "verified"
+        },
+        "parallelToolCalls": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:56:14.433Z",
+              "method": "probe:two independent calls in one reply",
+              "trials": 6,
+              "passes": 0,
+              "detail": {
+                "failures": [
+                  "no call",
+                  "no call",
+                  "no call",
+                  "no call",
+                  "no call"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 6,
+          "passes": 0,
+          "rate": 0,
+          "lowerBound": 0,
+          "advertised": false,
+          "status": "unknown"
+        },
+        "structuredJson": {
+          "evidence": [
+            {
+              "at": "2026-11-04T02:59:32.660Z",
+              "method": "probe:prompted JSON object, strict parse (no coercion, no code fence)",
+              "trials": 12,
+              "passes": 1,
+              "detail": {
+                "failures": [
+                  "wrapped in a code fence",
+                  "wrapped in a code fence",
+                  "wrapped in a code fence",
+                  "wrapped in a code fence",
+                  "wrapped in a code fence"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            },
+            {
+              "at": "2026-11-04T02:59:32.674Z",
+              "method": "probe:schema-constrained output (server \"format\" parameter)",
+              "trials": 12,
+              "passes": 12,
+              "excluded": true,
+              "detail": {
+                "note": "reported separately; not counted in the prompted-JSON reliability",
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 1,
+          "rate": 0.083,
+          "lowerBound": 0.015,
+          "advertised": false,
+          "status": "observed"
+        },
+        "streaming": {
+          "evidence": [
+            {
+              "at": "2026-11-04T03:00:16.993Z",
+              "method": "probe:incremental chunks arrive before the reply ends",
+              "trials": 3,
+              "passes": 3,
+              "detail": {
+                "failures": []
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 3,
+          "passes": 3,
+          "rate": 1,
+          "lowerBound": 0.438,
+          "advertised": false,
+          "status": "observed"
+        },
+        "cancellation": {
+          "evidence": [
+            {
+              "at": "2026-11-04T03:00:21.974Z",
+              "method": "probe:abort mid-generation, must stop within 2 s",
+              "trials": 5,
+              "passes": 5,
+              "detail": {
+                "stopMs": [
+                  9,
+                  4,
+                  8,
+                  7,
+                  4
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 5,
+          "passes": 5,
+          "rate": 1,
+          "lowerBound": 0.566,
+          "advertised": false,
+          "status": "observed"
+        },
+        "context": {
+          "evidence": [
+            {
+              "at": "2026-11-04T03:13:18.931Z",
+              "method": "probe:needle in 35% of num_ctx",
+              "trials": 2,
+              "passes": 2,
+              "tokens": 4352,
+              "detail": {
+                "promptTokens": 4381,
+                "numCtx": 8192,
+                "serverTruncatedTrials": 0,
+                "failures": [
+                  "provider error PROVIDER_TIMEOUT"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            },
+            {
+              "at": "2026-11-04T03:13:18.942Z",
+              "method": "probe:needle in 70% of num_ctx",
+              "trials": 3,
+              "passes": 0,
+              "tokens": 4096,
+              "detail": {
+                "promptTokens": 4098,
+                "numCtx": 8192,
+                "serverTruncatedTrials": 0,
+                "failures": [
+                  "code not recalled",
+                  "code not recalled",
+                  "code not recalled"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 5,
+          "passes": 2,
+          "rate": 0.4,
+          "lowerBound": 0.118,
+          "advertised": false,
+          "usableTokens": 0,
+          "testedTokens": 4352,
+          "status": "observed"
+        },
+        "reasoning": {
+          "evidence": [
+            {
+              "at": "2026-11-04T03:13:47.834Z",
+              "method": "probe:arithmetic and word problems, exact numeric answer",
+              "trials": 12,
+              "passes": 10,
+              "detail": {
+                "failures": [
+                  "expected 108 got 118",
+                  "expected 220 got 200"
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 10,
+          "rate": 0.833,
+          "lowerBound": 0.552,
+          "advertised": false,
+          "status": "observed"
+        },
+        "coding": {
+          "evidence": [
+            {
+              "at": "2026-11-04T03:14:18.546Z",
+              "method": "probe:code reading (predict program output; the code is not run)",
+              "trials": 12,
+              "passes": 11,
+              "detail": {
+                "failures": [
+                  "expected CBA got \"cba\""
+                ]
+              },
+              "source": "agents/shared/probes.js",
+              "sourceDigest": "a25c32901a26814104783c0f21bd3024d9c85280db60646249b28a1b16210ec8",
+              "runtimeVersion": "0.40.13"
+            }
+          ],
+          "archived": {
+            "trials": 0,
+            "passes": 0
+          },
+          "trials": 12,
+          "passes": 11,
+          "rate": 0.917,
+          "lowerBound": 0.646,
+          "advertised": false,
+          "status": "observed"
+        }
+      },
+      "perf": {
+        "runs": [
+          {
+            "at": "2026-11-04T03:20:34.766Z",
+            "kind": "cold",
+            "totalMs": 44827,
+            "loadMs": 12515,
+            "ttftMs": 1,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 16.5,
+            "tokensPerSec": 5.76,
+            "cpuPercentSystemWide": 93,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T03:20:34.777Z",
+            "kind": "warm",
+            "totalMs": 30132,
+            "loadMs": 35,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 237.6,
+            "tokensPerSec": 5.72,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T03:20:34.789Z",
+            "kind": "warm",
+            "totalMs": 29651,
+            "loadMs": 15,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 211.8,
+            "tokensPerSec": 5.81,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          },
+          {
+            "at": "2026-11-04T03:20:34.802Z",
+            "kind": "warm",
+            "totalMs": 30010,
+            "loadMs": 18,
+            "ttftMs": 0,
+            "promptTokens": 43,
+            "completionTokens": 171,
+            "promptTokensPerSec": 227.5,
+            "tokensPerSec": 5.74,
+            "cpuPercentSystemWide": 100,
+            "numCtx": 8192
+          }
+        ]
+      },
+      "resources": {
+        "ramMBLoaded": 5217,
+        "vramMB": 0,
+        "loadedContext": 8192,
+        "cpuModel": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+        "threads": 16,
+        "systemRamMB": 32064,
+        "unloadedBeforeColdRun": true
+      },
+      "advertisedMismatch": [
+        "nativeToolCalls"
+      ]
+    }
+  }
+}
