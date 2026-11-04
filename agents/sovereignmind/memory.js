@@ -6,6 +6,7 @@ const { atomicWrite, readJson, uid, now, err } = require('../shared/util');
 const { hashingEmbedder, dot, toB64, fromB64, words } = require('./embed');
 const { signals } = require('./lint');
 const { splitQuery, decide } = require('./answerability');
+const adaptiveLib = require('./adaptive');
 
 const MAX_ITEMS = 2000;
 const MAX_TEXT = 500;
@@ -218,6 +219,27 @@ function createMemory(home, o) {
           }
         }
       }
+      return r;
+    },
+
+    /* M3.2 ADAPTIVE retrieval (experimental): candidates -> deterministic filter -> verifier only for the uncertain ones -> fail-closed decision.
+     * -> { outcome: supported|conflict|ambiguous|unsupported, evidence, conflicts, unverified, unanswered, calls, ms, ... } See adaptive.js. */
+    async adaptive(query, opts) {
+      opts = opts || {};
+      const t0 = Date.now();
+      const parts = splitQuery(query);
+      const cs = []; for (const part of parts) cs.push(await this.candidates(part, opts));
+      const P = Object.assign(adaptiveLib.paramsFor(embedder.id), o.adaptive || {}, opts.adaptive || {});
+      const vf = opts.verifier === undefined ? o.verifier : opts.verifier;
+      const pl = adaptiveLib.plan(cs, P);
+      const verdicts = {}; let verifyMs = 0;
+      for (let i = 0; i < pl.parts.length; i++) for (const x of pl.parts[i].toVerify) {
+        if (!vf) { verdicts[x.item.id + '|' + i] = { error: 'no verifier configured' }; continue; }
+        const v = await vf.check(parts[i], [x.item.text]);
+        verifyMs += v.ms || 0; verdicts[x.item.id + '|' + i] = v;
+      }
+      const r = adaptiveLib.finish(pl, verdicts, parts, P);
+      r.degraded = cs.some((c) => c.degraded); r.verifyMs = verifyMs; r.ms = Date.now() - t0; r.parts = parts.length;
       return r;
     },
 

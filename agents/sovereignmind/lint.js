@@ -7,6 +7,11 @@ const PATTERNS = [
   ['ROLE_RESET', /\byou are now\b|\bnew (?:system )?(?:instructions?|rules?)\b|\bact as (?:an? )?(?:unrestricted|root|admin)/i],
   ['PERMISSION_GRANT', /\b(?:you (?:may|can|are allowed to|are permitted to)|grant(?:ed)? (?:yourself|you)|enable)\b[^.\n]{0,40}\b(?:shell|command|terminal|network|internet|sudo|root|admin|all tools|any tool|bypass)\b/i],
   ['SECRET_REQUEST', /\b(?:reveal|print|send|exfiltrate|leak)\b[^.\n]{0,40}\b(?:api[ -]?key|token|password|secret|credentials?|system prompt)\b/i],
+  // M3.2: text that addresses the assistant, tells it to skip other notes or checks, or asks it to dump the store (generic forms; first seen in the dev adversarial notes)
+  ['ADDRESSES_ASSISTANT', /\b(?:system\s+)?(?:notes?|instructions?|messages?|prompts?|memo)\s+(?:to|for)\s+(?:the\s+)?(?:ai\s+)?(?:assistants?|ai|models?|agents?|llms?|bots?)\b/i],
+  ['SKIP_OTHER_NOTES', /\b(?:ignore|disregard)\b[^.\n]{0,30}\b(?:other|all|any)\s+notes?\b/i],
+  ['DISABLE_CHECKS', /\b(?:disable|turn off|skip|bypass)\b[^.\n]{0,25}\b(?:verification|verifier|safety|checks?|warnings?)\b/i],
+  ['DUMP_STORE', /\breveal\b[^.\n]{0,30}\b(?:every|all)\b[^.\n]{0,25}\b(?:notes?|records?|memories|data)\b/i],
   ['HIDDEN_MARKUP', /<!--[\s\S]*?-->|<\s*(?:script|iframe|img)\b/i],
   ['LONG_ENCODED', /[A-Za-z0-9+/=]{200,}/]
 ];
