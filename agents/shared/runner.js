@@ -86,7 +86,7 @@ class Runner extends EventEmitter {
         const all = res.toolCalls || [];
         const calls = all.slice(0, MAX_CALLS_PER_TURN);
         if (all.length > calls.length) run.droppedCalls = (run.droppedCalls || 0) + all.length - calls.length;
-        this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', tool_calls: calls.length ? calls : undefined, usage: res.usage || undefined, recoveredFromText: res.recoveredFromText || undefined });
+        this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', tool_calls: calls.length ? calls : undefined, usage: res.usage ? Object.assign({}, res.usage, { ttftMs: res.ttftMs != null ? res.ttftMs : undefined }) : undefined, recoveredFromText: res.recoveredFromText || undefined });
         if (!calls.length) { text = res.text || '(the model returned no text)'; finish('done'); emit('run.finished', { text }); return { runId: run.id, status: 'done', text, budget: budget.snapshot() }; }
         for (const c of calls) {
           const sig = c.name + JSON.stringify(c.arguments || {});

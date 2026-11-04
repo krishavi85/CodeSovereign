@@ -110,7 +110,7 @@ module.exports = async function (t) {
     t.equal('Claw has no memory interface and holds none of Mind\'s notes', (await call(homeA, 'GET', '/v1/memory')).status, 404);
     t.ok('installing a skill is a user API action', (await call(homeB, 'POST', '/v1/skills', { name: 'greeter', description: 'how to greet', body: 'Say hello.' })).body.version === 1);
     t.ok('a skill name with a path is refused', (await call(homeB, 'POST', '/v1/skills', { name: '../evil', description: 'x', body: 'y' })).status === 400);
-    t.ok('reinstalling keeps the old version in history', (await call(homeB, 'POST', '/v1/skills', { name: 'greeter', description: 'how to greet', body: 'Say hello nicely.' })).body.version === 2 && fs.existsSync(path.join(homeB, 'skills', 'greeter', 'history', 'v1.md')));
+    t.ok('reinstalling keeps the old version (versions are v1.md, v2.md, never edited)', (await call(homeB, 'POST', '/v1/skills', { name: 'greeter', description: 'how to greet', body: 'Say hello nicely.' })).body.version === 2 && fs.existsSync(path.join(homeB, 'skills', 'greeter', 'v1.md')));
     const del = await chat(homeB, 'DELEGATE');
     const specialists = (await call(homeB, 'GET', '/v1/sessions')).body.sessions.filter((s) => s.parentSessionId === del.sid);
     t.ok('delegation runs a specialist in its own session and returns its report', specialists.length === 1 && toolMsgs(del.messages).some((m) => /specialist says hi/.test(m.content)));
