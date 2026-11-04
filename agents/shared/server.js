@@ -17,8 +17,9 @@ function readBody(req) {
     let n = 0; const parts = [];
     req.on('data', (c) => { n += c.length; if (n > MAX_BODY) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else parts.push(c); });
     req.on('end', () => {
+      const raw = Buffer.concat(parts); req.rawBody = raw;
       if (!parts.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (_) { reject(Object.assign(new Error('body is not valid JSON'), { status: 400 })); }
+      try { resolve(JSON.parse(raw.toString('utf8'))); } catch (_) { reject(Object.assign(new Error('body is not valid JSON'), { status: 400 })); }
     });
     req.on('error', reject);
   });

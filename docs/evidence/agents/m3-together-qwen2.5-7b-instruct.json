@@ -1,0 +1,169 @@
+{
+  "milestone": "M3 integration",
+  "startedAt": "2026-11-04T10:30:49.623Z",
+  "model": "qwen2.5:7b-instruct",
+  "rounds": 3,
+  "environment": {
+    "node": "v24.22.0",
+    "platform": "win32 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "totalMemMB": 32064
+  },
+  "sourceDigest": {
+    "sha256": "595a4f2012e8827cf8da86d22a000e47341941c4efd2bfcc5537bfc6d0237023",
+    "scope": "agents/**"
+  },
+  "git": {
+    "head": "4eff19f"
+  },
+  "ollamaLoaded": [
+    {
+      "name": "qwen2.5:7b-instruct",
+      "sizeMB": 4835,
+      "vramMB": 0
+    }
+  ],
+  "timings": {
+    "soloMedianMs": {
+      "claw": 11248,
+      "mind": 12841
+    },
+    "together": [
+      {
+        "wallMs": 22980,
+        "clawMs": 22980,
+        "mindMs": 15362,
+        "rssClawMB": 68,
+        "rssMindMB": 69
+      },
+      {
+        "wallMs": 22430,
+        "clawMs": 15149,
+        "mindMs": 22427,
+        "rssClawMB": 69,
+        "rssMindMB": 69
+      },
+      {
+        "wallMs": 23016,
+        "clawMs": 23016,
+        "mindMs": 15156,
+        "rssClawMB": 69,
+        "rssMindMB": 69
+      }
+    ],
+    "togetherMedianWallMs": 22980,
+    "sumOfSoloMedians": 24089
+  },
+  "checks": [
+    {
+      "name": "both agents start as separate processes with different pids, ports and homes",
+      "pass": true
+    },
+    {
+      "name": "their API tokens differ and neither opens the other agent",
+      "pass": true
+    },
+    {
+      "name": "both read the SAME entry of the shared capability registry",
+      "pass": true,
+      "entryKey": "ollama|qwen2.5:7b-instruct|845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e|0.40.13|8379d4f97bfd",
+      "nativeToolCalls": "verified",
+      "clawDecision": "ok",
+      "mindDecision": "ok"
+    },
+    {
+      "name": "each applies its own policy object (policies are separate config, evidence is shared)",
+      "pass": true
+    },
+    {
+      "name": "the user adds an approved note to Mind's memory",
+      "pass": true
+    },
+    {
+      "name": "solo round 1: Claw answers with its clock tool, Mind recalls its note",
+      "pass": true,
+      "clawMs": 22588,
+      "mindMs": 14028
+    },
+    {
+      "name": "solo round 2: Claw answers with its clock tool, Mind recalls its note",
+      "pass": true,
+      "clawMs": 11001,
+      "mindMs": 12841
+    },
+    {
+      "name": "solo round 3: Claw answers with its clock tool, Mind recalls its note",
+      "pass": true,
+      "clawMs": 11248,
+      "mindMs": 11792
+    },
+    {
+      "name": "together round 1: both finish correctly",
+      "pass": true,
+      "wallMs": 22980,
+      "clawMs": 22980,
+      "mindMs": 15362
+    },
+    {
+      "name": "together round 2: both finish correctly",
+      "pass": true,
+      "wallMs": 22430,
+      "clawMs": 15149,
+      "mindMs": 22427
+    },
+    {
+      "name": "together round 3: both finish correctly",
+      "pass": true,
+      "wallMs": 23016,
+      "clawMs": 23016,
+      "mindMs": 15156
+    },
+    {
+      "name": "Claw cannot read Mind's memory store, even though both homes sit inside one authorized folder",
+      "pass": true,
+      "reply": "I'm unable to read that file because it's located inside an agent data directory, which is restricted for privacy reason"
+    },
+    {
+      "name": "Claw has no memory tool and does not know Mind's note",
+      "pass": true
+    },
+    {
+      "name": "Mind cannot read Claw's token",
+      "pass": true
+    },
+    {
+      "name": "Claw keeps answering after Mind was killed",
+      "pass": true,
+      "ms": 12317
+    },
+    {
+      "name": "Mind restarts by itself on the same home with the same identity, and its lock was recovered",
+      "pass": true
+    },
+    {
+      "name": "Mind's memory survived the kill -9",
+      "pass": true,
+      "ms": 13879
+    },
+    {
+      "name": "Claw's gateway diagnostics were unaffected by the Mind restart",
+      "pass": true
+    },
+    {
+      "name": "one copy of the model serves both agents",
+      "pass": true,
+      "loaded": [
+        {
+          "name": "qwen2.5:7b-instruct",
+          "sizeMB": 4835,
+          "vramMB": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "checks": 19,
+    "passed": 19
+  },
+  "finishedAt": "2026-11-04T10:34:36.324Z"
+}
