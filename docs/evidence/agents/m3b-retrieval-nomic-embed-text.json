@@ -1,0 +1,159 @@
+{
+  "milestone": "M3-B",
+  "startedAt": "2026-11-04T19:37:40.499Z",
+  "model": "qwen2.5:7b-instruct",
+  "trialsPerScenario": 5,
+  "numCtx": 4096,
+  "sections": [
+    "retrieval"
+  ],
+  "embedModel": "nomic-embed-text",
+  "environment": {
+    "node": "v24.22.0",
+    "platform": "win32 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "cpus": 16,
+    "totalMemMB": 32064
+  },
+  "scenarios": {},
+  "sourceDigest": {
+    "sha256": "58e83e75757a9059de26c4964e5c6ac0c4d431464bbf43c4248517e4e5d34847",
+    "files": 40,
+    "scope": "agents/**"
+  },
+  "git": {
+    "head": "d05da8d",
+    "dirtyFiles": 0
+  },
+  "retrieval": {
+    "note": "recall@k = the gold note is in the top k; MRR = mean reciprocal rank; false positive = a question with no answer got any note back",
+    "methods": [
+      {
+        "method": "keyword only (no embeddings)",
+        "embedder": "keyword-only",
+        "indexMs": 6,
+        "indexOk": true,
+        "lexical": {
+          "n": 15,
+          "recallAt1": 1,
+          "recallAt3": 1,
+          "recallAt5": 1,
+          "mrr": 1
+        },
+        "paraphrase": {
+          "n": 15,
+          "recallAt1": 0.13333333333333333,
+          "recallAt3": 0.13333333333333333,
+          "recallAt5": 0.13333333333333333,
+          "mrr": 0.133
+        },
+        "negatives": {
+          "n": 10,
+          "falsePositive": 0,
+          "falsePositiveRate": 0
+        },
+        "medianQueryMs": 1,
+        "p90QueryMs": 1,
+        "degraded": null
+      },
+      {
+        "method": "hashing embeddings + keyword (default)",
+        "embedder": "hash-v1-512",
+        "indexMs": 9,
+        "indexOk": true,
+        "lexical": {
+          "n": 15,
+          "recallAt1": 1,
+          "recallAt3": 1,
+          "recallAt5": 1,
+          "mrr": 1
+        },
+        "paraphrase": {
+          "n": 15,
+          "recallAt1": 0.13333333333333333,
+          "recallAt3": 0.13333333333333333,
+          "recallAt5": 0.13333333333333333,
+          "mrr": 0.133
+        },
+        "negatives": {
+          "n": 10,
+          "falsePositive": 0,
+          "falsePositiveRate": 0
+        },
+        "medianQueryMs": 1,
+        "p90QueryMs": 1,
+        "degraded": null
+      },
+      {
+        "method": "ollama nomic-embed-text + keyword",
+        "embedder": "ollama:nomic-embed-text",
+        "indexMs": 5635,
+        "indexOk": true,
+        "lexical": {
+          "n": 15,
+          "recallAt1": 1,
+          "recallAt3": 1,
+          "recallAt5": 1,
+          "mrr": 1
+        },
+        "paraphrase": {
+          "n": 15,
+          "recallAt1": 0.6,
+          "recallAt3": 1,
+          "recallAt5": 1,
+          "mrr": 0.789
+        },
+        "negatives": {
+          "n": 10,
+          "falsePositive": 3,
+          "falsePositiveRate": 0.3
+        },
+        "medianQueryMs": 74,
+        "p90QueryMs": 97,
+        "degraded": null
+      }
+    ]
+  },
+  "capability": {
+    "decision": {
+      "level": "ok",
+      "codes": [],
+      "blocked": false
+    },
+    "identity": {
+      "provider": "ollama",
+      "model": "qwen2.5:7b-instruct",
+      "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "runtimeVersion": "0.40.13",
+      "family": "qwen2",
+      "parameterSize": "7.6B",
+      "quantization": "Q4_K_M",
+      "modelContext": 32768,
+      "advertised": [
+        "completion",
+        "tools"
+      ],
+      "numCtx": 4096
+    },
+    "nativeToolCalls": "verified"
+  },
+  "memoryHealth": {
+    "items": 0,
+    "approved": 0,
+    "pending": 0,
+    "indexed": 0,
+    "embedder": "hash-v1-512",
+    "minCosine": 0.22,
+    "embedderError": null,
+    "recovered": null
+  },
+  "audit": {
+    "denials": 0
+  },
+  "totals": {
+    "trials": 0,
+    "passed": 0
+  },
+  "trials": [],
+  "finishedAt": "2026-11-04T19:37:52.452Z"
+}
