@@ -181,7 +181,7 @@ function createGuard(o) {
           const mark = (st, extra) => { if (rcp && ledger) { try { ledger.update(rcp, st, extra); } catch (_) { /* the ledger failing must not run an action; see below */ } } };
           if (priv && ledger) { rcp = ledger.begin({ sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, tool: name, effect: effectOf(tool), perm: tool.perm, args: a }); }
           if (priv && !(ctx && ctx.permissions)) { rec({ decision: 'deny', ok: false, reason: 'no permission policy in context' }); mark('denied', { reason: 'no permission policy in context' }); return { ok: false, denied: true, text: 'Denied: no permission policy is available, so "' + name + '" cannot run.' }; }
-          let dec = null;
+          let dec = null, appr = null; // appr: how this exact operation was approved (handed to the tool so it can refuse to run unattended)
           if (priv && authz) {
             const vv = validate(tool.parameters, a || {});
             if (vv.ok) { // invalid arguments never run, so there is nothing to authorize; the registry reports them
@@ -189,7 +189,7 @@ function createGuard(o) {
               dec = authz.decide({ tool, args: vv.value, sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, ctx, via, tainted, preapproval: ctx && ctx.preapproval });
               rec({ decision: dec.decision === 'deny' ? 'deny' : 'allow', ok: dec.decision !== 'deny', authz: dec.decision, rule: dec.rule, reasons: dec.reasons, via: dec.identity && dec.identity.via, effect: dec.effect, opHash: dec.opHash ? dec.opHash.slice(0, 16) : null });
               if (dec.decision === 'deny') { mark('denied', { by: 'authz', reason: dec.reasons.join('; ').slice(0, 160) }); return { ok: false, denied: true, text: 'Denied: ' + dec.reasons.join('; ') + '.' }; }
-              mark('authorized', { rule: dec.rule, opHash: dec.opHash ? dec.opHash.slice(0, 16) : null, resourceHash: dec.resourceHash || null, approval: dec.approval, via: dec.identity.via });
+              mark('authorized', { rule: dec.rule, opHash: dec.opHash ? dec.opHash.slice(0, 16) : null, resourceHash: dec.resourceHash || null, resources: Array.isArray(dec.resources) ? dec.resources.slice(0, 3).map((x) => String(x).slice(0, 300)) : undefined, approval: dec.approval, via: dec.identity.via });
               if (dec.decision === 'approve') {
                 const legacy = ctx.permissions.decide(tool, vv.value); // do not ask the user about something the runtime's own permissions refuse anyway
                 if (legacy.decision === 'deny') { authz.release(dec); rec({ decision: 'deny', ok: false, reason: legacy.reason }); mark('denied', { by: 'runtime-permissions', reason: String(legacy.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + legacy.reason + '.' }; }
@@ -201,8 +201,9 @@ function createGuard(o) {
                 const chk = authz.checkApproval(dec, resp);
                 rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
                 if (!chk.ok) { authz.release(dec); mark(resp && resp.decision === 'deny' ? 'declined' : 'denied', { by: 'user', reason: String(chk.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + chk.reason + '.' }; }
-                mark('approved', { by: 'user', opHash: dec.opHash.slice(0, 16) });
-              } else if (dec.approval === 'preapproved') mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) });
+                appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null };
+                mark('approved', { by: 'user', ref: appr.ref, opHash: dec.opHash.slice(0, 16) });
+              } else if (dec.approval === 'preapproved') { appr = { by: 'preapproval', ref: null }; mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) }); }
             }
           }
           if (priv && !authz && ctx && ctx.sessionId && guard.isTainted(ctx.sessionId)) {
@@ -216,18 +217,20 @@ function createGuard(o) {
               if (resp.decision !== 'allow') { mark('declined', { reason: resp.reason || 'not approved' }); return { ok: false, denied: true, text: 'Denied: ' + (resp.reason || 'not approved') + '.' }; }
             }
           }
-          const c2 = ctx ? Object.assign({}, ctx) : ctx; if (c2) c2[SEAL] = true;
+          const c2 = ctx ? Object.assign({}, ctx) : ctx; if (c2) { c2[SEAL] = true; c2.__approval = appr; c2.__detail = null; }
+          // what the tool reports about what it really did (path, hash, stage of failure) goes into the receipt; only these small fields are kept
+          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
           // 'attempted' means the tool's own code was entered; with sealing that happens after the permission decision, so a policy denial is never recorded as an attempt
           if (priv && !doSeal) mark('attempted', {}); else if (priv && c2) c2.__attempt = () => mark('attempted', {});
           let res;
-          try { res = await proto.call(r, name, rawArgs, c2); } catch (e) { mark('failed', { reason: String(e.message).slice(0, 120) }); throw e; }
+          try { res = await proto.call(r, name, rawArgs, c2); } catch (e) { mark('failed', Object.assign({ reason: String(e.message).slice(0, 120) }, detail())); throw e; }
           if (priv) {
             if (res.denied && dec && authz) authz.release(dec); // it did not run (legacy policy or the tool refused): the slot is returned
-            if (res.denied) mark('denied', { reason: String(res.text).slice(0, 120) });
+            if (res.denied) mark('denied', Object.assign({ reason: String(res.text).slice(0, 120) }, detail()));
             else if (res.ok) {
-              mark('completed', { resultHash: ledger ? ledger.hash(res.text) : null });
+              mark('completed', Object.assign({ resultHash: ledger ? ledger.hash(res.text) : null }, detail()));
               if (typeof tool.verify === 'function') { let v = null; try { v = await tool.verify(a, res.text); } catch (_) { v = null; } mark(v && v.verified === true ? 'verified' : 'unverified', { by: v && v.source ? String(v.source).slice(0, 60) : null }); }
-            } else mark('failed', { reason: String(res.text).slice(0, 120) });
+            } else mark('failed', Object.assign({ reason: String(res.text).slice(0, 120) }, detail()));
           }
           if (res && res.ok && ctx && ctx.sessionId) {
             if (SOURCE_TOOLS[name]) state(ctx.sessionId).kinds.add(SOURCE_TOOLS[name]);

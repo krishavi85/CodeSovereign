@@ -11,6 +11,7 @@ const path = require('path');
 const { createGuard } = require('./trust');
 const { createLedger } = require('./receipts');
 const { createAuthz } = require('./authz');
+const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const claimsLib = require('./claims');
 const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
@@ -33,7 +34,11 @@ const PROMPT = [
 const spec = {
   name: 'sovereignmind', envPrefix: 'SOVEREIGNMIND', defaultPort: 47602,
   defaults: { model: 'qwen2.5:7b-instruct', memory: { embedder: { type: 'hashing' }, namespaces: [DEFAULT_NS], writeNamespaces: [DEFAULT_NS], packChars: 900 } },
-  systemPrompt() { return PROMPT; },
+  systemPrompt(rt, reg) {
+    const fw = reg && reg.has && reg.has('write_workspace_file');
+    if (!fw) return PROMPT;
+    return PROMPT + '\nwrite_workspace_file creates one new text file inside the authorised workspace' + (reg.has('overwrite_workspace_file') ? '; overwrite_workspace_file replaces an existing one' : '; you cannot overwrite existing files') + '. The user is asked to approve every write and may refuse. Tell the user a file was written ONLY if the tool result says it was created; if the result says denied or that nothing was written, say so plainly. You have no other way to change files, run commands or send messages.';
+  },
   registerTools(reg, rt) {
     const m = Object.assign({ embedder: { type: 'hashing' }, namespaces: [DEFAULT_NS], writeNamespaces: [DEFAULT_NS], packChars: 900 }, rt.cfg.memory || {});
     rt.memoryCfg = m;
@@ -47,7 +52,7 @@ const spec = {
     let guard = null;
     const renderer = () => (trustCfg.render === false ? undefined : rt.extra.memory.renderer({ style: trustCfg.render === 'compact' ? 'compact' : 'full' }));
     // skills may only declare tools that exist and are plain reads or the agent's own state
-    rt.extra.skills = createSkills(rt.home, { knownTools: () => reg.describe().filter((t) => (t.perm === 'own' || t.perm === 'read') && ['skill_propose', 'memory_propose', 'delegate_task'].indexOf(t.name) < 0).map((t) => t.name) });
+    rt.extra.skills = createSkills(rt.home, { knownTools: () => reg.describe().filter((t) => (t.perm === 'own' || t.perm === 'read') && ['skill_propose', 'memory_propose', 'delegate_task', 'write_workspace_file', 'overwrite_workspace_file'].indexOf(t.name) < 0).map((t) => t.name) });
     // what one memory_search call hands the model (text only: it never changes tool permissions). M3.3 'strict': every evidence note is verified; unverifiable -> 'could not be verified'.
     const searchText = async (a, ns) => {
       if (m.retrieval === 'strict') return packAdaptive(await rt.extra.memory.adaptive(a.query, { namespaces: ns, strict: true }), m.packChars, undefined, renderer());
@@ -72,6 +77,30 @@ const spec = {
     });
     reg.define(clockNow());
     reg.define(readFileTool());
+    // M3.7: the first real privileged tool. Off unless config.fileWrite = { enabled: true, workspace } passes the workspace checks. It is defined here, in the
+    // same registry as every other tool, so it can only run through the guarded call path (policy decision, user approval, sealed run, receipt).
+    rt.extra.fileWrite = { enabled: false, tools: [] };
+    const fwCfg = rt.cfg.fileWrite;
+    if (fwCfg && fwCfg.enabled === true) {
+      const ws = checkWorkspace(fwCfg.workspace, rt.home);
+      if (!ws.ok) { rt.extra.fileWrite = { enabled: false, tools: [], error: ws.reason }; rt.logger && rt.logger.warn && rt.logger.warn('fileWrite disabled: ' + ws.reason); }
+      else {
+        const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks });
+        for (const t of fwTools) reg.define(t);
+        rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
+        // the shared approval queue settles each request with { decision, reason } only. Here each answer is tied to its own request: the response carries the request id
+        // (an approval works once) and the operation hash it was asked for (it cannot be reused for a different operation)
+        if (rt.approvals && !rt.approvals.__m37) {
+          const q = rt.approvals, orig = q.request.bind(q);
+          q.request = function (info) {
+            const p = orig(info);
+            let id = null; try { const e = q.list().find((x) => x.info === info); id = e ? e.id : null; } catch (_) { id = null; }
+            return p.then((r) => Object.assign({}, r, { id: id === null ? undefined : id, bind: info && info.bind !== undefined ? info.bind : undefined }));
+          };
+          Object.defineProperty(q, '__m37', { value: true });
+        }
+      }
+    }
     reg.define(memoryTool(m.namespaces));
     reg.define({
       name: 'memory_propose', perm: 'own', description: 'Propose a durable note for long-term memory. It stays pending until the user approves it.',
