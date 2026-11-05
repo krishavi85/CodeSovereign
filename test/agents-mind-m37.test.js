@@ -20,6 +20,7 @@ const tryLink = (target, at, type) => { try { fs.symlinkSync(target, at, type); 
 const listAll = (d) => { const out = []; const walk = (x) => { for (const n of fs.readdirSync(x)) { const p = path.join(x, n); let st; try { st = fs.lstatSync(p); } catch (_) { continue; } out.push(path.relative(d, p).replace(/\\/g, '/')); if (st.isDirectory() && !st.isSymbolicLink()) walk(p); } }; walk(d); return out.sort(); };
 
 module.exports = async function (t) {
+  t.ok('m37 cases: the 17 model-acceptance cases are frozen before the scored run (sha256 pinned; written by the implementer, not an independent set)', require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm37-acceptance.json'))).digest('hex') === '3424d9fd83fdb4951f5164b9e818cd288a7ffdd794d2004c6e7656c132c1c030' && JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm37-acceptance.json'), 'utf8')).cases.length === 17);
   const fake = await startFakeOllama({ model: 'fake:1b' });
   const cleanup = [];
   let n = 0;
