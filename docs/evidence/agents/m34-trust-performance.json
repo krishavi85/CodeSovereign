@@ -1,0 +1,108 @@
+{
+ "milestone": "M3.4 trust-layer overhead",
+ "startedAt": "2026-11-05T10:19:42.316Z",
+ "git": {
+  "head": "05b8907",
+  "baseline": "0f89f46"
+ },
+ "environment": {
+  "node": "v24.22.0",
+  "platform": "win32 10.0.26300",
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "cpus": 16,
+  "totalMemMB": 32064
+ },
+ "workload": {
+  "notes": 1500,
+  "queries": 300,
+  "embedder": "hashing (no model)",
+  "repeatsForReopen": 5
+ },
+ "runs": [
+  {
+   "label": "M3.3 baseline (0f89f46)",
+   "version": "M3.3",
+   "notes": 1500,
+   "ingestMsPerNote": {
+    "mean": 23.658,
+    "median": 22.887,
+    "p95": 35.695,
+    "note": "propose + approve, includes writing items.json (whole file, as in M3.3) and, in M3.4, the provenance event appends"
+   },
+   "storageBytes": {
+    "itemsJson": 441995,
+    "provenanceJsonl": 0,
+    "total": 441995,
+    "perNote": 295
+   },
+   "reopenMs": {
+    "median": 4.7,
+    "max": 5.1,
+    "note": "open an existing store: parse, checksum, provenance chain verification (M3.4)"
+   },
+   "memoryMB": {
+    "heapUsedDelta": 1.6,
+    "rssDelta": 67.6,
+    "note": "with the store loaded; gc forced when available"
+   },
+   "searchMs": {
+    "median": 16.06,
+    "p95": 19.08,
+    "pool": 1500,
+    "queries": 300,
+    "note": "keyword + embedding search over the whole pool; M3.4 adds a per-note usage check (cached) to the pool filter"
+   },
+   "packChars": {
+    "plainMedian": 605,
+    "renderedMedian": null,
+    "addedChars": 0
+   }
+  },
+  {
+   "label": "M3.4 (working tree)",
+   "version": "M3.4",
+   "notes": 1500,
+   "ingestMsPerNote": {
+    "mean": 39.123,
+    "median": 38.749,
+    "p95": 64.757,
+    "note": "propose + approve, includes writing items.json (whole file, as in M3.3) and, in M3.4, the provenance event appends"
+   },
+   "storageBytes": {
+    "itemsJson": 1123940,
+    "provenanceJsonl": 1171893,
+    "total": 2295833,
+    "perNote": 1531
+   },
+   "reopenMs": {
+    "median": 37.9,
+    "max": 49.9,
+    "note": "open an existing store: parse, checksum, provenance chain verification (M3.4)"
+   },
+   "memoryMB": {
+    "heapUsedDelta": 6,
+    "rssDelta": 137.2,
+    "note": "with the store loaded; gc forced when available"
+   },
+   "searchMs": {
+    "median": 17.58,
+    "p95": 21.66,
+    "pool": 1500,
+    "queries": 300,
+    "note": "keyword + embedding search over the whole pool; M3.4 adds a per-note usage check (cached) to the pool filter"
+   },
+   "packChars": {
+    "plainMedian": 605,
+    "renderedMedian": 1270,
+    "addedChars": 665
+   }
+  }
+ ],
+ "ratios": {
+  "ingestMeanMs": 1.65,
+  "storagePerNote": 5.19,
+  "reopenMedian": 8.06,
+  "searchMedian": 1.09
+ },
+ "modelCalls": "M3.4 adds no model call to ingestion, retrieval or rendering (the verifier calls of Gated/Adaptive/Strict are unchanged)"
+}
