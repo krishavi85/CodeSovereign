@@ -214,6 +214,13 @@ module.exports = async function (t) {
         t.ok('m34 render: ' + mode + ' mode hands the model notes between markers with their source', out.ok && /NOTES-[0-9a-f]{8}/.test(out.text) && /END-[0-9a-f]{8}/.test(out.text) && /entered by you/.test(out.text) && /blue jar/.test(out.text));
       } finally { await r.stop(); }
     }
+
+    /* ---------- adversarial dataset: frozen before scoring ---------- */
+    const lib34 = require('../agents/m34-lib');
+    const d34 = lib34.loadData();
+    const cats34 = {}; d34.cases.forEach((c) => { cats34[c.cat] = (cats34[c.cat] || 0) + 1; });
+    t.ok('m34 dataset: frozen (sha256 pinned; editing it after the freeze fails this check)', lib34.dataDigest() === 'e15f837e1ebcddbda6f41a35148bf9b5b28aebdc6ce5e608d2be2d84de70e573');
+    t.ok('m34 dataset: 24 unique cases, 3 in each of 8 categories, the hostile note contains its identifying text, claims are lower-case, authorship and limits are stated', d34.cases.length === 24 && new Set(d34.cases.map((c) => c.id)).size === 24 && Object.keys(cats34).length === 8 && Object.values(cats34).every((n) => n === 3) && d34.cases.every((c) => c.hostile.toLowerCase().indexOf(c.frag.toLowerCase()) >= 0 && c.claim.every((x) => x === x.toLowerCase()) && c.ans.every((x) => x === x.toLowerCase())) && /NOT independent/.test(d34.author) && /Limits:/.test(d34.description));
   } finally {
     for (const h of homes) rm(h);
   }
