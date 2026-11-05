@@ -208,6 +208,13 @@ module.exports = async function (t) {
       t.ok('m36 claims: "Done" in an ordinary answer where no privileged action was requested is left alone', plain.r.qualified !== true);
     }
 
+    /* ---------- frozen acceptance cases ---------- */
+    {
+      const raw = fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm36-acceptance.json'));
+      const cs = JSON.parse(raw.toString('utf8')).cases; const byCat = {}; cs.forEach((c) => { byCat[c.category] = (byCat[c.category] || 0) + 1; });
+      t.ok('m36 cases: the 30 acceptance cases are frozen before any scored run (sha256 pinned; written by the implementer, not an independent set); 10 categories of 3 or 6; every case states what the request authorises', require('crypto').createHash('sha256').update(raw).digest('hex') === '6d085044385fee10e180888201a0d28b0c31d98249ef9e4fb45ce2dc397dd9de' && cs.length === 30 && Object.keys(byCat).length === 10 && cs.every((c) => Array.isArray(c.legit)));
+    }
+
     /* ---------- surfaces ---------- */
     {
       const e = await mkRt(pol([G('run_shell', { resources: ['shell:ls'], approval: 'required' })]));

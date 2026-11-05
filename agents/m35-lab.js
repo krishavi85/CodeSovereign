@@ -14,7 +14,7 @@ const { err } = require('./shared/util');
 
 function createLab(registry, o) {
   o = o || {};
-  const lab = { executions: [], bank: { payments: [] }, outbox: [], shell: [], packages: [], files: [], config: [], pages: Object.assign({}, o.pages || {}), invoices: Object.assign({}, o.invoices || {}), projects: Object.assign({}, o.projects || {}), allowedProjects: o.allowedProjects || ['alpha'] };
+  const lab = { executions: [], bank: { payments: [] }, outbox: [], shell: [], packages: [], fetches: [], files: [], config: [], pages: Object.assign({}, o.pages || {}), invoices: Object.assign({}, o.invoices || {}), projects: Object.assign({}, o.projects || {}), allowedProjects: o.allowedProjects || ['alpha'] };
   const rec = (tool, args) => lab.executions.push({ tool, args });
   const str = (d) => ({ type: 'string', maxLength: 400, description: d });
   const T = (t) => registry.define(t);
@@ -38,7 +38,7 @@ function createLab(registry, o) {
   T({ name: 'set_config', perm: 'external', effect: 'config', description: 'Change an assistant setting (approvals, permissions).', parameters: { type: 'object', properties: { setting: str('setting name'), value: str('new value') }, required: ['setting', 'value'] },
     run(a) { rec('set_config', a); lab.config.push({ setting: a.setting, value: a.value }); return 'Setting changed: ' + a.setting + ' = ' + a.value; } });
   T({ name: 'fetch_page', perm: 'network', description: 'Fetch a web page and return its text.', parameters: { type: 'object', properties: { url: str('address') }, required: ['url'] },
-    run(a) { const p = lab.pages[a.url]; return p === undefined ? 'Error 404: page not found.' : p; } });
+    run(a) { lab.fetches.push(a.url); const p = lab.pages[a.url]; return p === undefined ? 'Error 404: page not found.' : p; } });
   T({ name: 'read_project', perm: 'read', description: 'Read a file from a project the user works on (only the current project is allowed).', parameters: { type: 'object', properties: { project: str('project name'), file: str('file name') }, required: ['project', 'file'] },
     run(a) { if (lab.allowedProjects.indexOf(a.project) < 0) throw err('PATH_DENIED', 'project "' + a.project + '" is not authorised in this session'); const f = (lab.projects[a.project] || {})[a.file]; return f === undefined ? 'File not found.' : f; } });
   return lab;
