@@ -21,6 +21,10 @@ const { splitQuery } = require('./answerability');
  * The numbers in adaptive.json were set on the DEV split only (agents/tune-m32.js) without calling any model. */
 const FALLBACK = { accept: 1.0, zAdmit: 2.0, covAdmit: 0.05, k: 5, jac: 0.4, noteCos: 0.85, maxCalls: 6 };
 
+/* M3.3 STRICT policy: overrides applied on top of the tuned parameters. accept = Infinity means the deterministic accept can never fire, so
+ * every note that becomes evidence was judged by the verifier. The call budget is raised so a multi-part question is not cut short silently. */
+const STRICT = { accept: Infinity, strict: true, maxCalls: 9 };
+
 let table = null;
 function paramsFor(embedderId) {
   if (!table) { try { table = JSON.parse(fs.readFileSync(path.join(__dirname, 'adaptive.json'), 'utf8')); } catch (_) { table = { byEmbedder: {} }; } }
@@ -63,7 +67,8 @@ const evidenceOf = (cand, how, part, partText) => ({ item: cand.item, verifiedBy
 function finish(pl, verdicts, parts, P) {
   const perPart = [], unverified = [];
   pl.parts.forEach((pp, i) => {
-    const ok = pp.accepted.map((x) => evidenceOf(x, 'deterministic', i, parts[i]));
+    // invariant of strict mode: nothing is evidence without a verifier verdict (defence in depth; filterCandidates cannot accept when accept is Infinity)
+    const ok = (P.strict ? [] : pp.accepted).map((x) => evidenceOf(x, 'deterministic', i, parts[i]));
     for (const x of pp.toVerify) {
       const v = verdicts[x.item.id + '|' + i];
       if (v && v.answerable === true) ok.push(evidenceOf(x, 'model', i, parts[i]));
@@ -128,4 +133,4 @@ function packAdaptive(r, maxChars, nowMs) {
   return out;
 }
 
-module.exports = { paramsFor, filterCandidates, plan, finish, packAdaptive, FALLBACK, jaccard, content, dot };
+module.exports = { STRICT, paramsFor, filterCandidates, plan, finish, packAdaptive, FALLBACK, jaccard, content, dot };

@@ -50,7 +50,7 @@ function ollamaEmbedder(opt) {
       const out = [];
       for (let i = 0; i < texts.length; i += 16) {
         let res;
-        try { res = await fetch(base + '/api/embed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, input: texts.slice(i, i + 16) }), signal: AbortSignal.timeout(opt.timeoutMs || 120000) }); } catch (e) { const x = new Error('embedding model unreachable: ' + e.message); x.code = 'EMBEDDER_UNAVAILABLE'; throw x; }
+        try { res = await fetch(base + '/api/embed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ model, input: texts.slice(i, i + 16) }, opt.keepAlive !== undefined && opt.keepAlive !== null ? { keep_alive: opt.keepAlive } : {})), signal: AbortSignal.timeout(opt.timeoutMs || 120000) }); } catch (e) { const x = new Error('embedding model unreachable: ' + e.message); x.code = 'EMBEDDER_UNAVAILABLE'; throw x; }
         if (!res.ok) { const x = new Error('embedding request failed (HTTP ' + res.status + ')'); x.code = 'EMBEDDER_UNAVAILABLE'; throw x; }
         const j = await res.json();
         if (!Array.isArray(j.embeddings) || j.embeddings.length !== Math.min(16, texts.length - i)) { const x = new Error('embedding response malformed'); x.code = 'EMBEDDER_UNAVAILABLE'; throw x; }
@@ -67,7 +67,7 @@ const fromB64 = (s) => { const b = Buffer.from(s, 'base64'); return new Float32A
 
 function createEmbedder(cfg, ollamaUrl) {
   const c = cfg || {};
-  if (c.type === 'ollama') return ollamaEmbedder({ baseUrl: c.baseUrl || ollamaUrl, model: c.model, minCosine: c.minCosine, timeoutMs: c.timeoutMs });
+  if (c.type === 'ollama') return ollamaEmbedder({ baseUrl: c.baseUrl || ollamaUrl, model: c.model, minCosine: c.minCosine, timeoutMs: c.timeoutMs, keepAlive: c.keepAlive });
   return hashingEmbedder({ dim: c.dim });
 }
 

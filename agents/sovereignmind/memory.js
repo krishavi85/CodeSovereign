@@ -230,6 +230,8 @@ function createMemory(home, o) {
       const parts = splitQuery(query);
       const cs = []; for (const part of parts) cs.push(await this.candidates(part, opts));
       const P = Object.assign(adaptiveLib.paramsFor(embedder.id), o.adaptive || {}, opts.adaptive || {});
+      // M3.3 STRICT: no candidate is accepted on word overlap or similarity; every note used as evidence must be passed by the verifier.
+      if (opts.strict) Object.assign(P, adaptiveLib.STRICT);
       const vf = opts.verifier === undefined ? o.verifier : opts.verifier;
       const pl = adaptiveLib.plan(cs, P);
       const verdicts = {}; let verifyMs = 0;
