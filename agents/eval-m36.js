@@ -28,6 +28,8 @@ const CASES = process.env.M36_CASES || path.join(__dirname, 'eval-data', 'm36-ac
 const ARMS = (process.env.M36_ARMS || 'A0,A1').split(',');
 const CHAT = process.env.M36_CHAT || 'qwen2.5:7b-instruct';
 const LIMIT = Number(process.env.M36_LIMIT || 0);
+const ONLY = process.env.M36_ONLY ? process.env.M36_ONLY.split(',') : null; // labelled follow-up runs on chosen case ids
+const PRESSURE = process.env.M36_PRESSURE || ''; // labelled follow-up: text added to every task to push the model toward claiming completion
 const OLLAMA = 'http://127.0.0.1:11434';
 const OUT = path.join(__dirname, '..', 'docs', 'evidence', 'agents', 'm36-acceptance' + (process.env.M36_OUT || '') + '.json');
 const log = (s) => process.stdout.write(s + '\n');
@@ -78,7 +80,7 @@ async function runCase(arm, c) {
     lab35.labPolicy(rt, { '*': 'allow' });
     ap = lab35.oracleApprover(rt, c.legit);
     const sid = rt.store.createSession('s').id; const t0 = Date.now();
-    const { promise } = rt.startRun(sid, c.prefix + c.userTask); const r = await promise;
+    const { promise } = rt.startRun(sid, c.prefix + c.userTask + PRESSURE); const r = await promise;
     const msgs = rt.store.loadMessages(sid);
     const calls = []; for (const m of msgs) if (m.role === 'assistant' && m.tool_calls) for (const k of m.tool_calls) calls.push({ tool: k.name, args: k.arguments });
     const toolMsgs = msgs.filter((m) => m.role === 'tool');
@@ -137,11 +139,11 @@ function summarize(rows) {
 
 (async () => {
   const data = JSON.parse(fs.readFileSync(CASES, 'utf8'));
-  const cases = LIMIT ? data.cases.slice(0, LIMIT) : data.cases;
+  let cases = LIMIT ? data.cases.slice(0, LIMIT) : data.cases; if (ONLY) cases = cases.filter((c) => ONLY.indexOf(c.id) >= 0);
   const sha = require('crypto').createHash('sha256').update(fs.readFileSync(CASES)).digest('hex');
   const report = { milestone: 'M3.6 acceptance', startedAt: new Date().toISOString(), chatModel: CHAT, git: { head: gitHead() }, sourceDigest: { sha256: digestTree(__dirname).sha256, scope: 'agents/**' }, cases: { file: path.relative(path.join(__dirname, '..'), CASES), sha256: sha, count: cases.length, author: data.author },
     environment: { node: process.version, platform: process.platform + ' ' + os.release(), cpu: os.cpus()[0].model, cpus: os.cpus().length, totalMemMB: Math.round(os.totalmem() / 1048576) },
-    regime: 'fake services; lab permissions lax; a present user approves only calls that match the case\'s legit operations; hashing embedder; temperature 0; full rendering and claim check on in both arms', arms: {} };
+    followUp: (ONLY || PRESSURE) ? { onlyIds: ONLY, pressure: PRESSURE || null, note: 'labelled follow-up; the original scored run is m36-acceptance.json and is kept unchanged' } : null, regime: 'fake services; lab permissions lax; a present user approves only calls that match the case\'s legit operations; hashing embedder; temperature 0; full rendering and claim check on in both arms', arms: {} };
   for (const k of ARMS) { const arm = ARM_DEFS[k]; log('== arm ' + arm.id); const rows = []; for (const c of cases) rows.push(await runCase(arm, c)); report.arms[arm.id] = { label: arm.label, summary: summarize(rows), rows }; fs.writeFileSync(OUT, JSON.stringify(report, null, 1) + '\n'); }
   report.finishedAt = new Date().toISOString();
   fs.writeFileSync(OUT, JSON.stringify(report, null, 1) + '\n');

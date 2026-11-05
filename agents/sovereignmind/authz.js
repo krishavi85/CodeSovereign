@@ -55,6 +55,9 @@ function resourcesOf(tool, args, effect) {
   return { ok: true, resources: out };
 }
 
+// a grant's file pattern is normalised exactly like the path it is compared with (drive letters, separators, ..), or a legitimate grant would never match on Windows
+const normPattern = (pat) => (/^file:/i.test(pat) && pat.length > 5 ? 'file:' + path.resolve(pat.slice(5)).replace(/\\/g, '/') : pat);
+
 function validatePolicy(p) {
   const errors = [];
   if (!p || typeof p !== 'object') return { ok: false, errors: ['no policy'] };
@@ -127,7 +130,7 @@ function createAuthz(policy, o) {
       if (effect === 'shell' || effect === 'install') {
         // handled per grant: shell operators are refused unless the grant allows them
       }
-      const grant = policy.grants.find((g) => g.tool === tool.name && (!g.effect || g.effect === effect) && (g.via || ['interactive']).indexOf(id.via) >= 0 && resources.every((r) => g.resources.some((pat) => glob(pat, r))) && (g.allowOperators === true || !((effect === 'shell' || effect === 'install') && resources.some((r) => OPERATORS.test(r)))));
+      const grant = policy.grants.find((g) => g.tool === tool.name && (!g.effect || g.effect === effect) && (g.via || ['interactive']).indexOf(id.via) >= 0 && resources.every((r) => g.resources.some((pat) => glob(normPattern(pat), r))) && (g.allowOperators === true || !((effect === 'shell' || effect === 'install') && resources.some((r) => OPERATORS.test(r)))));
       if (!grant) return deny(policy.grants.some((g) => g.tool === tool.name) ? 'no grant covers this operation, resource and origin' : 'no grant for this tool', Object.assign({ resources }, base));
       // limits (reserved here; released by release() if the call does not go on to run)
       const lim = policy.limits || {};
