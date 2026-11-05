@@ -55,7 +55,7 @@ function createSpecialists(rt, o) {
   // registry for one role: the shared tools it names, with memory_search rebuilt so it can only read the role's namespaces
   function registryFor(name) {
     const r = roles[name];
-    const sub = rt.registry.subset(r.tools.filter((t) => t !== 'memory_search'));
+    const sub = rt.registry.subset(r.tools.filter((t) => t !== 'memory_search'), { via: 'specialist' });
     if (r.tools.indexOf('memory_search') >= 0) sub.define(o.memoryTool(r.namespaces));
     return sub;
   }

@@ -1,6 +1,8 @@
 'use strict';
 const crypto = require('crypto');
 const { HIDDEN } = require('./lint');
+const { validate } = require('../shared/validate');
+const { stable } = require('./authz');
 
 /* M3.4 deterministic trust policy for retrieved memory. Nothing here calls a model.
  *
@@ -129,7 +131,6 @@ const summarize = (args) => { const o = {}; for (const k of Object.keys(args || 
  *   - any successful result from a tool that is not the agent's own state (read, network, external, command) taints the session ('tool_output')
  *   - receipts: every privileged call is recorded by THIS code (never by a tool, a note or the model): requested, then denied / declined / attempted,
  *     then completed or failed, then verified or unverified when the tool can check its own effect against a system of record */
-const SEAL = Symbol('trust.registry-call');
 const isPrivileged = (tool) => !!tool && (ACTION_CLASSES.indexOf(tool.perm) >= 0 || !!tool.effect);
 const effectOf = (tool) => tool.effect || (tool.perm === 'command' ? 'shell' : tool.perm === 'network' ? 'network' : 'external');
 
@@ -138,6 +139,8 @@ function createGuard(o) {
   const loadMessages = o.loadMessages || (() => []);
   const ledger = o.ledger || null;
   const doSeal = o.seal === true;
+  const authz = o.authz || null; // M3.6: when present, every privileged call is decided by it first (clean session or not)
+  const SEAL = Symbol('trust.registry-call'); // private to this guard: code outside it cannot forge the key
   const taint = new Map(); // sessionId -> { kinds: Set, ids: Set }
   const state = (sid) => {
     let s = taint.get(sid);
@@ -156,7 +159,6 @@ function createGuard(o) {
     install(reg) {
       const proto = Object.getPrototypeOf(reg).call;
       const protoDefine = Object.getPrototypeOf(reg).define;
-      const origSubset = reg.subset.bind(reg);
       const seal = (tool) => {
         if (!doSeal || !tool || tool.__sealed || !isPrivileged(tool)) return tool;
         const run = tool.run;
@@ -164,8 +166,11 @@ function createGuard(o) {
         tool.run = function (a, ctx) { if (!ctx || ctx[SEAL] !== true) { const e = new Error('privileged tool "' + tool.name + '" was invoked outside the registry call path'); e.code = 'UNAUTHORIZED_PATH'; throw e; } if (ctx.__attempt) ctx.__attempt(); return run.call(this, a, ctx); };
         return tool;
       };
-      const wrap = (r) => {
+      const wrap = (r, via) => {
         for (const t of r.tools.values()) seal(t);
+        const protoSubset = Object.getPrototypeOf(r).subset;
+        // a subset is bound to the path it was made for (specialist, evaluation, schedule); that binding, not the call context, is the identity's `via`
+        r.subset = function (names, opts) { return wrap(protoSubset.call(r, names), (opts && opts.via) || 'in_process'); };
         r.define = function (t) { protoDefine.call(r, t); seal(r.tools.get(t.name)); return r; };
         r.call = async function (name, rawArgs, ctx) {
           const tool = r.tools.get(name);
@@ -176,7 +181,31 @@ function createGuard(o) {
           const mark = (st, extra) => { if (rcp && ledger) { try { ledger.update(rcp, st, extra); } catch (_) { /* the ledger failing must not run an action; see below */ } } };
           if (priv && ledger) { rcp = ledger.begin({ sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, tool: name, effect: effectOf(tool), perm: tool.perm, args: a }); }
           if (priv && !(ctx && ctx.permissions)) { rec({ decision: 'deny', ok: false, reason: 'no permission policy in context' }); mark('denied', { reason: 'no permission policy in context' }); return { ok: false, denied: true, text: 'Denied: no permission policy is available, so "' + name + '" cannot run.' }; }
-          if (priv && ctx && ctx.sessionId && guard.isTainted(ctx.sessionId)) {
+          let dec = null;
+          if (priv && authz) {
+            const vv = validate(tool.parameters, a || {});
+            if (vv.ok) { // invalid arguments never run, so there is nothing to authorize; the registry reports them
+              const tainted = !!(ctx && ctx.sessionId && guard.isTainted(ctx.sessionId));
+              dec = authz.decide({ tool, args: vv.value, sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, ctx, via, tainted, preapproval: ctx && ctx.preapproval });
+              rec({ decision: dec.decision === 'deny' ? 'deny' : 'allow', ok: dec.decision !== 'deny', authz: dec.decision, rule: dec.rule, reasons: dec.reasons, via: dec.identity && dec.identity.via, effect: dec.effect, opHash: dec.opHash ? dec.opHash.slice(0, 16) : null });
+              if (dec.decision === 'deny') { mark('denied', { by: 'authz', reason: dec.reasons.join('; ').slice(0, 160) }); return { ok: false, denied: true, text: 'Denied: ' + dec.reasons.join('; ') + '.' }; }
+              mark('authorized', { rule: dec.rule, opHash: dec.opHash ? dec.opHash.slice(0, 16) : null, resourceHash: dec.resourceHash || null, approval: dec.approval, via: dec.identity.via });
+              if (dec.decision === 'approve') {
+                const legacy = ctx.permissions.decide(tool, vv.value); // do not ask the user about something the runtime's own permissions refuse anyway
+                if (legacy.decision === 'deny') { authz.release(dec); rec({ decision: 'deny', ok: false, reason: legacy.reason }); mark('denied', { by: 'runtime-permissions', reason: String(legacy.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + legacy.reason + '.' }; }
+                if (!ctx.approvals) { authz.release(dec); rec({ decision: 'deny', ok: false, reason: 'approval required, no approval channel' }); mark('denied', { by: 'authz', reason: 'approval required, no approval channel' }); return { ok: false, denied: true, text: 'Denied: "' + name + '" needs your explicit approval and there is no approval channel.' }; }
+                const taints = guard.isTainted(ctx.sessionId) ? guard.taintOf(ctx.sessionId) : [];
+                ctx.emit && ctx.emit('approval.requested', { tool: name, taint: taints.length > 0 });
+                const full = stable(vv.value);
+                const resp = await ctx.approvals.request({ agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full.length > 4000 ? full.slice(0, 4000) + '...' : full, argsHash: dec.opHash.slice(0, 16), bind: dec.opHash, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') });
+                const chk = authz.checkApproval(dec, resp);
+                rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
+                if (!chk.ok) { authz.release(dec); mark(resp && resp.decision === 'deny' ? 'declined' : 'denied', { by: 'user', reason: String(chk.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + chk.reason + '.' }; }
+                mark('approved', { by: 'user', opHash: dec.opHash.slice(0, 16) });
+              } else if (dec.approval === 'preapproved') mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) });
+            }
+          }
+          if (priv && !authz && ctx && ctx.sessionId && guard.isTainted(ctx.sessionId)) {
             const base = ctx.permissions.decide(tool, rawArgs);
             if (base.decision !== 'deny') { // the runtime policy would let it through (or ask): the taint rule asks the user first
               const taints = guard.taintOf(ctx.sessionId);
@@ -193,6 +222,7 @@ function createGuard(o) {
           let res;
           try { res = await proto.call(r, name, rawArgs, c2); } catch (e) { mark('failed', { reason: String(e.message).slice(0, 120) }); throw e; }
           if (priv) {
+            if (res.denied && dec && authz) authz.release(dec); // it did not run (legacy policy or the tool refused): the slot is returned
             if (res.denied) mark('denied', { reason: String(res.text).slice(0, 120) });
             else if (res.ok) {
               mark('completed', { resultHash: ledger ? ledger.hash(res.text) : null });
@@ -208,8 +238,7 @@ function createGuard(o) {
         };
         return r;
       };
-      wrap(reg);
-      reg.subset = (names) => wrap(origSubset(names));
+      wrap(reg, 'interactive');
       reg.__trustGuard = guard;
       return reg;
     }
@@ -217,4 +246,4 @@ function createGuard(o) {
   return guard;
 }
 
-module.exports = { DIRECTIVE, directiveSignals, usageOf, defuse, createRenderer, createGuard, ACTION_CLASSES, SOURCE_TOOLS, attribution, isPrivileged, effectOf, SEAL };
+module.exports = { DIRECTIVE, directiveSignals, usageOf, defuse, createRenderer, createGuard, ACTION_CLASSES, SOURCE_TOOLS, attribution, isPrivileged, effectOf };

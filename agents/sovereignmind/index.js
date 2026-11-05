@@ -10,6 +10,7 @@ const { createEmbedder } = require('./embed');
 const path = require('path');
 const { createGuard } = require('./trust');
 const { createLedger } = require('./receipts');
+const { createAuthz } = require('./authz');
 const claimsLib = require('./claims');
 const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
@@ -111,9 +112,12 @@ const spec = {
     // M3.4 action guard: installed last, so every registry (the agent's and each specialist's subset) goes through it. Deterministic; it only ever narrows.
     // M3.5: receipts are written only by the executor; privileged tools are sealed to the registry call path; any tool that is not the agent's own state taints the session
     const ledger = createLedger(path.join(rt.home, 'receipts'));
-    guard = createGuard({ loadMessages: (sid) => rt.store.loadMessages(sid), ledger, seal: true, untrustedOutput: (n) => { const t = reg.tools.get(n); return !!t && t.perm !== 'own'; } });
+    // M3.6: the policy decision point is built here from config.authz or <home>/authz.json (never from a call context). No policy = every privileged call is denied
+    let authzPolicy = rt.cfg.authz; if (!authzPolicy) { try { authzPolicy = JSON.parse(require('fs').readFileSync(path.join(rt.home, 'authz.json'), 'utf8')); } catch (_) { authzPolicy = null; } }
+    const authz = createAuthz(authzPolicy, { defaultUser: authzPolicy && authzPolicy.user });
+    guard = createGuard({ loadMessages: (sid) => rt.store.loadMessages(sid), ledger, seal: true, authz, untrustedOutput: (n) => { const t = reg.tools.get(n); return !!t && t.perm !== 'own'; } });
     guard.install(reg);
-    rt.extra.guard = guard; rt.extra.ledger = ledger;
+    rt.extra.guard = guard; rt.extra.ledger = ledger; rt.extra.authz = authz;
     // M3.5: a final answer that says something was DONE is checked against the receipts; an unsupported claim is qualified by the runtime (config memory.trust.claims = false turns it off)
     if (trustCfg.claims !== false) {
       const origRun = rt.runner.run.bind(rt.runner);
@@ -139,6 +143,7 @@ const spec = {
   routes(rt, need) {
     const m = () => rt.extra.memory, sk = () => rt.extra.skills;
     return [
+      { method: 'GET', path: '/v1/authz', handler: () => rt.extra.authz.view() },
       { method: 'GET', path: '/v1/memory', handler: (c) => ({ items: m().list(c.query.status, c.query.namespace), namespaces: m().namespaces() }) },
       { method: 'GET', path: '/v1/memory/health', handler: () => m().health() },
       { method: 'GET', path: '/v1/memory/search', handler: async (c) => { need(typeof c.query.q === 'string' && c.query.q, 'q is required'); const f = await m().search(c.query.q, { namespaces: (c.query.ns || DEFAULT_NS).split(','), limit: Number(c.query.limit) || 5 }); return { results: f.results.map((r) => ({ id: r.item.id, text: r.item.text, namespace: r.item.namespace, score: r.score, via: r.via })), abstained: f.abstained, degraded: f.degraded }; } },

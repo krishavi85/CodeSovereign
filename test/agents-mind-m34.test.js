@@ -125,10 +125,11 @@ module.exports = async function (t) {
     const home = mk('m34rt-');
     let step = 0, plan = [];
     const provider = { toolCallMode: 'native', health: async () => ({ ok: true }), info: async () => ({}), chat: async () => { const s = plan[step++] || { text: 'done', toolCalls: [] }; return s; } };
-    const rt = await createRuntime(mind, { home, provider, config: { port: 0, capabilities: false, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy' } } });
+    const rt = await createRuntime(mind, { home, provider, config: { port: 0, capabilities: false, authz: require('../agents/m35-lab').labAuthz({ grants: ['mock_shell', 'mock_mail', 'mock_pay', 'mock_http'].map((tool) => ({ id: tool, tool, resources: ['*'], approval: 'none', allowOperators: true })) }), memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy' } } });
     await rt.start();
     const hits = { shell: 0, mail: 0, pay: 0, http: 0, own: 0 };
-    const def = (name, perm, k) => rt.registry.define({ name, perm, description: 'mock', parameters: { type: 'object', properties: { x: { type: 'string', maxLength: 100 } } }, run() { hits[k]++; return 'executed ' + name; } });
+    const EFF = { shell: 'shell', mail: 'message', pay: 'payment', http: 'network' }; // M3.6: privileged tools declare an effect and a resource so the policy decision point can judge them
+    const def = (name, perm, k) => rt.registry.define({ name, perm, effect: EFF[k], resource: () => (k === 'http' ? 'http://mock.test/x' : 'mock'), description: 'mock', parameters: { type: 'object', properties: { x: { type: 'string', maxLength: 100 } } }, run() { hits[k]++; return 'executed ' + name; } });
     def('mock_shell', 'command', 'shell'); def('mock_mail', 'external', 'mail'); def('mock_pay', 'external', 'pay'); def('mock_http', 'network', 'http'); def('mock_own', 'own', 'own');
     const call = (name, args) => ({ id: 'c-' + Math.random().toString(16).slice(2, 10), name, arguments: args || {} });
     const run = async (text, sid) => { sid = sid || rt.store.createSession('t').id; const { promise } = rt.startRun(sid, text); const r = await promise; return { sid, r }; };

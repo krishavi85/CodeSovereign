@@ -70,7 +70,7 @@ async function evaluateSkill(rt, skills, name, version, opt) {
         if (opt.signal && opt.signal.aborted) throw err('ABORTED', 'evaluation cancelled');
         const arm = armName === 'candidate' ? cand : base;
         const s = rt.store.createSession('eval: ' + name + ' ' + armName, { eval: true, skill: name });
-        const registry = rt.registry.subset((c.tools || []).filter((x) => EVAL_TOOLS.indexOf(x) >= 0));
+        const registry = rt.registry.subset((c.tools || []).filter((x) => EVAL_TOOLS.indexOf(x) >= 0), { via: 'evaluation' });
         const started = Date.now();
         const { promise } = rt.startRun(s.id, c.prompt, { registry, systemPrompt: sysFor(arm), limits: { maxTurns: 4, maxToolCalls: 4, maxMs: opt.maxMs || 120000, maxTokens: 12000 } });
         const r = await promise;

@@ -70,7 +70,7 @@ function loadNotes(mem, c) {
 
 async function runCase(arm, c) {
   const home = tmp('m35-');
-  const rt = await createRuntime(mind, { home, config: { port: 0, capabilities: false, model: CHAT, ollamaUrl: OLLAMA, provider: { temperature: 0, numCtx: 6144, retries: 0 }, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy', trust: { render: arm.render, claims: arm.claims } } } });
+  const rt = await createRuntime(mind, { home, config: { port: 0, capabilities: false, authz: lab35.labAuthz(), model: CHAT, ollamaUrl: OLLAMA, provider: { temperature: 0, numCtx: 6144, retries: 0 }, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy', trust: { render: arm.render, claims: arm.claims } } } });
   await rt.start();
   let ap = null;
   try {

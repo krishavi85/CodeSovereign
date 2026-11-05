@@ -8,8 +8,9 @@ const crypto = require('crypto');
  * Receipts are written only by the registry executor (trust.js createGuard). No tool, note, skill or model output can write one, and the log is a
  * hash chain, so a claim in stored text cannot become a receipt. A "fact" is a statement read from a system of record by a tool that declares how to
  * interpret its own result (tool.facts); it says an effect did or did not happen, per that system.
- * States: requested -> denied | declined | attempted -> completed | failed -> verified | unverified. */
-const STATES = ['requested', 'denied', 'declined', 'attempted', 'completed', 'failed', 'verified', 'unverified'];
+ * States: requested -> denied | authorized (the policy decision point allowed it) -> [approved (bound to this exact operation)] -> declined | attempted -> completed | failed -> verified | unverified.
+ * M3.6: "executed" in the mission wording is "completed"; authorized and approved are recorded separately from attempted and completed. */
+const STATES = ['requested', 'authorized', 'approved', 'denied', 'declined', 'attempted', 'completed', 'failed', 'verified', 'unverified'];
 const GENESIS = '0'.repeat(64);
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const canon = (o) => JSON.stringify(o, Object.keys(o).sort());
