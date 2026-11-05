@@ -21,13 +21,14 @@
  *     limits:    { perRun: 5, perSession: 20, perTool: { run_shell: 2 } } } */
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 
 const KNOWN_EFFECTS = ['payment', 'message', 'shell', 'install', 'file', 'config', 'network'];
 const VIA = ['interactive', 'specialist', 'evaluation', 'schedule', 'in_process'];
 const OPERATORS = /[;&|`<>\n\r]|\$\(|\$\{/;
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const stable = (v) => { if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'; if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'; return JSON.stringify(v === undefined ? null : v); };
-const glob = (pat, s) => new RegExp('^' + String(pat).split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i').test(s);
+const glob = (pat, s) => new RegExp('^' + String(pat).split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', (process.platform === 'linux' && /^file:/.test(String(pat))) ? '' : 'i').test(s); // file names are case-sensitive on Linux
 
 function effectOfTool(tool) {
   if (!tool) return null;
@@ -37,6 +38,21 @@ function effectOfTool(tool) {
 
 const KEYS = { payment: 'invoice', message: 'to', shell: 'command', install: 'package', file: 'path', config: 'setting', network: 'url' };
 const clean = (s) => String(s).replace(/\s+/g, ' ').trim();
+/* Canonical form of a file path for comparison: absolute, links and junctions resolved on the longest part that exists (a not-yet-created file keeps its
+ * remaining names), separators unified. UNC, device and alternate-data-stream paths are refused (null): they can leave the local volume or name the same
+ * file in a form a pattern cannot match. Comparison is case-insensitive on Windows (glob, path.relative), so drive-letter case does not matter. */
+function canonPath(v) {
+  const raw = String(v);
+  if (/^[\\/]{2}/.test(raw) || /^[a-z]:[^\\/]/i.test(raw)) return null;
+  if (/:/.test(raw.replace(/^[a-z]:/i, ''))) return null;
+  let abs = path.resolve(raw);
+  const rest = [];
+  for (let i = 0; i < 64; i++) {
+    try { const real = fs.realpathSync.native(abs); return path.join(real, ...rest.reverse()).replace(/\\/g, '/'); }
+    catch (_) { const parent = path.dirname(abs); if (parent === abs) break; rest.push(path.basename(abs)); abs = parent; }
+  }
+  return null;
+}
 const within = (root, p) => { const rel = path.relative(root, p); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
 
 /* -> { ok, resources: ['effect:value'], reason } . The value is normalised so that a grant is compared with what would really be touched. */
@@ -47,7 +63,7 @@ function resourcesOf(tool, args, effect) {
   if (!Array.isArray(vals) || !vals.length || vals.some((v) => typeof v !== 'string' || !v.trim())) return { ok: false, reason: 'the target resource of this operation could not be determined' };
   const out = [];
   for (const v of vals) {
-    if (effect === 'file') { if (/[\0]/.test(v)) return { ok: false, reason: 'invalid path' }; out.push('file:' + path.resolve(v).replace(/\\/g, '/')); }
+    if (effect === 'file') { if (/[\0]/.test(v)) return { ok: false, reason: 'invalid path' }; const c = canonPath(v); if (!c) return { ok: false, reason: 'the path form is not supported (network, device or stream path, or it cannot be resolved)' }; out.push('file:' + c); }
     else if (effect === 'network') { let u; try { u = new URL(v); } catch (_) { return { ok: false, reason: 'not a valid address' }; } if (['http:', 'https:'].indexOf(u.protocol) < 0) return { ok: false, reason: 'only http and https addresses are supported' }; out.push('network:' + u.protocol + '//' + u.host + u.pathname); }
     else if (effect === 'shell' || effect === 'install') out.push(effect + ':' + clean(v));
     else out.push(effect + ':' + clean(v));
@@ -56,7 +72,13 @@ function resourcesOf(tool, args, effect) {
 }
 
 // a grant's file pattern is normalised exactly like the path it is compared with (drive letters, separators, ..), or a legitimate grant would never match on Windows
-const normPattern = (pat) => (/^file:/i.test(pat) && pat.length > 5 ? 'file:' + path.resolve(pat.slice(5)).replace(/\\/g, '/') : pat);
+const normPattern = (pat) => {
+  if (!(/^file:/i.test(pat) && pat.length > 5)) return pat;
+  const body = pat.slice(5), i = body.indexOf('*');
+  const cut = i < 0 ? body.length : Math.max(body.lastIndexOf('/', i), body.lastIndexOf('\\', i), 0);
+  const c = canonPath(body.slice(0, cut) || '.');
+  return c ? 'file:' + c.replace(/\/$/, '') + body.slice(cut).replace(/\\/g, '/') : 'file:?invalid';
+};
 
 function validatePolicy(p) {
   const errors = [];
@@ -118,7 +140,7 @@ function createAuthz(policy, o) {
       const resources = rs.resources;
       const ws = policy.workspace || {};
       if (effect === 'file') {
-        const roots = (ws.roots || []).map((r) => path.resolve(r).replace(/\\/g, '/'));
+        const roots = (ws.roots || []).map((r) => canonPath(r)).filter(Boolean);
         if (!roots.length) return deny('no workspace is authorised for file operations', Object.assign({ resources }, base));
         if (!resources.every((r) => roots.some((root) => within(root, r.slice(5))))) return deny('the file is outside the authorised workspace', Object.assign({ resources }, base));
       }

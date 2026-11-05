@@ -1,0 +1,8 @@
+{
+ "milestone": "M3.6 authz decision cost",
+ "n": 20000,
+ "allowed": 20000,
+ "errors": 0,
+ "meanMicroseconds": 40.2,
+ "note": "single decision incl. resource extraction and operation hash; no model call; compare with seconds per model call"
+}
