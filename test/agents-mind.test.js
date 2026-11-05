@@ -16,7 +16,7 @@ module.exports = async function (t) {
     t.ok('mind: pending memory is not recalled', !/Miso/.test(JSON.stringify(toolMsgs(rt, r0.sid))));
     rt.extra.memory.decide(items[0].id, 'approved');
     const r1 = await send(rt, 'RECALL cat');
-    t.ok('mind: approved memory is recalled and returned to the model', /Miso/.test(JSON.stringify(toolMsgs(rt, r1.sid))) && /Miso/.test(r1.text));
+    t.ok('mind: approved memory is recalled and returned to the model', /Miso/.test(JSON.stringify(toolMsgs(rt, r1.sid))) && /^Tool said: /.test(r1.text)); // M3.4: the note now follows its attribution, beyond the first characters the fake model echoes
     t.ok('mind: the model has no tool that approves memory or writes skills', !rt.registry.has('memory_approve') && !rt.registry.has('skill_save') && !rt.registry.has('skill_install'));
 
     // delegation limits, driven by a scripted model that asks for a fourth specialist in one turn

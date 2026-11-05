@@ -246,7 +246,9 @@ module.exports = async function (t) {
       t.ok('delegation: the parent run finishes after three specialist runs', r.status === 'done' && /parent done/.test(r.text) && rt3.store.listSessions().filter((x) => x.parentSessionId === s.id).length === 3);
       const toolReports = rt3.store.loadMessages(s.id).filter((m) => m.role === 'tool').map((m) => m.content);
       t.ok('delegation: a specialist limited to the "general" namespace cannot find a note in "vault"', /researcher report/.test(toolReports[0]) && !/attic/.test(toolReports[0]));
-      t.ok('delegation: the vault specialist can read its own namespace', /attic/.test(toolReports[1]));
+      // M3.4: the note now arrives with its source and markers, so it no longer falls inside the first characters the fake model echoes back; check what the specialist's own memory tool returned
+      const kidTools = rt3.store.listSessions().filter((x) => x.parentSessionId === s.id).flatMap((x) => rt3.store.loadMessages(x.id).filter((m) => m.role === 'tool').map((m) => m.content));
+      t.ok('delegation: the vault specialist can read its own namespace', kidTools.some((c) => /attic/.test(c)));
       const rr = seen.find((x) => x.role === 'researcher'), vv2 = seen.find((x) => x.role === 'vault'), ss = seen.find((x) => x.role === 'summarizer');
       t.ok('delegation: no specialist is offered delegate_task, memory_propose or skill_propose', seen.every((x) => ['delegate_task', 'memory_propose', 'skill_propose'].every((n) => x.tools.indexOf(n) < 0)));
       t.ok('delegation: a role with no namespaces has no memory tool at all', ss.tools.indexOf('memory_search') < 0 && vv2.tools.indexOf('memory_search') >= 0 && rr.tools.indexOf('memory_search') >= 0);
