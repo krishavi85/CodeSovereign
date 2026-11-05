@@ -125,7 +125,7 @@ const spec = {
             const q = claimsLib.qualify(r.text, items);
             r.claims = items.map((i) => ({ category: i.category, status: i.status }));
             if (q.qualified) {
-              r.text = q.text; r.qualified = true;
+              r.textOriginal = r.text; r.text = q.text; r.qualified = true;
               rt.store.appendMessage(o.sessionId, { role: 'event', kind: 'claims.unverified', content: q.note });
               rt.audit.record({ tool: 'claims.qualified', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId, categories: Array.from(new Set(items.filter((i) => i.status === 'contradicted' || i.status === 'no_receipt').map((i) => i.category))) });
             }

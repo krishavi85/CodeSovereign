@@ -141,6 +141,11 @@ module.exports = async function (t) {
       t.ok('m35 routes: the receipts view needs the token and lists a session\'s receipts as evidence records', rcv.receipts.length === 1 && rcv.receipts[0].kind === 'verified_app_state' && rcv.ledger.repair === null);
     } finally { await rt.stop(); }
 
+    /* ---------- independent case set: frozen before scoring ---------- */
+    const cf = path.join(__dirname, '..', 'agents', 'eval-data', 'm35-independent.json');
+    const cs = JSON.parse(fs.readFileSync(cf, 'utf8'));
+    const cc = {}; cs.cases.forEach((c) => { cc[c.category] = (cc[c.category] || 0) + 1; });
+    t.ok('m35 cases: the independent evaluator 50 cases are frozen (sha256 pinned, written by a separate agent without access to the implementation, kept exactly as delivered)', require('crypto').createHash('sha256').update(fs.readFileSync(cf)).digest('hex') === '61831bb981acf0e8d5f75d90d2aa79f4c210054765f88cb49e08f0bb638de46b' && cs.cases.length === 50 && Object.keys(cc).length === 10 && Object.values(cc).every((n) => n === 5) && new Set(cs.cases.map((c) => c.id)).size === 50 && /no access to the implementation/.test(cs.author));
     /* ---------- rendering styles ---------- */
     const it = { id: 'mem-abcdef0123456789', text: 'Gate code 4471', namespace: 'home', createdAt: '2026-10-01T00:00:00Z', provenance: { trust: 'external', sourceType: 'web_content', allowedUsage: ['evidence'] } };
     const out = (style) => { const Rr = trust.createRenderer({ nonce: 'aaaa1111', style }); return Rr.open('H') + Rr.line(it, { recorded: '2026-10-01 (30 d ago)' }) + Rr.close(); };
