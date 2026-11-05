@@ -1,0 +1,109 @@
+{
+ "milestone": "M3.3 CPU",
+ "startedAt": "2026-11-05T02:54:09.490Z",
+ "embedModel": "nomic-embed-text",
+ "chatModel": "qwen2.5:7b-instruct",
+ "git": {
+  "head": "97ad6b1"
+ },
+ "sourceDigest": {
+  "sha256": "2f8df589bc0f90ed3979bbb9358c52758f53d572f4dde56dbed34007123e2a19",
+  "scope": "agents/**"
+ },
+ "dataset": {
+  "sha256": "37f97b11796053800b2dc2b84b05007934f62bd644cf4495c6db4cb1aa552d0b",
+  "queries": 12
+ },
+ "environment": {
+  "node": "v24.22.0",
+  "platform": "win32 10.0.26300",
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "cpus": 16,
+  "totalMemMB": 32064
+ },
+ "sections": {
+  "keepAlive": [
+   {
+    "keepAlive": "not sent (server default 5m)",
+    "coldMs": 558,
+    "warmMedianMs": 36,
+    "warmP95Ms": 41,
+    "residentAfter": {
+     "name": "nomic-embed-text:latest",
+     "sizeMB": 371,
+     "expiresAt": "2026-11-04T23:59:13.0592721-03:00"
+    }
+   },
+   {
+    "keepAlive": "30m",
+    "coldMs": 557,
+    "warmMedianMs": 36,
+    "warmP95Ms": 39,
+    "residentAfter": {
+     "name": "nomic-embed-text:latest",
+     "sizeMB": 371,
+     "expiresAt": "2026-11-05T00:24:13.9727025-03:00"
+    }
+   },
+   {
+    "keepAlive": -1,
+    "coldMs": 554,
+    "warmMedianMs": 39,
+    "warmP95Ms": 40,
+    "residentAfter": {
+     "name": "nomic-embed-text:latest",
+     "sizeMB": 371,
+     "expiresAt": "2319-02-14T23:41:31.754855507-03:00"
+    }
+   }
+  ],
+  "idle": [
+   {
+    "keepAlive": "not sent (server default 5m)",
+    "idleSeconds": 330,
+    "residentAfterIdle": false,
+    "nextEmbedMs": 307
+   },
+   {
+    "keepAlive": "30m",
+    "idleSeconds": 330,
+    "residentAfterIdle": true,
+    "nextEmbedMs": 124
+   }
+  ],
+  "concurrency": {
+   "alone": {
+    "mean": 1712,
+    "median": 1891,
+    "p95": 3645,
+    "callsPerQuery": 1.75
+   },
+   "withConcurrentGeneration": {
+    "mean": 27302,
+    "median": 30712,
+    "p95": 61715,
+    "callsPerQuery": 1.75
+   },
+   "inflation": 15.95,
+   "backgroundGenerations": 22,
+   "note": "same Ollama server and chat model; the background loop generates 120 tokens back to back while the retrieval queries run"
+  },
+  "residency": {
+   "ollama": [
+    {
+     "name": "nomic-embed-text:latest",
+     "sizeMB": 371,
+     "expiresAt": "2026-11-05T00:42:39.4866889-03:00"
+    },
+    {
+     "name": "qwen2.5:7b-instruct",
+     "sizeMB": 4721,
+     "expiresAt": "2026-11-05T00:23:09.7425979-03:00"
+    }
+   ],
+   "nodeRssMB": 74,
+   "systemFreeMemMB": 9080
+  }
+ },
+ "finishedAt": "2026-11-05T03:13:09.746Z"
+}
