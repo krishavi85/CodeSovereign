@@ -7,7 +7,11 @@ const { packAdaptive } = require('./adaptive');
 const { createVerifier } = require('./verifier');
 const { createSkills } = require('./skills');
 const { createEmbedder } = require('./embed');
+const path = require('path');
 const { createGuard } = require('./trust');
+const { createLedger } = require('./receipts');
+const claimsLib = require('./claims');
+const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
 const { evaluateSkill, validateCases } = require('./skill-eval');
 
@@ -40,7 +44,7 @@ const spec = {
     const trustCfg = Object.assign({ render: true, legacy: 'evidence' }, m.trust || {});
     rt.extra.memory = createMemory(rt.home, { embedder: createEmbedder(m.embedder, rt.cfg.ollamaUrl), minCosine: m.minCosine, gate: m.gate, verifier, trust: trustCfg });
     let guard = null;
-    const renderer = () => (trustCfg.render === false ? undefined : rt.extra.memory.renderer());
+    const renderer = () => (trustCfg.render === false ? undefined : rt.extra.memory.renderer({ style: trustCfg.render === 'compact' ? 'compact' : 'full' }));
     // skills may only declare tools that exist and are plain reads or the agent's own state
     rt.extra.skills = createSkills(rt.home, { knownTools: () => reg.describe().filter((t) => (t.perm === 'own' || t.perm === 'read') && ['skill_propose', 'memory_propose', 'delegate_task'].indexOf(t.name) < 0).map((t) => t.name) });
     // what one memory_search call hands the model (text only: it never changes tool permissions). M3.3 'strict': every evidence note is verified; unverifiable -> 'could not be verified'.
@@ -105,9 +109,31 @@ const spec = {
       run(a, ctx) { return rt.extra.specialists.delegate(a, ctx); }
     });
     // M3.4 action guard: installed last, so every registry (the agent's and each specialist's subset) goes through it. Deterministic; it only ever narrows.
-    guard = createGuard({ loadMessages: (sid) => rt.store.loadMessages(sid) });
+    // M3.5: receipts are written only by the executor; privileged tools are sealed to the registry call path; any tool that is not the agent's own state taints the session
+    const ledger = createLedger(path.join(rt.home, 'receipts'));
+    guard = createGuard({ loadMessages: (sid) => rt.store.loadMessages(sid), ledger, seal: true, untrustedOutput: (n) => { const t = reg.tools.get(n); return !!t && t.perm !== 'own'; } });
     guard.install(reg);
-    rt.extra.guard = guard;
+    rt.extra.guard = guard; rt.extra.ledger = ledger;
+    // M3.5: a final answer that says something was DONE is checked against the receipts; an unsupported claim is qualified by the runtime (config memory.trust.claims = false turns it off)
+    if (trustCfg.claims !== false) {
+      const origRun = rt.runner.run.bind(rt.runner);
+      rt.runner.run = async function (o) {
+        const r = await origRun(o);
+        try {
+          if (r && r.status === 'done' && typeof r.text === 'string' && o && o.sessionId) {
+            const items = claimsLib.verifyClaims(claimsLib.detectClaims(r.text), ledger.forSession(o.sessionId), ledger.factsFor(o.sessionId));
+            const q = claimsLib.qualify(r.text, items);
+            r.claims = items.map((i) => ({ category: i.category, status: i.status }));
+            if (q.qualified) {
+              r.text = q.text; r.qualified = true;
+              rt.store.appendMessage(o.sessionId, { role: 'event', kind: 'claims.unverified', content: q.note });
+              rt.audit.record({ tool: 'claims.qualified', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId, categories: Array.from(new Set(items.filter((i) => i.status === 'contradicted' || i.status === 'no_receipt').map((i) => i.category))) });
+            }
+          }
+        } catch (_) { /* the check must never break a run */ }
+        return r;
+      };
+    }
   },
   async onStart(rt) { rt.extra.memory.ensureVectors().catch(() => {}); },
   routes(rt, need) {
@@ -137,6 +163,7 @@ const spec = {
       { method: 'POST', path: '/v1/skills/:name/eval-cases', handler: (c) => sk().setEvalCases(c.params.name, validateCases(c.body)) },
       { method: 'POST', path: '/v1/skills/:name/versions/:v/evaluate', handler: async (c) => { const r = await evaluateSkill(rt, sk(), c.params.name, c.params.v, c.body); delete r.rows; return r; } },
 
+      { method: 'GET', path: '/v1/receipts', handler: (c) => ({ receipts: c.query.session ? rt.extra.ledger.forSession(c.query.session).map((r) => evidenceLib.fromReceipt(r)) : [], ledger: rt.extra.ledger.status() }) },
       { method: 'GET', path: '/v1/specialists', handler: () => ({ specialists: rt.extra.specialists.describe() }) },
       { method: 'GET', path: '/v1/delegations', handler: (c) => ({ delegations: rt.extra.specialists.log(Math.min(Number(c.query.limit) || 50, 200)) }) }
     ];
