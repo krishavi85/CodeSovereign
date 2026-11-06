@@ -13,6 +13,7 @@ const { createLedger } = require('./receipts');
 const { createAuthz } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const { createBrokerClient } = require('./broker/client');
+const { ensureNativeApprovalFields } = require('./approval-compat');
 const { createSpoolBrokerClient } = require('./broker/spool-client');
 const { windowsTaskLauncher } = require('./broker/win-task');
 const claimsLib = require('./claims');
@@ -105,17 +106,9 @@ const spec = {
         const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
-        // the shared approval queue settles each request with { decision, reason } only. Here each answer is tied to its own request: the response carries the request id
-        // (an approval works once) and the operation hash it was asked for (it cannot be reused for a different operation)
-        if (rt.approvals && !rt.approvals.__m37) {
-          const q = rt.approvals, orig = q.request.bind(q);
-          q.request = function (info) {
-            const p = orig(info);
-            let id = null; try { const e = q.list().find((x) => x.info === info); id = e ? e.id : null; } catch (_) { id = null; }
-            return p.then((r) => Object.assign({}, r, { id: id === null ? undefined : id, bind: info && info.bind !== undefined ? info.bind : undefined }));
-          };
-          Object.defineProperty(q, '__m37', { value: true });
-        }
+        // each approval answer must carry its own request id (an approval works once) and the operation hash it was asked for. The shared queue does this
+        // natively (v2 contract); against an older shared runtime the instance is wrapped (approval-compat.js).
+        rt.extra.approvalFields = ensureNativeApprovalFields(rt.approvals);
       }
     }
     reg.define(memoryTool(m.namespaces));

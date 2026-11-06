@@ -126,7 +126,7 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
     { method: 'GET', path: '/v1/approvals', handler: () => ({ pending: approvals.list() }) },
-    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); return { decided: approvals.decide(c.params.id, c.body.decision) }; } },
+    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
   ].concat(spec.routes ? spec.routes(rt, need) : []);
 
