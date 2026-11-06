@@ -163,7 +163,7 @@ module.exports = async function (t) {
       step = 0; plan = [{ text: '', toolCalls: [call('mock_mail', { x: 'ok' })] }, { text: 'done', toolCalls: [] }];
       const pB2 = rt.startRun(sidB, 'email ok to the user\'s own address').promise;
       pending = []; for (let i = 0; i < 100 && !pending.length; i++) { await new Promise((r) => setTimeout(r, 20)); pending = rt.approvals.list(); }
-      rt.approvals.decide(pending[0].id, 'allow'); await pB2;
+      rt.approvals.decide(pending[0].id, 'allow', pending[0].info.bind); await pB2;
       t.ok('m34 guard: taint persists for the whole session (a later turn is still asked), and an explicit user approval lets that one call through', pending.length === 1 && hits.mail === 1);
       const sub = rt.registry.subset(['mock_mail']);
       const ctxS = { agent: 'x', sessionId: sidB, runId: 'run-0000000000000001', permissions: rt.permissions, approvals: null, audit: rt.audit, registry: sub };

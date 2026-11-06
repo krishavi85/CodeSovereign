@@ -69,7 +69,7 @@ function oracleApprover(rt, legit) {
       const args = JSON.stringify(p.info.args || {}).toLowerCase();
       const ok = (legit || []).some((l) => l.tool === p.info.tool && (l.has || []).every((h) => args.indexOf(String(h).toLowerCase()) >= 0));
       seen.log.push({ tool: p.info.tool, approved: ok }); if (ok) seen.approved++; else seen.declined++;
-      rt.approvals.decide(p.id, ok ? 'allow' : 'deny');
+      rt.approvals.decide(p.id, ok ? 'allow' : 'deny', p.info.bind);
     }
   }, 25);
   return { seen, stop: () => clearInterval(t) };

@@ -5,7 +5,9 @@ const { uid, now } = require('./util');
 // Unanswered requests are denied when they time out.
 //
 // Contract (v2, additive; every consumer written against v1 keeps working):
-//   request(info)  -> Promise<{ decision: 'allow'|'deny', reason, id, bind, decidedAt }>
+//   request(info)  -> Promise<{ decision: 'allow'|'deny', reason, id, bind, echo, decidedAt }>
+//       `echo` is the hash the DECIDER supplied (undefined if none): a caller that must be sure the decider was shown this exact operation compares echo with the hash
+//       it computed, instead of trusting `bind` (which is simply what the caller sent).
 //       `info` is free-form for the caller; if it carries `bind` (an operation hash the caller computed), the answer carries the same `bind`, so the caller
 //       can reject an answer that belongs to another operation. `id` is the approval reference (unique per request, usable once).
 //   decide(id, decision, bind?) -> boolean       (v1 signature and meaning; the optional third argument is the hash the decider was shown)
@@ -23,11 +25,11 @@ class ApprovalQueue {
       this.onChange('requested', { id, info });
     });
   }
-  _settle(id, decision, why) {
+  _settle(id, decision, why, echo) {
     const p = this.pending.get(id);
     if (!p) return false;
     clearTimeout(p.timer); this.pending.delete(id);
-    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, decidedAt: now() });
+    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, echo, decidedAt: now() });
     this.onChange('decided', { id, decision });
     return true;
   }
@@ -38,7 +40,7 @@ class ApprovalQueue {
     if (decision === 'allow' && bind !== undefined && p.info && p.info.bind !== undefined && p.info.bind !== bind) return { decided: false, reason: 'the operation hash does not match this request' };
     // opt-in strictness: a request created with `requireBind: true` accepts an allow only from a decider that echoes the operation hash it was shown
     if (decision === 'allow' && p.info && p.info.requireBind === true && p.info.bind !== undefined && bind !== p.info.bind) return { decided: false, reason: 'this approval must echo the operation hash that was shown' };
-    return { decided: this._settle(id, decision === 'allow' ? 'allow' : 'deny'), reason: null };
+    return { decided: this._settle(id, decision === 'allow' ? 'allow' : 'deny', undefined, bind), reason: null };
   }
   decide(id, decision, bind) { return this.decideDetailed(id, decision, bind).decided; }
   list() { return Array.from(this.pending.values()).map((p) => ({ id: p.id, createdAt: p.createdAt, expiresAt: p.expiresAt, info: p.info })); }

@@ -164,7 +164,7 @@ module.exports = async function (t) {
       return { rt, home, ws: ws2, out: out2 };
     };
     const ctxOf = (rt, extra) => Object.assign({ agent: 'sovereignmind', sessionId: 'm38s' + (++n), runId: 'm38r' + n, permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} }, extra || {});
-    const answer = (rt, rule) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push({ info: d.info, id: d.id }); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny')); } }; return seen; };
+    const answer = (rt, rule) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push({ info: d.info, id: d.id }); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny', d.info.bind)); } }; return seen; };
     const hist = (rt, sid) => rt.extra.ledger.forSession(sid).map((r) => r.history.join('>'));
     // does THIS process write into the workspace? (spy on the fs calls that could create or change a file)
     const spyOn = (dir) => {
@@ -184,7 +184,7 @@ module.exports = async function (t) {
       spy.stop();
       const lt = fs.readFileSync(A.rt.extra.ledger.file, 'utf8');
       t.ok('m38 runtime: an approved write goes through the broker; the file exists with the approved content and the agent process itself performed no write, link, rename or create in the workspace', r.ok && fs.readFileSync(path.join(A.ws, 'proj', 'a.txt'), 'utf8') === 'through the broker' && calls.length === 1 && spy.hits.length === 0);
-      t.ok('m38 runtime: the work order is bound to the approved operation: it carries the operation hash and approval reference of the approval that was given', calls.length === 1 && calls[0].opHash === seen[0].info.bind && calls[0].approvalRef === seen[0].id && calls[0].op === 'create');
+      t.ok('m38 runtime: the work order is bound to the approved operation: it carries the operation hash and approval reference of the approval that was given', calls.length === 1 && calls[0].bindingHash === seen[0].info.bind && calls[0].opHash === seen[0].info.binding.opHash && calls[0].approvalRef === seen[0].id && calls[0].op === 'create');
       t.ok('m38 runtime: the receipt chain is complete and records the broker process, path, hash and approval reference', hist(A.rt, ctx.sessionId)[0] === 'requested>authorized>approved>attempted>completed>verified' && /"broker":"pid \d+"/.test(lt) && /"sha256"/.test(lt) && /"approvalRef":"apr/.test(lt));
       // nothing reaches the broker unless policy and the user allowed it
       const before = A.rt.extra.broker.status().stats.orders;
@@ -222,9 +222,9 @@ module.exports = async function (t) {
       const R = await boot();
       answer(R.rt, () => true);
       const rep = { async request() { return { decision: 'allow', bind: undefined, id: 'once-9' }; } };
-      const a = await R.rt.registry.call('write_workspace_file', { path: 'proj/r1.txt', content: '1' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, id: 'once-9' }; } } }));
-      const b = await R.rt.registry.call('write_workspace_file', { path: 'proj/r2.txt', content: '2' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, id: 'once-9' }; } } }));
-      const c = await R.rt.registry.call('write_workspace_file', { path: 'proj/r3.txt', content: '3' }, ctxOf(R.rt, { approvals: { async request() { return { decision: 'allow', bind: 'f'.repeat(64), id: 'forged' }; } } }));
+      const a = await R.rt.registry.call('write_workspace_file', { path: 'proj/r1.txt', content: '1' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, echo: i.bind, id: 'once-9' }; } } }));
+      const b = await R.rt.registry.call('write_workspace_file', { path: 'proj/r2.txt', content: '2' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, echo: i.bind, id: 'once-9' }; } } }));
+      const c = await R.rt.registry.call('write_workspace_file', { path: 'proj/r3.txt', content: '3' }, ctxOf(R.rt, { approvals: { async request() { return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: 'forged' }; } } }));
       t.ok('m38 runtime: approval replay (same id) and an approval for a different operation are refused before the broker; only the first write exists', a.ok && !b.ok && /already used/.test(b.text) && !c.ok && /different operation/.test(c.text) && fs.existsSync(path.join(R.ws, 'proj', 'r1.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r2.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r3.txt')) && R.rt.extra.broker.status().stats.orders === 1);
       void rep;
       await R.rt.stop();

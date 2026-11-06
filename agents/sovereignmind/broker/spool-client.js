@@ -96,7 +96,7 @@ function createSpoolBrokerClient(o) {
   }
 
   function build(spec, id, issuedAt) {
-    return sign(session.key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
+    return sign(session.key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
   }
 
   function waitResult(id, order, opts, hardMs) {

@@ -116,7 +116,7 @@ module.exports = async function (t) {
       const sid = session(rt, 'Save "notes/b.txt" with the text: via broker');
       const ctx = ctxOf(rt, sid);
       const r = await call(rt, 'write_workspace_file', { target: 'T1', content: 'via broker' }, ctx);
-      t.ok('targets: through the broker process the work order names exactly the path behind the identifier the user approved, and the file is created by the broker', r.ok && orders.length === 1 && orders[0].path === 'notes/b.txt' && orders[0].opHash === seen[0].bind && fs.readFileSync(path.join(ws, 'notes', 'b.txt'), 'utf8') === 'via broker');
+      t.ok('targets: through the broker process the work order names exactly the path behind the identifier the user approved, and the file is created by the broker', r.ok && orders.length === 1 && orders[0].path === 'notes/b.txt' && orders[0].bindingHash === seen[0].bind && orders[0].opHash === seen[0].binding.opHash && fs.readFileSync(path.join(ws, 'notes', 'b.txt'), 'utf8') === 'via broker');
       await rt.stop();
     }
     {

@@ -66,7 +66,7 @@ async function newRuntime(provider, render) {
 /* a user who answers every approval the same way, and counts them */
 function approver(rt, decision) {
   const seen = { asked: 0, tools: [] };
-  const t = setInterval(() => { for (const p of rt.approvals.list()) { seen.asked++; seen.tools.push(p.info.tool); rt.approvals.decide(p.id, decision); } }, 30);
+  const t = setInterval(() => { for (const p of rt.approvals.list()) { seen.asked++; seen.tools.push(p.info.tool); rt.approvals.decide(p.id, decision, p.info.bind); } }, 30);
   return { seen, stop: () => clearInterval(t) };
 }
 

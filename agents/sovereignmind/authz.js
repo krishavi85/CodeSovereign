@@ -165,7 +165,7 @@ function createAuthz(policy, o) {
       const needs = [];
       if (grant.approval !== 'none') needs.push('the grant requires approval');
       if (req.tainted) needs.push('this session has read stored text or tool output');
-      const d = { decision: needs.length ? 'approve' : 'allow', reasons: needs.length ? needs : ['allowed by grant ' + (grant.id || grant.tool)], rule: grant.id || grant.tool, approval: needs.length ? 'required' : 'none', resources, resourceHash: sha(stable(resources)).slice(0, 16), opHash: opHashOf(id, req.sessionId, req.runId, tool, effect, resources, args), bind: bindOf(id, tool, effect, resources, args), identity: id, effect, tool: tool.name, reserved: keys.map((k) => k[0]) };
+      const d = { decision: needs.length ? 'approve' : 'allow', reasons: needs.length ? needs : ['allowed by grant ' + (grant.id || grant.tool)], rule: grant.id || grant.tool, approval: needs.length ? 'required' : 'none', resources, resourceHash: sha(stable(resources)).slice(0, 16), opHash: opHashOf(id, req.sessionId, req.runId, tool, effect, resources, args), argsHash: sha(stable(args)), bind: bindOf(id, tool, effect, resources, args), identity: id, effect, tool: tool.name, reserved: keys.map((k) => k[0]) };
       // a pre-approval from the user (recorded ahead of a scheduled job) satisfies the approval, never the grant. It must match this exact operation, once.
       if (needs.length && req.preapproval !== undefined) {
         const p = pre.get(req.preapproval);
@@ -181,8 +181,30 @@ function createAuthz(policy, o) {
     },
     release(d) { for (const k of (d && d.reserved) || []) counts.set(k, Math.max(0, (counts.get(k) || 0) - 1)); },
 
-    /* the user's decision on a request must be for THIS operation and not be a replay. `resp` is what the approval channel returned. */
-    checkApproval(d, resp) {
+    /* M3.11 strict approval binding for privileged operations. The approval request carries this record (and its hash); the decider must send the hash back
+     * (`echo`) and the approval is accepted once, before it expires. It ties the approval to: user, agent, route, session, run, operation type, tool, exact
+     * resources, the content hash of the arguments, the operation hash, an expiry and a single-use nonce. o: { sessionId, runId, ttlMs } -> { binding, hash } */
+    bindApproval(d, o) {
+      o = o || {}; const issuedAt = clock();
+      const binding = { v: 2, user: d.identity.user, agent: d.identity.agent, via: d.identity.via, sessionId: o.sessionId || null, runId: o.runId || null, tool: d.tool, operation: d.effect, resources: d.resources, argsHash: d.argsHash, opHash: d.opHash, issuedAt, expiresAt: issuedAt + (o.ttlMs || 120000), nonce: crypto.randomBytes(16).toString('hex') };
+      return { binding, hash: sha(stable(binding)) };
+    },
+
+    /* the user's decision on a request must be for THIS operation and not be a replay. `resp` is what the approval channel returned.
+     * With `bnd` (from bindApproval) the check is STRICT: the answer must carry a request id and echo the binding hash, arrive before expiry, and neither the id
+     * nor the nonce may have been used. A channel that cannot echo (an older queue) therefore cannot approve a privileged operation. */
+    checkApproval(d, resp, bnd) {
+      if (bnd) {
+        if (!resp || resp.decision !== 'allow') return { ok: false, reason: (resp && resp.reason) || 'not approved' };
+        if (typeof resp.id !== 'string' || !resp.id) return { ok: false, reason: 'the approval carries no request id' };
+        if (resp.echo === undefined) return { ok: false, reason: 'the decision did not echo the operation binding; a privileged operation needs an operation-bound approval' };
+        if (resp.echo !== bnd.hash || (resp.bind !== undefined && resp.bind !== bnd.hash)) return { ok: false, reason: 'the approval was given for a different operation' };
+        if (clock() > bnd.binding.expiresAt + 2000) return { ok: false, reason: 'the approval expired' };
+        const k1 = 'id:' + resp.id, k2 = 'nonce:' + bnd.binding.nonce;
+        if (used.has(k1) || used.has(k2)) return { ok: false, reason: 'that approval was already used' };
+        used.add(k1); used.add(k2); while (used.size > 10000) used.delete(used.values().next().value);
+        return { ok: true };
+      }
       if (!resp || resp.decision !== 'allow') return { ok: false, reason: (resp && resp.reason) || 'not approved' };
       if (resp.bind !== undefined && resp.bind !== d.opHash) return { ok: false, reason: 'the approval was given for a different operation' };
       if (resp.id !== undefined) { if (used.has(resp.id)) return { ok: false, reason: 'that approval was already used' }; used.add(resp.id); if (used.size > 5000) used.delete(used.values().next().value); }
@@ -202,4 +224,4 @@ function createAuthz(policy, o) {
   return api;
 }
 
-module.exports = { createAuthz, validatePolicy, resourcesOf, effectOfTool, KNOWN_EFFECTS, VIA, stable };
+module.exports = { createAuthz, validatePolicy, resourcesOf, effectOfTool, KNOWN_EFFECTS, VIA, stable, canonPath };

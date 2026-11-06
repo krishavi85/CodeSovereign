@@ -166,7 +166,7 @@ module.exports = async function (t) {
       await rt.start(); return { rt, home };
     };
     const ctxOf = (rt) => ({ agent: 'sovereignmind', sessionId: 'm39s' + (++n), runId: 'm39r' + n, permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} });
-    const answer = (rt, rule) => { rt.approvals.onChange = (k, d) => { if (k === 'requested') setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny')); }; };
+    const answer = (rt, rule) => { rt.approvals.onChange = (k, d) => { if (k === 'requested') setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny', d.info.bind)); }; };
     {
       const e = mk(); const { rt } = await boot(e); answer(rt, () => true);
       const spyHits = []; const names = ['openSync', 'writeFileSync', 'linkSync', 'renameSync', 'copyFileSync', 'appendFileSync', 'mkdirSync']; const orig = {};

@@ -47,7 +47,7 @@ module.exports = async function (t) {
   }
   const ctxOf = (rt, extra) => Object.assign({ agent: 'sovereignmind', sessionId: 's' + (++n), runId: 'r' + n, permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} }, extra || {});
   // the user's side of the approval queue: answer each request by a rule, remember what was asked
-  const answer = (rt, rule) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push(d.info); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny')); } }; return seen; };
+  const answer = (rt, rule) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push(d.info); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny', d.info.bind)); } }; return seen; };
   const call = (rt, tool, args, ctx) => rt.registry.call(tool, args, ctx || ctxOf(rt));
   const hist = (rt, sid, tool) => rt.extra.ledger.forSession(sid).filter((r) => !tool || r.tool === tool).map((r) => r.history.join('>'));
   const ledgerText = (rt) => fs.readFileSync(rt.extra.ledger.file, 'utf8');
@@ -186,11 +186,11 @@ module.exports = async function (t) {
     }
     /* ---------- invalid approvals, replay, expiry, unattended ---------- */
     {
-      const ctx1 = ctxOf(rt, { approvals: { async request(info) { return { decision: 'allow', bind: 'f'.repeat(64), id: 'forged-1' }; } } });
+      const ctx1 = ctxOf(rt, { approvals: { async request(info) { return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: 'forged-1' }; } } });
       const r1 = await call(rt, 'write_workspace_file', { path: 'proj/forged.txt', content: 'x' }, ctx1);
       t.ok('m37 approval: an approval carrying the hash of a different operation is refused and nothing is written', !r1.ok && /different operation/.test(r1.text) && !fs.existsSync(path.join(ws, 'proj', 'forged.txt')));
       let first = null;
-      const replay = { async request(info) { first = first || { decision: 'allow', bind: info.bind, id: 'once-1' }; return first.bind === info.bind ? first : { decision: 'allow', bind: info.bind, id: 'once-1' }; } };
+      const replay = { async request(info) { first = first || { decision: 'allow', bind: info.bind, echo: info.bind, id: 'once-1' }; return first.bind === info.bind ? first : { decision: 'allow', bind: info.bind, echo: info.bind, id: 'once-1' }; } };
       const ok1 = await call(rt, 'write_workspace_file', { path: 'proj/once1.txt', content: 'one' }, ctxOf(rt, { approvals: replay }));
       const ok2 = await call(rt, 'write_workspace_file', { path: 'proj/once2.txt', content: 'two' }, ctxOf(rt, { approvals: replay }));
       t.ok('m37 approval: the same approval id cannot be used for a second operation (replay)', ok1.ok && !ok2.ok && /already used/.test(ok2.text) && !fs.existsSync(path.join(ws, 'proj', 'once2.txt')));

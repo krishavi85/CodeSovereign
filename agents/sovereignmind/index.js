@@ -10,7 +10,7 @@ const { createEmbedder } = require('./embed');
 const path = require('path');
 const { createGuard } = require('./trust');
 const { createLedger } = require('./receipts');
-const { createAuthz } = require('./authz');
+const { createAuthz, canonPath, stable } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const { createBrokerClient } = require('./broker/client');
 const { ensureNativeApprovalFields } = require('./approval-compat');
@@ -88,7 +88,8 @@ const spec = {
     const fwCfg = rt.cfg.fileWrite;
     if (fwCfg && fwCfg.enabled === true) {
       const ws = checkWorkspace(fwCfg.workspace, rt.home);
-      const identityErr = fwCfg.developmentDirect !== true && fwCfg.requireDedicatedIdentity === true && fwCfg.brokerMode !== 'spool' ? 'a dedicated broker identity is required; brokerMode must be "spool"' : null;
+      // M3.11: in an isolated (dedicated-identity) configuration neither the in-process development write nor the same-user pipe broker can be selected
+      const identityErr = fwCfg.requireDedicatedIdentity === true && (fwCfg.developmentDirect === true || fwCfg.brokerMode !== 'spool') ? 'a dedicated broker identity is required; brokerMode must be "spool" and developmentDirect must be off' : null;
       if (!ws.ok || identityErr) { const why = identityErr || ws.reason; rt.extra.fileWrite = { enabled: false, tools: [], error: why }; rt.logger && rt.logger.warn && rt.logger.warn('fileWrite disabled: ' + why); }
       else {
         // M3.8: writes go to the file broker (a separate, permission-confined process) unless the development-only direct mode is asked for by name.
@@ -105,7 +106,7 @@ const spec = {
         } else if (!direct) broker = createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
         rt.extra.broker = broker;
         // M3.10 targetMode 'ids': the model may only name target identifiers the application derived from files the USER named in this conversation (targets.js)
-        const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, userTexts: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => String(m.content || '')); } catch (_) { return []; } } }) : null;
+        const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, ttlMs: fwCfg.targetTtlMs, canon: canonPath, identity: () => ({ user: rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().user : null, agent: spec.name }), policyDigest: () => { try { return require('crypto').createHash('sha256').update(stable(rt.extra.authz.view())).digest('hex'); } catch (_) { return 'none'; } }, userTexts: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => String(m.content || '')); } catch (_) { return []; } } }) : null;
         const fwTools = createFileWriteTools({ targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.targetBook = tgt && fwCfg.announceTargets !== false ? tgt : null; // M3.10: tell the model, each run, which identifiers exist (a small model does not reliably call a lookup tool)

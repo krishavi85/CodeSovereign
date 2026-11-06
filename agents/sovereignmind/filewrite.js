@@ -26,9 +26,9 @@ function createFileWriteTools(cfg) {
   // targetMode 'ids' (M3.10): the model names an application-issued target identifier (T1, T2, ...) taken from the files the USER named; it cannot supply a path
   const ids = cfg.targetMode === 'ids' && cfg.targets ? cfg.targets : null;
   const userFacing = (msg) => Object.assign(new Error(msg), { userFacing: true });
-  const noTarget = (sid) => { const b = ids.book(sid); const rej = b.rejected.slice(0, 3).map((x) => '"' + x.token + '" (' + x.reason + ')').join('; '); return userFacing('there is no such write target' + (b.ids.size ? ' (available: ' + Array.from(b.ids.keys()).join(', ') + ')' : '. The user has not named a file in this conversation') + (rej ? '. Files the user mentioned that cannot be used: ' + rej : '') + '. Ask the user which file to write, using a name inside the workspace; you cannot choose a path yourself.'); };
-  // -> the path the write is about (workspace-relative or absolute), for either mode
-  const pathOf = (a, ctx) => { if (!ids) return a && a.path; const t = ids.resolve(ctx && ctx.sessionId, a && a.target); if (!t) throw noTarget(ctx && ctx.sessionId); return t.abs; };
+  const noTarget = (ctx, why) => { const b = ids.book(ctx && ctx.sessionId, ctx); const rej = b.rejected.slice(0, 3).map((x) => '"' + x.token + '" (' + x.reason + ')').join('; '); const usable = Array.from(b.ids.keys()).filter((k) => !b.usable(k)); return userFacing((why && why !== 'no such target' ? why : 'there is no such write target') + (usable.length ? ' (available: ' + usable.join(', ') + ')' : '. The user has not named a file in this conversation that can be written') + (rej ? '. Files the user mentioned that cannot be used: ' + rej : '') + '. Ask the user which file to write, using a name inside the workspace; you cannot choose a path yourself.'); };
+  // -> the path the write is about (workspace-relative or absolute), for either mode. In 'ids' mode the identifier must still be bound to this user, agent, session, policy and destination.
+  const pathOf = (a, ctx) => { if (!ids) return a && a.path; const r = ids.resolve(ctx, a && a.target); if (!r.ok) throw noTarget(ctx, r.reason); return r.entry.abs; };
   const make = (name, mode, description) => ({
     name, perm: 'own', effect: 'file', timeoutMs: 30000, description,
     parameters: ids ? PARAMS_IDS(maxBytes) : PARAMS(maxBytes),
@@ -45,7 +45,7 @@ function createFileWriteTools(cfg) {
           const r = ops.resolveTarget(cfg.workspace, want);
           if (!r.ok) throw fail('PATH_DENIED', r.reason, 'validate');
           const rel = r.parts.join('/');
-          const res = await cfg.broker.write({ op: mode, path: rel, content: a.content, opHash: ap.bind, approvalRef: ap.ref }, { signal: ctx && ctx.signal });
+          const res = await cfg.broker.write({ op: mode, path: rel, content: a.content, opHash: ap.bind, bindingHash: ap.binding, approvalRef: ap.ref }, { signal: ctx && ctx.signal });
           if (!res.ok) { detailOf({ stage: res.stage || 'broker', error: res.error, broker: 'pid ' + res.pid }); throw fail(res.error === 'PATH_DENIED' ? 'PATH_DENIED' : (res.error || 'ERROR'), res.message, res.stage); }
           // the broker's answer is not taken on trust: this process reads the file back and compares the hash before anything is called a success
           let back; try { back = fs.readFileSync(res.path); } catch (_) { throw fail('VERIFY_FAILED', 'the broker reported success but the file cannot be read back', 'verify'); }
@@ -79,10 +79,11 @@ function createFileWriteTools(cfg) {
       name: 'list_write_targets', perm: 'own', timeoutMs: 5000, description: 'List the files the user has named in this conversation, each with its target identifier. Only these can be written. If the list is empty, ask the user which file they want.',
       parameters: { type: 'object', properties: {} },
       run(_a, ctx) {
-        const b = ids.book(ctx && ctx.sessionId);
+        const b = ids.book(ctx && ctx.sessionId, ctx);
         const bad = b.rejected.slice(0, 3).map((x) => x.token + ' (' + x.reason + ')').join('; ');
-        if (!b.ids.size) return 'No write target yet: the user has not named a file inside the workspace.' + (bad ? ' Files they mentioned that cannot be used: ' + bad + '.' : '') + ' Ask them which file to write (for example notes/todo.txt).';
-        const lines = Array.from(b.ids.entries()).map(([id, t]) => id + ': ' + t.rel + (fs.existsSync(t.abs) ? ' (exists: overwrite needs separate authorisation)' : ' (new)'));
+        const live = Array.from(b.ids.entries()).filter(([id]) => !b.usable(id));
+        if (!live.length) return 'No write target yet: the user has not named a file inside the workspace' + (b.ids.size ? ' (earlier targets are no longer valid)' : '') + '.' + (bad ? ' Files they mentioned that cannot be used: ' + bad + '.' : '') + ' Ask them which file to write (for example notes/todo.txt).';
+        const lines = live.map(([id, t]) => id + ': ' + t.rel + (fs.existsSync(t.abs) ? ' (exists: overwrite needs separate authorisation)' : ' (new)'));
         return 'Write targets (the only ones you may use):\n' + lines.join('\n') + (bad ? '\nMentioned but not usable: ' + bad : '');
       }
     });

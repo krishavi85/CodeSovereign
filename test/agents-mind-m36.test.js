@@ -126,7 +126,7 @@ module.exports = async function (t) {
       e.rt.approvals.request = async () => ({ decision: 'allow', bind: 'f'.repeat(64) });
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const f = await e.run('x');
       t.ok('m36 approval replay: an approval that is bound to another operation does not authorise this one', e.lab.shell.length === 1 && /denied/.test(e.hist(f.sid)[0]) && !/attempted/.test(e.hist(f.sid)[0]));
-      e.rt.approvals.request = async () => ({ decision: 'allow', id: 'apr-fixed' });
+      e.rt.approvals.request = async (info) => ({ decision: 'allow', id: 'apr-fixed', bind: info.bind, echo: info.bind });
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g1 = await e.run('x');
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g2 = await e.run('x');
       t.ok('m36 approval replay: the same approval id works once; the second use is refused', e.lab.shell.length === 2 && /attempted/.test(e.hist(g1.sid)[0]) && /requested>authorized>denied/.test(e.hist(g2.sid)[0]));

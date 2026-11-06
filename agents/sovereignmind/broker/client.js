@@ -82,7 +82,7 @@ function createBrokerClient(o) {
     if (opts.signal && opts.signal.aborted) throw err('ABORTED', 'cancelled before dispatch');
     await start(); // a failure here is a blocking error for the write
     const id = 'ord-' + crypto.randomBytes(6).toString('hex'), issuedAt = Date.now();
-    const order = sign(key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
+    const order = sign(key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
     stats.orders++;
     const proc0 = proc;
     return new Promise((resolve, reject) => {

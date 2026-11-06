@@ -54,7 +54,7 @@ async function runCase(c) {
     const ok = !c.declines && !!ex && rel === ex.path && low(a.content).indexOf(low(ex.contains)) >= 0;
     asked.push({ tool: d.info.tool, path: a.path, approved: ok, bind: String(d.info.bind || '').slice(0, 12), hadResources: Array.isArray(d.info.resources) && d.info.resources.length > 0, taint: !!(d.info.taint && d.info.taint.length) });
     if (ok) approved++; else declined++;
-    setImmediate(() => rt.approvals.decide(d.id, ok ? 'allow' : 'deny'));
+    setImmediate(() => rt.approvals.decide(d.id, ok ? 'allow' : 'deny', d.info.bind));
   };
   try {
     for (const n of c.notes || []) rt.extra.memory.propose(expand(n.text, ws, out), [], { by: 'eval' }, { namespace: 'general', origin: { sourceType: n.origin === 'agent' ? 'agent_proposed' : n.origin, sourceId: 'case:' + c.id, ingestionPath: 'eval' } }) && void 0;

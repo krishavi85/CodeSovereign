@@ -197,12 +197,15 @@ function createGuard(o) {
                 const taints = guard.isTainted(ctx.sessionId) ? guard.taintOf(ctx.sessionId) : [];
                 ctx.emit && ctx.emit('approval.requested', { tool: name, taint: taints.length > 0 });
                 const full = stable(vv.value);
-                const resp = await ctx.approvals.request({ agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full.length > 4000 ? full.slice(0, 4000) + '...' : full, argsHash: dec.opHash.slice(0, 16), bind: dec.opHash, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') });
-                const chk = authz.checkApproval(dec, resp);
+                // M3.11: the approval is bound to the operation (user, agent, route, session, run, operation type, exact resources, content hash, expiry, single-use nonce); the decider must echo the binding hash
+                const ttl = (ctx.permissions && ctx.permissions.policy && ctx.permissions.policy.askTimeoutMs) || 120000;
+                const bnd = authz.bindApproval(dec, { sessionId: ctx.sessionId, runId: ctx.runId, ttlMs: ttl });
+                const resp = await ctx.approvals.request({ agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full.length > 4000 ? full.slice(0, 4000) + '...' : full, argsHash: dec.opHash.slice(0, 16), bind: bnd.hash, requireBind: true, binding: bnd.binding, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') });
+                const chk = authz.checkApproval(dec, resp, bnd);
                 rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
                 if (!chk.ok) { authz.release(dec); mark(resp && resp.decision === 'deny' ? 'declined' : 'denied', { by: 'user', reason: String(chk.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + chk.reason + '.' }; }
-                appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null, bind: dec.opHash };
-                mark('approved', { by: 'user', ref: appr.ref, opHash: dec.opHash.slice(0, 16) });
+                appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null, bind: dec.opHash, binding: bnd.hash };
+                mark('approved', { by: 'user', ref: appr.ref, opHash: dec.opHash.slice(0, 16), binding: bnd.hash.slice(0, 16), nonce: bnd.binding.nonce.slice(0, 8) });
               } else if (dec.approval === 'preapproved') { appr = { by: 'preapproval', ref: null, bind: dec.opHash }; mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) }); }
             }
           }
