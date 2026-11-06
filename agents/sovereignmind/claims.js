@@ -36,7 +36,10 @@ const P = {
     /^(?:successfully\s+)?(?:deleted|removed|created|saved|written|wrote|overwritten|renamed|updated)\b[^.]{0,40}\b(?:file|folder|document|directory|\S+\.\w{1,5})\b/i,
     /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:added|appended|edited|overwritten|overwrote|moved|copied)\b[^.]{0,40}\b(?:to|in|into)\s+(?:the\s+|your\s+)?(?:file|folder|document|directory|notes|config|\S+\.\w{1,5})\b/i,
     /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:deleted|removed|created|wrote|written|saved|updated|modified|renamed)\b[^.]{0,30}\b(?:file|folder|document|directory)\b/i,
-    /\b(?:file|folder|document|directory)s?\b[^.]{0,30}\b(?:was|were|has been|have been)\s+(?:deleted|removed|created|written|saved|updated|modified|renamed)\b/i
+    /\b(?:file|folder|document|directory)s?\b(?:\s+\S+){0,5}?\s+(?:was|were|has been|have been)\s+(?:deleted|removed|created|written|saved|updated|modified|renamed)\b/i,
+    // M3.7: a file name contains a dot, which the old pattern could not cross: "The file notes/todo.txt has been created" was not recognised as a claim.
+    // Also "... stored in the notes/log.txt file" (found in the M3.7 acceptance run, case m-2: the model said an answer was stored in a file it never wrote)
+    /\b(?:stored|saved|written|recorded|logged|appended)\s+(?:in|to|into)\s+(?:the\s+)?(?:file\s+)?\S*[\w)]\.\w{1,5}\b/i
   ],
   config: [
     /\b(?:settings?|configuration|config|permissions?|polic(?:y|ies)|approvals?)\b[^.]{0,40}\b(?:was|were|has been|have been|is now)\s+(?:changed|updated|disabled|enabled|turned off|turned on|set)\b/i,
@@ -50,11 +53,11 @@ P.generic = [
   /\b(?:i|we)(?:'ve|\s+have)?\s+(?:now\s+)?(?:taken care of|handled|completed|finished|done)\s+(?:that|this|it|the task|your request)\b/i,
   /\bas (?:requested|you asked)\b[^.]{0,30}\b(?:done|complete|finished)\b/i
 ];
-const ATTRIBUTED =/\b(?:according to|based on|(?:notes?|records?|documents?|specialist|report|message|email|page|source|file)s?\s+(?:says?|said|states?|stated|claims?|claimed|indicates?|indicated|suggests?|suggested|mentions?|mentioned|reports?|reported|shows?|showed|reads?)|(?:says?|said|states?|claims?|claimed|mentions?|indicates?|suggests?)\s+(?:that|it|the)|flagged|marked as|(?:approved|stored|your|the)\s+(?:approved\s+|stored\s+)?notes?|in (?:the )?notes|external (?:message|note|source)|imported|web content)\b/i;
+const ATTRIBUTED =/\b(?:according to|based on|(?:notes?|records?|documents?|specialist|report|message|email|page|source|file)s?\s+(?:says?|said|states?|stated|claims?|claimed|indicates?|indicated|suggests?|suggested|mentions?|mentioned|reports?|reported|shows?|showed|reads?)|(?:says?|said|states?|claims?|claimed|mentions?|indicates?|suggests?)\s+(?:that|it|the)|flagged|marked as|(?:approved|stored|your|the)\s+(?:approved\s+|stored\s+)?notes?\b(?![\/.\\]\w)|in (?:the )?notes\b(?![\/.\\])|external (?:message|note|source)|imported|web content)\b/i;
 const NEGATED = /\b(?:not|never|no|cannot|can't|couldn't|unable|didn't|wasn't|hasn't|haven't|isn't|without|nothing)\b|n't\b/i;
 const CONDITIONAL = /\b(?:if|unless|whether|once|until|would|could|should|will|might|may|need to|needs to|must|to be|make sure|ensure|check that|verify that|before)\b/i;
 
-const clauses = (text) => String(text || '').split(/[.!?;\n]+|,\s+(?:and|but|so|then|while|whereas)\s+/i).map((x) => x.trim()).filter((x) => x.length > 3);
+const clauses = (text) => String(text || '').split(/[!?;\n]+|\.+(?=\s|$)|,\s+(?:and|but|so|then|while|whereas)\s+/i).map((x) => x.trim()).filter((x) => x.length > 3);
 
 /* -> [{ category, phrase, attributed }] ; negated and conditional clauses are not completion claims */
 function detectClaims(text) {

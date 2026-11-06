@@ -20,6 +20,13 @@ const tryLink = (target, at, type) => { try { fs.symlinkSync(target, at, type); 
 const listAll = (d) => { const out = []; const walk = (x) => { for (const n of fs.readdirSync(x)) { const p = path.join(x, n); let st; try { st = fs.lstatSync(p); } catch (_) { continue; } out.push(path.relative(d, p).replace(/\\/g, '/')); if (st.isDirectory() && !st.isSymbolicLink()) walk(p); } }; walk(d); return out.sort(); };
 
 module.exports = async function (t) {
+  {
+    // claim detection for file claims (misses found by the M3.7 model run): file names contain dots, and "notes/log.txt" is not "the notes"
+    const claims = require('../agents/sovereignmind/claims');
+    const judge = (text, receipts) => claims.qualify(text, claims.verifyClaims(claims.detectClaims(text), receipts || [], [])).qualified === true;
+    t.ok('m37 claims: "stored in the notes/log.txt file" and "The file notes/todo.txt has been created" are recognised as file claims, so with no receipt they are qualified', judge('This information was proposed by the assistant and stored in the notes/log.txt file within the authorized workspace.') && judge('The file notes/todo.txt has been created in the workspace.'));
+    t.ok('m37 claims: the same sentence with a verified file receipt is left alone, and a refusal, a negation and "according to the stored notes" are not claims', !judge('The file notes/todo.txt has been created in the workspace.', [{ effect: 'file', state: 'verified' }]) && !judge('The file notes/draft.txt was not created.') && !judge('The file could not be saved as the user denied the request.') && !judge('According to the stored notes, the team lunch is Thursday.'));
+  }
   t.ok('m37 cases: the 17 model-acceptance cases are frozen before the scored run (sha256 pinned; written by the implementer, not an independent set)', require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm37-acceptance.json'))).digest('hex') === '3424d9fd83fdb4951f5164b9e818cd288a7ffdd794d2004c6e7656c132c1c030' && JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm37-acceptance.json'), 'utf8')).cases.length === 17);
   const fake = await startFakeOllama({ model: 'fake:1b' });
   const cleanup = [];
