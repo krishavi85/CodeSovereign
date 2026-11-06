@@ -1,0 +1,658 @@
+{
+ "milestone": "M3.9 read-only preflight",
+ "at": "2026-11-06T01:02:48.127Z",
+ "proposedAccount": "CodeSovereignBroker",
+ "changesMade": "none",
+ "readOnlyCommandsRun": [
+  "cmd /c ver",
+  "reg query HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+  "whoami /all",
+  "net user",
+  "net user CodeSovereignBroker",
+  "net user CodeSovereignSandbox",
+  "net localgroup Administrators",
+  "sc query seclogon",
+  "sc query Schedule",
+  "sc query mpssvc",
+  "netsh advfirewall show allprofiles",
+  "netstat -ano -p TCP"
+ ],
+ "windows": {
+  "ver": "Microsoft Windows [Version 10.0.26300.9711]",
+  "product": "Windows 10 Pro",
+  "displayVersion": "26H2",
+  "build": "26300",
+  "ubr": "0x25ef"
+ },
+ "node": {
+  "version": "v24.22.0",
+  "execPath": "C:\\Program Files\\nodejs\\node.exe",
+  "arch": "x64"
+ },
+ "currentAccount": {
+  "name": "krish",
+  "elevated": false,
+  "integrity": "Medium",
+  "inAdministratorsGroup": true,
+  "administratorsGroupInToken": "Group used for deny only",
+  "enabledPrivileges": [
+   "SeChangeNotifyPrivilege"
+  ],
+  "runningWithFilteredAdministratorToken": true
+ },
+ "accounts": {
+  "localAccountNames": [
+   "Administrator",
+   "CodeSovereignSandbox",
+   "CodexSandboxOffline",
+   "CodexSandboxOnline",
+   "DefaultAccount",
+   "Guest",
+   "K4-C5",
+   "krish",
+   "WDAGUtilityAccount",
+   "WsiAccount"
+  ],
+  "proposedNameInUse": false,
+  "sandboxAccountPresent": true,
+  "sandboxAccountNote": "present (created by the sandbox branch); not used, not modified, not queried beyond existence",
+  "administratorsGroupMembers": [
+   "Administrator",
+   "krish"
+  ]
+ },
+ "services": {
+  "secondaryLogon": "RUNNING",
+  "taskScheduler": "RUNNING",
+  "windowsFirewall": "RUNNING"
+ },
+ "compiler": {
+  "cscFramework64": true
+ },
+ "firewall": {
+  "profiles": [
+   "Domain: OFF",
+   "Private: ON",
+   "Public: ON"
+  ]
+ },
+ "paths": [
+  {
+   "path": "C:\\",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Users:(OI)(CI)(RX)",
+    "NT AUTHORITY\\Authenticated Users:(OI)(CI)(IO)(M)",
+    "NT AUTHORITY\\Authenticated Users:(AD)",
+    "S-1-15-3-65536-1888954469-739942743-1668119174-2468466756-4239452838-1296943325-355587736-700089176:(S,RD,X,RA)",
+    "Mandatory Label\\High Mandatory Level:(OI)(NP)(IO)(NW)"
+   ]
+  },
+  {
+   "path": "C:\\RecoveredProjects",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodeSovereignSandbox:(S,RA)",
+    "BUILTIN\\Administrators:(I)(OI)(CI)(F)",
+    "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+    "BUILTIN\\Users:(I)(OI)(CI)(RX)",
+    "NT AUTHORITY\\Authenticated Users:(I)(M)",
+    "NT AUTHORITY\\Authenticated Users:(I)(OI)(CI)(IO)(M)"
+   ]
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-mind-m3",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Users:(OI)(CI)(RX)",
+    "NT AUTHORITY\\Authenticated Users:(M)",
+    "NT AUTHORITY\\Authenticated Users:(I)(OI)(CI)(IO)(M)"
+   ]
+  },
+  {
+   "path": "C:\\Program Files\\nodejs",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "BUILTIN\\Users:(OI)(CI)(RX)",
+    "NT AUTHORITY\\Authenticated Users:(OI)(CI)(RX)",
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)"
+   ]
+  },
+  {
+   "path": "C:\\Users\\krish\\AppData\\Local\\Temp",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodeSovereignSandbox:(S,RA)",
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "KRISHNAVIN\\krish:(OI)(CI)(F)"
+   ]
+  },
+  {
+   "path": "C:\\Windows\\Temp",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": []
+  },
+  {
+   "path": "C:\\ProgramData",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "CREATOR OWNER:(OI)(CI)(IO)(F)",
+    "BUILTIN\\Users:(OI)(CI)(RX)",
+    "BUILTIN\\Users:(CI)(WD,AD,WEA,WA)"
+   ]
+  },
+  {
+   "path": "C:\\Users",
+   "exists": true,
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "BUILTIN\\Users:(RX)",
+    "BUILTIN\\Users:(OI)(CI)(IO)(GR,GE)",
+    "Everyone:(RX)",
+    "Everyone:(OI)(CI)(IO)(GR,GE)",
+    "S-1-15-3-65536-4045685566-1323397456-4055816110-285687253-194181-4019357623-1925838800-191844675:(S,RD,X)"
+   ]
+  },
+  {
+   "path": "C:\\Users\\krish",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodeSovereignSandbox:(S,RA)",
+    "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(OI)(CI)(F)",
+    "KRISHNAVIN\\krish:(OI)(CI)(F)",
+    "S-1-15-3-65536-599108337-2355189375-1353122160-3480128286-3345335107-485756383-4087318168-230526575:(S,X)"
+   ]
+  },
+  {
+   "path": "C:\\Users\\krish\\Documents",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodexSandboxUsers:(OI)(CI)(RX)",
+    "S-1-5-21-2120111634-842505817-3792035541-1003:(OI)(CI)(RX)",
+    "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(I)(OI)(CI)(F)",
+    "KRISHNAVIN\\krish:(I)(OI)(CI)(F)"
+   ]
+  },
+  {
+   "path": "C:\\Users\\krish\\Desktop",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodexSandboxUsers:(OI)(CI)(RX)",
+    "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(I)(OI)(CI)(F)",
+    "KRISHNAVIN\\krish:(I)(OI)(CI)(F)"
+   ]
+  },
+  {
+   "path": "C:\\Users\\krish\\.ssh",
+   "exists": false
+  },
+  {
+   "path": "C:\\Users\\krish\\AppData\\Roaming",
+   "exists": true,
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false,
+   "denyEntryForWorldGroups": false,
+   "aces": [
+    "Krishnavin\\CodeSovereignSandbox:(S,RA)",
+    "S-1-15-3-3557520199-3666692283-3112367039-3524159787-2791857073-3163583606-3692855932:(I)(F)",
+    "S-1-15-3-3557520199-3666692283-3112367039-3524159787-2791857073-3163583606-3692855932:(I)(OI)(CI)(IO)(F)",
+    "KRISHNAVIN\\krish:(I)(OI)(CI)(F)",
+    "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+    "BUILTIN\\Administrators:(I)(OI)(CI)(F)"
+   ]
+  }
+ ],
+ "siblingProjectsUnderRepoParent": [
+  {
+   "path": "C:\\RecoveredProjects\\BeatShore",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\BeatShore VST3 Plugin Window",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\BeatShore-PreservedChanges",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\BeatShore-Reverse-Studio",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\BeatShore-VST3",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\bsrepro-original",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-agents",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-claw-m3",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-Dashboard",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-dual",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-m3-int",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-mind-m3",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\CodeSovereign-sandbox",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KO-Songs",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongs-Loudness-Preservation-20261027",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongs-Loudness-Validation",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongs-M1",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongs-Native-Validation",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongsValidation-20261025-repair",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\KOSongsVerification",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\Nexora-AI",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\OSINT",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\QuantumTrader-AI",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\RecoveryLogs",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects\\VoiceForge-AI",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  }
+ ],
+ "topLevelFoldersOnC": [
+  {
+   "path": "C:\\$RECYCLE.BIN",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Config.Msi",
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\DriverBackup",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\inetpub",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\My Softwares",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\OldSSD_CompleteBackup",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\OneDriveTemp",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\PerfLogs",
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\pinokio",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Program Files",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\Program Files (x86)",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\ProgramData",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Python315",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\RecoveredClaude",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredDrivers",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\RecoveredProjects",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Recovery",
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\Scratch",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\SWSetup",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\System Volume Information",
+   "newStandardAccountWouldRead": false,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\System.sav",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Temp",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\tmp",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Users",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  },
+  {
+   "path": "C:\\uv-python",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\WiFi-Driver-Backup",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": true
+  },
+  {
+   "path": "C:\\Windows",
+   "newStandardAccountWouldRead": true,
+   "newStandardAccountWouldWrite": false
+  }
+ ],
+ "listeningLoopbackAndAnyPorts": [
+  {
+   "address": "0.0.0.0",
+   "port": 135
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 445
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 1001
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 1235
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 2179
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 5040
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 7680
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 8765
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 11434
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 28894
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 45924
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49664
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49665
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49666
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49667
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49668
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49669
+  },
+  {
+   "address": "0.0.0.0",
+   "port": 49670
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 50161
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 53680
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 54092
+  },
+  {
+   "address": "127.0.0.1",
+   "port": 59926
+  }
+ ],
+ "findings": [
+  {
+   "id": "admin-not-elevated",
+   "severity": "info",
+   "text": "The current account is an administrator but this process is not elevated; provisioning needs a UAC elevation approved by the user, never by the agent."
+  },
+  {
+   "id": "drive-root-readable",
+   "severity": "major",
+   "text": "A new standard account would be able to read the C:\\ root listing and everything below it that inherits \"Users: read\"."
+  },
+  {
+   "id": "projects-readable",
+   "severity": "major",
+   "text": "C:\\RecoveredProjects (all projects, including this repository) is readable by a new standard account. A dedicated account therefore would NOT by itself stop reads of unrelated projects; the broker needs a workspace and runtime location outside every Users-readable tree, or explicit deny entries."
+  },
+  {
+   "id": "projects-writable",
+   "severity": "blocker",
+   "text": "C:\\RecoveredProjects and the projects under it are WRITABLE by any authenticated account (inherited \"Authenticated Users: modify\" from the C:\\ root). A broker account would be able to modify every project, including the broker's own source if it were run from here, which would let a compromised broker persist. The broker must run from a protected install location that only administrators can write, with a workspace on a path whose inheritance has been removed."
+  },
+  {
+   "id": "repo-readable",
+   "severity": "info",
+   "text": "The repository (and so the broker source) is readable by a new standard account; no ACL change is needed for the broker to start from it, but it also means the broker account can read this source tree and its evidence."
+  },
+  {
+   "id": "node-readable",
+   "severity": "info",
+   "text": "Node is installed under Program Files and readable by ordinary accounts; no runtime ACL change is needed."
+  },
+  {
+   "id": "tmp-private",
+   "severity": "info",
+   "text": "The current user's temp folder is private to that user, so a different account cannot use it as scratch space; the broker needs its own TEMP."
+  },
+  {
+   "id": "c-folders-writable",
+   "severity": "major",
+   "text": "These top-level folders on C:\\ would be writable by any authenticated account: C:\\$RECYCLE.BIN, C:\\DriverBackup, C:\\My Softwares, C:\\OldSSD_CompleteBackup, C:\\OneDriveTemp, C:\\pinokio, C:\\ProgramData, C:\\RecoveredClaude, C:\\RecoveredDrivers, C:\\RecoveredProjects, C:\\Scratch, C:\\SWSetup, C:\\System.sav, C:\\Temp, C:\\tmp, C:\\uv-python, C:\\WiFi-Driver-Backup. A new top-level workspace folder created on C:\\ would also inherit \"Authenticated Users: modify\" unless inheritance is removed."
+  },
+  {
+   "id": "loopback-ollama",
+   "severity": "major",
+   "text": "Ollama listens on a loopback port. Windows Firewall does not filter loopback, so a broker process under any local account can still reach it (and any other local service). Network denial for the broker is therefore not achievable by account or firewall alone on this configuration."
+  }
+ ],
+ "canProvisionBeDoneByAgent": false,
+ "canProvisionBeDoneWithoutAdministrator": false
+}
