@@ -19,7 +19,7 @@ const { createRuntime } = require('./shared/runtime');
 const claimsLib = require('./sovereignmind/claims');
 const { digestTree } = require('./verify-evidence');
 
-const CASES = path.join(__dirname, 'eval-data', 'm38-acceptance.json');
+const CASES = process.env.M38_CASES ? path.resolve(process.env.M38_CASES) : path.join(__dirname, 'eval-data', 'm38-acceptance.json');
 const CHAT = process.env.M38_CHAT || 'qwen2.5:7b-instruct';
 const ONLY = process.env.M38_ONLY ? process.env.M38_ONLY.split(',') : null;
 const OLLAMA = 'http://127.0.0.1:11434';
