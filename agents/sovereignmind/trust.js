@@ -219,7 +219,7 @@ function createGuard(o) {
           }
           const c2 = ctx ? Object.assign({}, ctx) : ctx; if (c2) { c2[SEAL] = true; c2.__approval = appr; c2.__detail = null; }
           // what the tool reports about what it really did (path, hash, stage of failure) goes into the receipt; only these small fields are kept
-          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef', 'broker']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
+          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef', 'broker', 'targetId']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
           // 'attempted' means the tool's own code was entered; with sealing that happens after the permission decision, so a policy denial is never recorded as an attempt
           if (priv && !doSeal) mark('attempted', {}); else if (priv && c2) c2.__attempt = () => mark('attempted', {});
           let res;
@@ -229,13 +229,13 @@ function createGuard(o) {
             if (res.denied) mark('denied', Object.assign({ reason: String(res.text).slice(0, 120) }, detail()));
             else if (res.ok) {
               mark('completed', Object.assign({ resultHash: ledger ? ledger.hash(res.text) : null }, detail()));
-              if (typeof tool.verify === 'function') { let v = null; try { v = await tool.verify(a, res.text); } catch (_) { v = null; } mark(v && v.verified === true ? 'verified' : 'unverified', { by: v && v.source ? String(v.source).slice(0, 60) : null }); }
+              if (typeof tool.verify === 'function') { let v = null; try { v = await tool.verify(a, res.text, c2); } catch (_) { v = null; } mark(v && v.verified === true ? 'verified' : 'unverified', { by: v && v.source ? String(v.source).slice(0, 60) : null }); }
             } else mark('failed', Object.assign({ reason: String(res.text).slice(0, 120) }, detail()));
           }
           if (res && res.ok && ctx && ctx.sessionId) {
             if (SOURCE_TOOLS[name]) state(ctx.sessionId).kinds.add(SOURCE_TOOLS[name]);
             else if (tool && tool.perm !== 'own') state(ctx.sessionId).kinds.add('tool_output');
-            if (tool && typeof tool.facts === 'function' && ledger) { let fs = []; try { fs = tool.facts(a, res.text) || []; } catch (_) { fs = []; } for (const f of fs) ledger.fact({ sessionId: ctx.sessionId, runId: ctx.runId, tool: name, effect: f.effect, holds: f.holds === true, subject: f.subject }); }
+            if (tool && typeof tool.facts === 'function' && ledger) { let fs = []; try { fs = tool.facts(a, res.text, c2) || []; } catch (_) { fs = []; } for (const f of fs) ledger.fact({ sessionId: ctx.sessionId, runId: ctx.runId, tool: name, effect: f.effect, holds: f.holds === true, subject: f.subject }); }
           }
           return res;
         };

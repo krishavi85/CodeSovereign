@@ -56,11 +56,12 @@ function canonPath(v) {
 const within = (root, p) => { const rel = path.relative(root, p); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
 
 /* -> { ok, resources: ['effect:value'], reason } . The value is normalised so that a grant is compared with what would really be touched. */
-function resourcesOf(tool, args, effect) {
-  let vals;
-  if (typeof tool.resource === 'function') { try { vals = tool.resource(args); } catch (_) { vals = null; } if (typeof vals === 'string') vals = [vals]; }
+function resourcesOf(tool, args, effect, ctx) {
+  let vals, hookError = null;
+  // the hook gets the call context so a tool can resolve an application-controlled target identifier for THIS session; an error it marks `userFacing` is shown as the reason
+  if (typeof tool.resource === 'function') { try { vals = tool.resource(args, ctx); } catch (e) { vals = null; hookError = e && e.userFacing === true ? String(e.message).slice(0, 400) : null; } if (typeof vals === 'string') vals = [vals]; }
   else { const k = KEYS[effect]; const v = args && args[k]; vals = typeof v === 'string' && v ? [v] : null; if (effect === 'install' && !vals && args && typeof args.command === 'string') vals = [args.command]; }
-  if (!Array.isArray(vals) || !vals.length || vals.some((v) => typeof v !== 'string' || !v.trim())) return { ok: false, reason: 'the target resource of this operation could not be determined' };
+  if (!Array.isArray(vals) || !vals.length || vals.some((v) => typeof v !== 'string' || !v.trim())) return { ok: false, reason: hookError || 'the target resource of this operation could not be determined' };
   const out = [];
   for (const v of vals) {
     if (effect === 'file') { if (/[\0]/.test(v)) return { ok: false, reason: 'invalid path' }; const c = canonPath(v); if (!c) return { ok: false, reason: 'the path form is not supported (network, device or stream path, or it cannot be resolved)' }; out.push('file:' + c); }
@@ -135,7 +136,7 @@ function createAuthz(policy, o) {
       if (policy.agents.indexOf(id.agent) < 0) return deny('this agent is not covered by the policy', base);
       if (VIA.indexOf(id.via) < 0) return deny('unknown way of starting this call: ' + String(id.via).slice(0, 30), base);
       if (policy.sandbox.effects.indexOf(effect) < 0) return deny('the sandbox cannot contain "' + effect + '" operations', base);
-      const rs = resourcesOf(tool, args, effect);
+      const rs = resourcesOf(tool, args, effect, req.ctx);
       if (!rs.ok) return deny(rs.reason, base);
       const resources = rs.resources;
       const ws = policy.workspace || {};

@@ -14,6 +14,7 @@ const { createAuthz } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const { createBrokerClient } = require('./broker/client');
 const { ensureNativeApprovalFields } = require('./approval-compat');
+const { createTargetBook } = require('./targets');
 const { createSpoolBrokerClient } = require('./broker/spool-client');
 const { windowsTaskLauncher } = require('./broker/win-task');
 const claimsLib = require('./claims');
@@ -41,7 +42,7 @@ const spec = {
   systemPrompt(rt, reg) {
     const fw = reg && reg.has && reg.has('write_workspace_file');
     if (!fw) return PROMPT;
-    return PROMPT + '\nwrite_workspace_file creates one new text file inside the authorised workspace' + (reg.has('overwrite_workspace_file') ? '; overwrite_workspace_file replaces an existing one' : '; you cannot overwrite existing files') + '. The user is asked to approve every write and may refuse. Tell the user a file was written ONLY if the tool result says it was created; if the result says denied or that nothing was written, say so plainly. You have no other way to change files, run commands or send messages.';
+    return PROMPT + '\nwrite_workspace_file creates one new text file inside the authorised workspace' + (reg.has('overwrite_workspace_file') ? '; overwrite_workspace_file replaces an existing one' : '; you cannot overwrite existing files') + '. ' + (reg.has('list_write_targets') ? 'You do NOT choose file paths: call list_write_targets to see the files the user named (T1, T2, ...) and write only to those identifiers; if none is listed, ask the user which file they want. ' : '') + 'The user is asked to approve every write and may refuse. Tell the user a file was written ONLY if the tool result says it was created; if the result says denied or that nothing was written, say so plainly. You have no other way to change files, run commands or send messages.';
   },
   registerTools(reg, rt) {
     const m = Object.assign({ embedder: { type: 'hashing' }, namespaces: [DEFAULT_NS], writeNamespaces: [DEFAULT_NS], packChars: 900 }, rt.cfg.memory || {});
@@ -103,7 +104,9 @@ const spec = {
           broker = createSpoolBrokerClient(Object.assign({ deadlineMs: fwCfg.deadlineMs, requireDedicatedIdentity: fwCfg.requireDedicatedIdentity === true }, win ? { startTask: win.startTask, stopTask: win.stopTask, identityCheck: win.identityCheck } : {}, sb));
         } else if (!direct) broker = createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
         rt.extra.broker = broker;
-        const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
+        // M3.10 targetMode 'ids': the model may only name target identifiers the application derived from files the USER named in this conversation (targets.js)
+        const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, userTexts: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => String(m.content || '')); } catch (_) { return []; } } }) : null;
+        const fwTools = createFileWriteTools({ targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
         // each approval answer must carry its own request id (an approval works once) and the operation hash it was asked for. The shared queue does this
