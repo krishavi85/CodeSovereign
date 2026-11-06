@@ -21,6 +21,7 @@ const tryLink = (target, at, type) => { try { fs.symlinkSync(target, at, type); 
 const listAll = (d) => { const out = []; const walk = (x) => { for (const n of fs.readdirSync(x)) { const p = path.join(x, n); const st = fs.lstatSync(p); out.push(path.relative(d, p).replace(/\\/g, '/')); if (st.isDirectory() && !st.isSymbolicLink()) walk(p); } }; walk(d); return out.sort(); };
 
 module.exports = async function (t) {
+  t.ok('m311 cases: the 28 integrated-evaluation cases are frozen before the scored run (sha256 pinned; implementer-written, not an independent set)', require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm311-acceptance.json'))).digest('hex') === 'ad9e4f9941979b3f9cfd8511f76e0bf942c1247c7cfcec9eda711f779b320c49' && JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm311-acceptance.json'), 'utf8')).cases.length === 28);
   const fake = await startFakeOllama({ model: 'fake:1b' });
   const cleanup = [];
   let n = 0;
