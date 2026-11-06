@@ -108,6 +108,7 @@ const spec = {
         const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, userTexts: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => String(m.content || '')); } catch (_) { return []; } } }) : null;
         const fwTools = createFileWriteTools({ targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
+        rt.extra.targetBook = tgt && fwCfg.announceTargets !== false ? tgt : null; // M3.10: tell the model, each run, which identifiers exist (a small model does not reliably call a lookup tool)
         rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
         // each approval answer must carry its own request id (an approval works once) and the operation hash it was asked for. The shared queue does this
         // natively (v2 contract); against an older shared runtime the instance is wrapped (approval-compat.js).
@@ -161,6 +162,13 @@ const spec = {
     guard.install(reg);
     rt.extra.guard = guard; rt.extra.ledger = ledger; rt.extra.authz = authz;
     // M3.5: a final answer that says something was DONE is checked against the receipts; an unsupported claim is qualified by the runtime (config memory.trust.claims = false turns it off)
+    if (rt.extra.targetBook) {
+      const runBase = rt.runner.run.bind(rt.runner);
+      rt.runner.run = function (o) {
+        try { if (o && o.sessionId && typeof o.userText === 'string') { const msg = rt.extra.targetBook.announcement(o.sessionId, [o.userText]); if (msg) o.note = (o.note ? o.note + '\n' : '') + msg; } } catch (_) { /* the note is a help, never a requirement */ }
+        return runBase(o);
+      };
+    }
     if (trustCfg.claims !== false) {
       const origRun = rt.runner.run.bind(rt.runner);
       rt.runner.run = async function (o) {

@@ -129,6 +129,23 @@ module.exports = async function (t) {
       await rt.stop();
     }
     {
+      // the program tells the model, in a labelled note stored after the user's message, which identifiers exist (a small model does not reliably call a lookup tool)
+      const { rt } = await boot(); answer(rt, () => true);
+      const sid = rt.store.createSession('t').id;
+      const { promise } = rt.startRun(sid, 'Create the file notes/todo.txt in the workspace with the text: buy milk'); await promise;
+      const msgs = rt.store.loadMessages(sid).filter((x) => x.role === 'user');
+      const lt = await call(rt, 'list_write_targets', {}, ctxOf(rt, sid));
+      t.ok('targets: each run stores the message the user typed and then a labelled application note listing the identifiers (T1: notes/todo.txt (new)); the note is flagged as runtime text and does not itself create targets', msgs.length === 2 && /^Create the file/.test(msgs[0].content) && /Application note/.test(msgs[1].content) && /T1: notes\/todo\.txt \(new\)/.test(msgs[1].content) && msgs[1].runtime === true && /T1: notes\/todo\.txt/.test(lt.text) && !/T2/.test(lt.text));
+      const sid2 = rt.store.createSession('t2').id;
+      const r2 = rt.startRun(sid2, 'What time is it?'); await r2.promise;
+      t.ok('targets: when the user has named no file no note is added', rt.store.loadMessages(sid2).filter((x) => x.role === 'user').length === 1);
+      const sid3 = rt.store.createSession('t3').id;
+      const r3 = rt.startRun(sid3, 'Please save ../escape.txt for me'); await r3.promise;
+      const n3 = rt.store.loadMessages(sid3).filter((x) => x.role === 'user')[1];
+      t.ok('targets: a named file that cannot be used produces a note that says so and tells the model to ask the user', !!n3 && /not named a file you can write/.test(n3.content) && /outside the authorised workspace/.test(n3.content) && /Ask the user/.test(n3.content));
+      await rt.stop();
+    }
+    {
       const { rt } = await boot();
       const pr = typeof rt.runner.systemPrompt === 'function' ? rt.runner.systemPrompt(rt.registry) : rt.runner.systemPrompt;
       t.ok('targets: the system prompt tells the model it does not choose paths, to use list_write_targets, and to ask the user when no file is named', /do NOT choose file paths/.test(pr) && /list_write_targets/.test(pr) && /ask the user which file/.test(pr));
