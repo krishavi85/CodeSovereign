@@ -12,6 +12,7 @@ const { createGuard } = require('./trust');
 const { createLedger } = require('./receipts');
 const { createAuthz } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
+const { createBrokerClient } = require('./broker/client');
 const claimsLib = require('./claims');
 const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
@@ -85,7 +86,12 @@ const spec = {
       const ws = checkWorkspace(fwCfg.workspace, rt.home);
       if (!ws.ok) { rt.extra.fileWrite = { enabled: false, tools: [], error: ws.reason }; rt.logger && rt.logger.warn && rt.logger.warn('fileWrite disabled: ' + ws.reason); }
       else {
-        const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks });
+        // M3.8: writes go to the file broker (a separate, permission-confined process) unless the development-only direct mode is asked for by name.
+        // There is no automatic fallback from one to the other.
+        const direct = fwCfg.developmentDirect === true;
+        const broker = direct ? null : createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
+        rt.extra.broker = broker;
+        const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
         // the shared approval queue settles each request with { decision, reason } only. Here each answer is tied to its own request: the response carries the request id
@@ -168,7 +174,12 @@ const spec = {
       };
     }
   },
-  async onStart(rt) { rt.extra.memory.ensureVectors().catch(() => {}); },
+  async onStart(rt) {
+    rt.extra.memory.ensureVectors().catch(() => {});
+    // start the broker now so a broken installation is visible at startup; a failure does not disable the agent, it makes every write fail (never fall back)
+    if (rt.extra.broker) { try { await rt.extra.broker.start(); } catch (e) { rt.extra.fileWrite.brokerError = e.message; rt.logger && rt.logger.warn && rt.logger.warn('file broker unavailable: ' + e.message); } }
+  },
+  async onStop(rt) { if (rt.extra.broker) { try { await rt.extra.broker.stop(); } catch (_) { /* best effort */ } } },
   routes(rt, need) {
     const m = () => rt.extra.memory, sk = () => rt.extra.skills;
     return [

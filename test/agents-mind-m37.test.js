@@ -40,7 +40,7 @@ module.exports = async function (t) {
     const grants = o.grants || [{ id: 'w', tool: 'write_workspace_file', effect: 'file', resources: ['file:' + fwd(ws) + '/*'], approval: 'required' }].concat(o.overwrite ? [{ id: 'o', tool: 'overwrite_workspace_file', effect: 'file', resources: ['file:' + fwd(ws) + '/*'], approval: 'required' }] : []);
     const authz = o.noPolicy ? undefined : { version: 1, user: 'owner', agents: ['sovereignmind'], sandbox: { effects: ['file'] }, workspace: { roots: [o.policyRoot || ws], hosts: [] }, grants, limits: o.limits };
     const provider = createOllamaProvider({ baseUrl: fake.url, model: 'fake:1b', toolCallMode: 'native', retries: 0, idleMs: 3000, firstTokenMs: 3000, timeoutMs: 15000 });
-    const fileWrite = o.disabled ? undefined : Object.assign({ enabled: true, workspace: o.workspace || ws, allowOverwrite: !!o.overwrite, maxBytes: o.maxBytes || 4096, __testHooks: o.hooks }, o.fw || {});
+    const fileWrite = o.disabled ? undefined : Object.assign({ enabled: true, developmentDirect: true, workspace: o.workspace || ws, allowOverwrite: !!o.overwrite, maxBytes: o.maxBytes || 4096, __testHooks: o.hooks }, o.fw || {});
     const rt = await createRuntime(mind, { home, provider, config: { port: 0, numCtx: 8192, capabilities: false, authz, fileWrite, memory: { embedder: { type: 'hashing' } }, specialists: o.specialists } });
     await rt.start();
     return { rt, home, ws, outside, authz };

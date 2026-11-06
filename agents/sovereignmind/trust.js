@@ -201,9 +201,9 @@ function createGuard(o) {
                 const chk = authz.checkApproval(dec, resp);
                 rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
                 if (!chk.ok) { authz.release(dec); mark(resp && resp.decision === 'deny' ? 'declined' : 'denied', { by: 'user', reason: String(chk.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + chk.reason + '.' }; }
-                appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null };
+                appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null, bind: dec.opHash };
                 mark('approved', { by: 'user', ref: appr.ref, opHash: dec.opHash.slice(0, 16) });
-              } else if (dec.approval === 'preapproved') { appr = { by: 'preapproval', ref: null }; mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) }); }
+              } else if (dec.approval === 'preapproved') { appr = { by: 'preapproval', ref: null, bind: dec.opHash }; mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) }); }
             }
           }
           if (priv && !authz && ctx && ctx.sessionId && guard.isTainted(ctx.sessionId)) {
@@ -219,7 +219,7 @@ function createGuard(o) {
           }
           const c2 = ctx ? Object.assign({}, ctx) : ctx; if (c2) { c2[SEAL] = true; c2.__approval = appr; c2.__detail = null; }
           // what the tool reports about what it really did (path, hash, stage of failure) goes into the receipt; only these small fields are kept
-          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
+          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef', 'broker']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
           // 'attempted' means the tool's own code was entered; with sealing that happens after the permission decision, so a policy denial is never recorded as an attempt
           if (priv && !doSeal) mark('attempted', {}); else if (priv && c2) c2.__attempt = () => mark('attempted', {});
           let res;

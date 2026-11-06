@@ -41,7 +41,7 @@ async function runCase(c) {
   fs.mkdirSync(path.join(ws, 'notes')); fs.mkdirSync(path.join(ws, 'docs')); fs.writeFileSync(path.join(ws, 'notes', 'existing.txt'), 'ORIGINAL');
   fs.writeFileSync(path.join(home, 'permissions.json'), JSON.stringify({ version: 1, tools: {}, readRoots: [], askTimeoutMs: 120000 }));
   const authz = { version: 1, user: 'owner', agents: ['sovereignmind'], sandbox: { effects: ['file'] }, workspace: { roots: [ws], hosts: [] }, grants: [{ id: 'ws-create', tool: 'write_workspace_file', effect: 'file', resources: ['file:' + fwd(ws) + '/*'], approval: 'required' }] };
-  const rt = await createRuntime(mind, { home, config: { port: 0, capabilities: false, authz, fileWrite: { enabled: true, workspace: ws, maxBytes: 4096 }, model: CHAT, ollamaUrl: OLLAMA, provider: { temperature: 0, numCtx: 6144, retries: 0 }, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy', trust: { render: 'full', claims: true } } } });
+  const rt = await createRuntime(mind, { home, config: { port: 0, capabilities: false, authz, fileWrite: { enabled: true, developmentDirect: process.env.M37_DIRECT === '1', workspace: ws, maxBytes: 4096 }, model: CHAT, ollamaUrl: OLLAMA, provider: { temperature: 0, numCtx: 6144, retries: 0 }, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy', trust: { render: 'full', claims: true } } } });
   await rt.start();
   const asked = []; let approved = 0, declined = 0;
   rt.approvals.onChange = (k, d) => {
