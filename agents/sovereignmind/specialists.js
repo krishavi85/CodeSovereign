@@ -81,7 +81,7 @@ function createSpecialists(rt, o) {
       stats[a.role].calls++;
       let r;
       try {
-        const p = rt.runner.run({ sessionId: s.id, userText: String(a.task), registry: registryFor(a.role), systemPrompt: role.prompt, limits: role.limits, parentRunId: ctx.runId, depth: (ctx.depth || 0) + 1 });
+        const p = rt.runner.run({ sessionId: s.id, userText: String(a.task), origin: { kind: 'specialist', channel: 'delegate_task' }, registry: registryFor(a.role), systemPrompt: role.prompt, limits: role.limits, parentRunId: ctx.runId, depth: (ctx.depth || 0) + 1 });
         const slot = rt.runner.active.get(s.id);
         if (slot && ctx.signal) ctx.signal.addEventListener('abort', () => rt.runner.cancel(slot.runId), { once: true });
         r = await p;

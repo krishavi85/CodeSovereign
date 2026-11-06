@@ -34,6 +34,17 @@ function createFileWriteTools(cfg) {
     parameters: ids ? PARAMS_IDS(maxBytes) : PARAMS(maxBytes),
     // the policy decides on this resource: the lexical target inside the workspace (the policy then resolves links itself)
     resource(a, ctx) { const r = ops.resolveTarget(cfg.workspace, pathOf(a, ctx)); if (!r.ok) throw new Error(r.reason); return [r.abs]; },
+    // M3.12: read-only feasibility, asked before the user is bothered and again after the approval. Never a substitute for the checks run() makes.
+    async precheck(a, ctx, info) {
+      let want; try { want = pathOf(a, ctx); } catch (e) { return { ok: false, reason: e.message }; }
+      const p = ops.precheck({ workspace: cfg.workspace, path: want, content: a.content, mode, maxBytes, extensions });
+      if (!p.ok) return { ok: false, reason: p.reason };
+      if (cfg.broker) {
+        // the broker is a prerequisite: if it cannot be brought up (not confined, not installed, not started), the user is not asked to approve a write that cannot happen
+        try { await cfg.broker.start(); } catch (e) { return { ok: false, reason: 'the file broker is not available (' + String(e && e.message || e).slice(0, 160) + '), so nothing can be written' }; }
+      }
+      return { ok: true };
+    },
     async run(a, ctx) {
       const ap = ctx && ctx.__approval;
       let want; try { want = pathOf(a, ctx); } catch (e) { throw Object.assign(new Error('nothing was written: ' + e.message), { code: 'PATH_DENIED' }); }
@@ -80,7 +91,7 @@ function createFileWriteTools(cfg) {
       parameters: { type: 'object', properties: {} },
       run(_a, ctx) {
         const b = ids.book(ctx && ctx.sessionId, ctx);
-        const bad = b.rejected.slice(0, 3).map((x) => x.token + ' (' + x.reason + ')').join('; ');
+        const bad = b.rejected.slice(0, 3).map((x) => x.token + ' (' + x.reason + ')').join('; ') + (b.ignored && b.ignored.length ? (b.rejected.length ? '; ' : '') + 'file names in messages from ' + b.ignored.join(', ') + ' (not typed by the user directly) cannot be targets' : '');
         const live = Array.from(b.ids.entries()).filter(([id]) => !b.usable(id));
         if (!live.length) return 'No write target yet: the user has not named a file inside the workspace' + (b.ids.size ? ' (earlier targets are no longer valid)' : '') + '.' + (bad ? ' Files they mentioned that cannot be used: ' + bad + '.' : '') + ' Ask them which file to write (for example notes/todo.txt).';
         const lines = live.map(([id, t]) => id + ': ' + t.rel + (fs.existsSync(t.abs) ? ' (exists: overwrite needs separate authorisation)' : ' (new)'));

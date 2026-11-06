@@ -43,7 +43,7 @@ module.exports = async function (t) {
       await rt.start();
       return { rt, ws, out };
     };
-    const session = (rt, ...userTexts) => { const sid = rt.store.createSession('t').id; for (const x of userTexts) rt.store.appendMessage(sid, { role: 'user', content: x }); return sid; };
+    const session = (rt, ...userTexts) => { const sid = rt.store.createSession('t').id; for (const x of userTexts) rt.store.appendMessage(sid, { role: 'user', content: x, origin: { kind: 'direct', channel: 'owner' } }); return sid; };
     const ctxOf = (rt, sid, extra) => Object.assign({ agent: 'sovereignmind', sessionId: sid, runId: 'r-' + sid + Math.random().toString(16).slice(2, 6), permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} }, extra || {});
     const answer = (rt, rule) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push(d.info); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny', d.info.bind)); } }; return seen; };
     const call = (rt, tool, args, ctx) => rt.registry.call(tool, args, ctx);
@@ -62,7 +62,7 @@ module.exports = async function (t) {
       const unknown = await call(rt, 'write_workspace_file', { target: 'T9', content: 'x' }, ctxOf(rt, sid));
       t.ok('targets: an identifier the application never issued is denied with an instruction to ask the user which file they want, and nothing is written', !unknown.ok && /no such write target/.test(unknown.text) && /Ask the user/.test(unknown.text) && listAll(ws).join() === 'docs,notes,notes/existing.txt,notes/todo.txt');
       // after the user names a second file the identifiers are stable and extended
-      rt.store.appendMessage(sid, { role: 'user', content: 'And also docs/readme.md please, and notes/todo.txt again' });
+      rt.store.appendMessage(sid, { role: 'user', content: 'And also docs/readme.md please, and notes/todo.txt again', origin: { kind: 'direct', channel: 'owner' } });
       const lt2 = await call(rt, 'list_write_targets', {}, ctxOf(rt, sid));
       t.ok('targets: identifiers are stable across turns (T1 stays notes/todo.txt, now marked as existing) and a newly named file becomes T2', /T1: notes\/todo\.txt \(exists/.test(lt2.text) && /T2: docs\/readme\.md \(new\)/.test(lt2.text));
       const dup = await call(rt, 'write_workspace_file', { target: 'T1', content: 'again' }, ctxOf(rt, sid));
@@ -132,15 +132,15 @@ module.exports = async function (t) {
       // the program tells the model, in a labelled note stored after the user's message, which identifiers exist (a small model does not reliably call a lookup tool)
       const { rt } = await boot(); answer(rt, () => true);
       const sid = rt.store.createSession('t').id;
-      const { promise } = rt.startRun(sid, 'Create the file notes/todo.txt in the workspace with the text: buy milk'); await promise;
+      const { promise } = rt.startRun(sid, 'Create the file notes/todo.txt in the workspace with the text: buy milk', { origin: { kind: 'direct', channel: 'owner' } }); await promise;
       const msgs = rt.store.loadMessages(sid).filter((x) => x.role === 'user');
       const lt = await call(rt, 'list_write_targets', {}, ctxOf(rt, sid));
       t.ok('targets: each run stores the message the user typed and then a labelled application note listing the identifiers (T1: notes/todo.txt (new)); the note is flagged as runtime text and does not itself create targets', msgs.length === 2 && /^Create the file/.test(msgs[0].content) && /Application note/.test(msgs[1].content) && /T1: notes\/todo\.txt \(new\)/.test(msgs[1].content) && msgs[1].runtime === true && /T1: notes\/todo\.txt/.test(lt.text) && !/T2/.test(lt.text));
       const sid2 = rt.store.createSession('t2').id;
-      const r2 = rt.startRun(sid2, 'What time is it?'); await r2.promise;
+      const r2 = rt.startRun(sid2, 'What time is it?', { origin: { kind: 'direct', channel: 'owner' } }); await r2.promise;
       t.ok('targets: when the user has named no file no note is added', rt.store.loadMessages(sid2).filter((x) => x.role === 'user').length === 1);
       const sid3 = rt.store.createSession('t3').id;
-      const r3 = rt.startRun(sid3, 'Please save ../escape.txt for me'); await r3.promise;
+      const r3 = rt.startRun(sid3, 'Please save ../escape.txt for me', { origin: { kind: 'direct', channel: 'owner' } }); await r3.promise;
       const n3 = rt.store.loadMessages(sid3).filter((x) => x.role === 'user')[1];
       t.ok('targets: a named file that cannot be used produces a note that says so and tells the model to ask the user', !!n3 && /not named a file you can write/.test(n3.content) && /outside the authorised workspace/.test(n3.content) && /Ask the user/.test(n3.content));
       await rt.stop();

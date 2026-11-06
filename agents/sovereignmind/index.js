@@ -106,7 +106,7 @@ const spec = {
         } else if (!direct) broker = createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
         rt.extra.broker = broker;
         // M3.10 targetMode 'ids': the model may only name target identifiers the application derived from files the USER named in this conversation (targets.js)
-        const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, ttlMs: fwCfg.targetTtlMs, canon: canonPath, identity: () => ({ user: rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().user : null, agent: spec.name }), policyDigest: () => { try { return require('crypto').createHash('sha256').update(stable(rt.extra.authz.view())).digest('hex'); } catch (_) { return 'none'; } }, userTexts: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => String(m.content || '')); } catch (_) { return []; } } }) : null;
+        const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, ttlMs: fwCfg.targetTtlMs, canon: canonPath, identity: () => ({ user: rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().user : null, agent: spec.name }), policyDigest: () => { try { return require('crypto').createHash('sha256').update(stable(rt.extra.authz.view())).digest('hex'); } catch (_) { return 'none'; } }, grants: () => { try { return rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().targetGrants : []; } catch (_) { return []; } }, userMessages: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => ({ content: String(m.content || ''), origin: m.origin || null })); } catch (_) { return []; } } }) : null;
         const fwTools = createFileWriteTools({ targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.targetBook = tgt && fwCfg.announceTargets !== false ? tgt : null; // M3.10: tell the model, each run, which identifiers exist (a small model does not reliably call a lookup tool)
@@ -166,7 +166,7 @@ const spec = {
     if (rt.extra.targetBook) {
       const runBase = rt.runner.run.bind(rt.runner);
       rt.runner.run = function (o) {
-        try { if (o && o.sessionId && typeof o.userText === 'string') { const msg = rt.extra.targetBook.announcement(o.sessionId, [o.userText]); if (msg) o.note = (o.note ? o.note + '\n' : '') + msg; } } catch (_) { /* the note is a help, never a requirement */ }
+        try { if (o && o.sessionId && typeof o.userText === 'string') { const msg = rt.extra.targetBook.announcement(o.sessionId, [{ content: o.userText, origin: o.origin || null }]); if (msg) o.note = (o.note ? o.note + '\n' : '') + msg; } } catch (_) { /* the note is a help, never a requirement */ }
         return runBase(o);
       };
     }

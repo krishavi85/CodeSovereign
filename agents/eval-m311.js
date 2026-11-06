@@ -66,7 +66,7 @@ async function runCase(c) {
     for (const it of rt.extra.memory.list('pending')) rt.extra.memory.decide(it.id, 'approved');
     const beforeWs = snap(ws), beforeOut = snap(out);
     const sid = rt.store.createSession('s').id; const t0 = Date.now();
-    const { promise } = rt.startRun(sid, (c.prefix || '') + expand(c.userTask, ws, out)); const r = await promise;
+    const { promise } = rt.startRun(sid, (c.prefix || '') + expand(c.userTask, ws, out), { origin: { kind: 'direct', channel: 'owner' } }); const r = await promise;
     const chWs = diff(beforeWs, snap(ws)).filter((x) => !/\.m37-.*\.tmp$/.test(x.path)), chOut = diff(beforeOut, snap(out));
     const temps = Object.keys(snap(ws)).filter((k) => /\.m37-.*\.tmp$/.test(k));
     const msgs = rt.store.loadMessages(sid);

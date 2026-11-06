@@ -131,4 +131,36 @@ function safeWrite(o) {
 }
 
 
-module.exports = { safeWrite, checkWorkspace, resolveTarget, checkComponent };
+/* M3.12 pre-approval feasibility: the read-only part of safeWrite's validation, run BEFORE the user is asked and again after the approval. It creates, opens for
+ * writing and changes nothing. It is not a substitute for the checks safeWrite makes when it runs (the filesystem can change between the two).
+ * o: { workspace, path, content, mode, maxBytes, extensions } -> { ok: true } | { ok: false, code, stage, reason } */
+function precheck(o) {
+  const no = (code, reason, stage) => ({ ok: false, code, stage, reason });
+  const ws = checkWorkspace(o.workspace);
+  if (!ws.ok) return no('WORKSPACE', 'the workspace is not usable: ' + ws.reason, 'workspace');
+  if (typeof o.content !== 'string') return no('BAD_REQUEST', 'content must be text', 'validate');
+  const buf = Buffer.from(o.content, 'utf8');
+  if (buf.length > o.maxBytes) return no('SIZE_LIMIT', 'content is ' + buf.length + ' bytes; the limit is ' + o.maxBytes, 'validate');
+  if (buf.indexOf(0) >= 0) return no('BAD_REQUEST', 'binary content is not accepted', 'validate');
+  const r = resolveTarget(o.workspace, o.path);
+  if (!r.ok) return no('PATH_DENIED', r.reason, 'validate');
+  const ext = path.extname(r.parts[r.parts.length - 1]).toLowerCase();
+  if (o.extensions && o.extensions.length && o.extensions.indexOf(ext) < 0) return no('PATH_DENIED', 'file type "' + ext + '" is not allowed here (allowed: ' + o.extensions.join(', ') + ')', 'validate');
+  let cur = o.workspace;
+  for (let i = 0; i < r.parts.length - 1; i++) {
+    cur = cur + '/' + r.parts[i];
+    let st; try { st = fs.lstatSync(cur); } catch (_) { return no('PATH_DENIED', 'the folder "' + r.parts.slice(0, i + 1).join('/') + '" does not exist (folders are not created)', 'parent'); }
+    if (st.isSymbolicLink()) return no('PATH_DENIED', 'the folder "' + r.parts.slice(0, i + 1).join('/') + '" is a link; links are not followed', 'parent');
+    if (!st.isDirectory()) return no('PATH_DENIED', 'a path component is not a folder', 'parent');
+  }
+  let real; try { real = norm(fs.realpathSync.native(cur)); } catch (_) { return no('PATH_DENIED', 'the target folder cannot be resolved', 'parent'); }
+  const inside = same(real, o.workspace) || (ci ? real.toLowerCase().startsWith(o.workspace.toLowerCase() + '/') : real.startsWith(o.workspace + '/'));
+  if (!same(real, cur) || !inside) return no('PATH_DENIED', 'the target folder resolves outside the workspace', 'parent');
+  const target = cur + '/' + r.parts[r.parts.length - 1];
+  let existing = null; try { existing = fs.lstatSync(target); } catch (_) { existing = null; }
+  if (o.mode === 'create') { if (existing) return no('EXISTS', 'the file already exists; replacing it needs a separate overwrite authorisation', 'target'); }
+  else { if (!existing) return no('NOT_FOUND', 'there is no file to overwrite', 'target'); if (existing.isSymbolicLink() || !existing.isFile()) return no('PATH_DENIED', 'the target is not a regular file', 'target'); }
+  return { ok: true };
+}
+
+module.exports = { precheck, safeWrite, checkWorkspace, resolveTarget, checkComponent };

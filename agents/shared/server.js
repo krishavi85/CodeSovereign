@@ -48,9 +48,16 @@ function createApiServer(o) {
         if (m) { hit = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; }
       }
       if (!hit) return send(compiled.some((r) => r.re.test(url.pathname)) ? 405 : 404, { error: 'not found' });
-      if (hit.auth !== false && !tokenOk(req.headers.authorization, o.token)) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
+      // M3.12: the primary token is the owner's own control channel (origin 'direct'). A scoped channel token (a relay, a webhook receiver, a scheduler) is accepted only on routes
+      // marked channel:true, and the origin it carries is fixed by the token, never by anything in the request.
+      let channel = null;
+      if (hit.auth !== false) {
+        if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'owner', origin: 'direct' };
+        else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
+        if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
+      }
       const body = (req.method === 'POST' || req.method === 'PUT') ? await readBody(req) : {};
-      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send };
+      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send, channel };
       const out = await hit.handler(ctx);
       if (out !== undefined && !res.headersSent) send(200, out);
     } catch (e) {

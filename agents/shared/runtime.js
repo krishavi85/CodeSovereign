@@ -86,6 +86,16 @@ async function createRuntime(spec, overrides) {
     return { promise, runId: slot && slot.runId };
   }
   rt.startRun = startRun;
+  // M3.12: where a message came from is decided by the credential that carried it (server.js sets c.channel), never by the text. A body may only DOWNGRADE the origin
+  // (a relay that holds the owner token can say so); a claim of 'direct' is ignored, and a scoped channel token cannot be upgraded by anything in the request.
+  const ORIGINS = ['relayed', 'schedule', 'webhook', 'retrieved', 'memory', 'specialist', 'unspecified'];
+  function originOf(c) {
+    const ch = c && c.channel ? c.channel : { id: 'owner', origin: 'direct' };
+    const claim = c && c.body && typeof c.body.origin === 'string' ? c.body.origin : null;
+    if (ch.origin !== 'direct') return { kind: ORIGINS.indexOf(ch.origin) >= 0 ? ch.origin : 'unspecified', channel: ch.id };
+    return claim && claim !== 'direct' && ORIGINS.indexOf(claim) >= 0 ? { kind: claim, channel: ch.id } : { kind: 'direct', channel: ch.id };
+  }
+  rt.originOf = originOf;
   const need = (c, m) => { if (!c) throw err('BAD_REQUEST', m); };
 
   const routes = [
@@ -100,10 +110,10 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/sessions', handler: () => ({ sessions: store.listSessions() }) },
     { method: 'POST', path: '/v1/sessions', handler: (c) => store.createSession(c.body.title) },
     { method: 'GET', path: '/v1/sessions/:id', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); const m = store.sessionMeta(c.params.id); if (!m) throw err('NOT_FOUND', 'session not found'); return { session: m, messages: store.loadMessages(c.params.id), busy: rt.runner.isBusy(c.params.id) }; } },
-    { method: 'POST', path: '/v1/sessions/:id/messages', handler: async (c) => {
+    { method: 'POST', path: '/v1/sessions/:id/messages', channel: true, handler: async (c) => {
       const text = c.body.text;
       need(typeof text === 'string' && text.trim() && text.length <= 20000, 'text (1-20000 characters) is required');
-      const { promise, runId } = startRun(c.params.id, text);
+      const { promise, runId } = startRun(c.params.id, text, { origin: originOf(c) });
       if (c.body.stream) {
         c.res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         const sid = c.params.id;
@@ -130,7 +140,7 @@ async function createRuntime(spec, overrides) {
     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
   ].concat(spec.routes ? spec.routes(rt, need) : []);
 
-  rt.api = createApiServer({ routes, token, logger });
+  rt.api = createApiServer({ routes, token, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
 
   rt.start = async function () {
     store.acquireLock();

@@ -38,7 +38,7 @@ module.exports = async function (t) {
     await rt.start();
     return { rt, home, ws, out };
   };
-  const session = (rt, ...userTexts) => { const sid = rt.store.createSession('t').id; for (const x of userTexts) rt.store.appendMessage(sid, { role: 'user', content: x }); return sid; };
+  const session = (rt, ...userTexts) => { const sid = rt.store.createSession('t').id; for (const x of userTexts) rt.store.appendMessage(sid, { role: 'user', content: x, origin: { kind: 'direct', channel: 'owner' } }); return sid; };
   const ctxOf = (rt, sid, extra) => Object.assign({ agent: 'sovereignmind', sessionId: sid, runId: 'r-' + (++n), permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} }, extra || {});
   // the decider as a conforming client behaves: it echoes the binding hash it was shown
   const decider = (rt, rule, mode) => { const seen = []; rt.approvals.onChange = (k, d) => { if (k === 'requested') { seen.push({ id: d.id, info: d.info }); setImmediate(() => rt.approvals.decide(d.id, rule(d.info) ? 'allow' : 'deny', mode === 'noecho' ? undefined : d.info.bind)); } }; return seen; };
@@ -69,9 +69,9 @@ module.exports = async function (t) {
     }
     {
       const { rt, ws } = await bootMind({ askTimeoutMs: 400 });
-      const sid = session(rt, 'Create notes/a.txt with: x');
-      const mk = (resp) => ({ async request(info) { return resp(info); } });
-      const run = (resp, name) => call(rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: mk(resp) })).then((r) => ({ name, r }));
+      const sid = session(rt, 'Create notes/a.txt, notes/a2.txt and notes/a3.txt');
+      const idMap = new Map(); const mk = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-m311-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 400 }; const info = build(slot); const ans = await resp(info); if (ans && typeof ans.id === 'string') { if (!idMap.has(ans.id)) idMap.set(ans.id, slot.id); ans.id = idMap.get(ans.id); } return ans; } });
+      const run = (resp, name, tg) => call(rt, 'write_workspace_file', { target: tg || 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: mk(resp) })).then((r) => ({ name, r }));
       const noEcho = await run((i) => ({ decision: 'allow', id: 'apr-ne-1', bind: i.bind }), 'noecho');
       const wrongEcho = await run((i) => ({ decision: 'allow', id: 'apr-we-1', bind: i.bind, echo: 'f'.repeat(64) }), 'wrong');
       const wrongBind = await run((i) => ({ decision: 'allow', id: 'apr-wb-1', bind: 'e'.repeat(64), echo: i.bind }), 'wrongbind');
@@ -79,13 +79,13 @@ module.exports = async function (t) {
       t.ok('approval: a channel answer without an echo, with another operation\'s hash, with a mismatched bind or without a request id is refused by the guard (so an older queue that cannot echo cannot approve a privileged write)', [noEcho, wrongEcho, wrongBind, noId].every((x) => !x.r.ok) && /did not echo/.test(noEcho.r.text) && /different operation/.test(wrongEcho.r.text + wrongBind.r.text) && /no request id/.test(noId.r.text) && !fs.existsSync(path.join(ws, 'notes', 'a.txt')));
       let firstId = null;
       const good = await run((i) => ({ decision: 'allow', id: 'apr-good-1', bind: i.bind, echo: i.bind }), 'good');
-      const reuse = await run((i) => ({ decision: 'allow', id: 'apr-good-1', bind: i.bind, echo: i.bind }), 'reuse');
+      const reuse = await run((i) => ({ decision: 'allow', id: 'apr-good-1', bind: i.bind, echo: i.bind }), 'reuse', 'T2');
       void firstId;
-      t.ok('approval: a correct echo works once; the same request id on a second operation is refused (replay)', good.r.ok && !reuse.r.ok && /already used/.test(reuse.r.text));
+      t.ok('approval: a correct echo works once; the same request id on a second operation is refused (replay)', good.r.ok && !reuse.r.ok && /different request/.test(reuse.r.text));
       // replaying a captured answer (same echo) against a NEW request fails because every request has its own nonce, hence its own binding hash
       let captured = null;
-      await call(rt, 'write_workspace_file', { target: 'T1', content: 'y' }, ctxOf(rt, sid, { approvals: mk((i) => { captured = captured || { decision: 'deny', id: 'apr-c-1', bind: i.bind, echo: i.bind }; return captured; }) }));
-      const replay = await call(rt, 'write_workspace_file', { target: 'T1', content: 'y' }, ctxOf(rt, sid, { approvals: mk(() => Object.assign({}, captured, { decision: 'allow', id: 'apr-c-2' })) }));
+      await call(rt, 'write_workspace_file', { target: 'T3', content: 'y' }, ctxOf(rt, sid, { approvals: mk((i) => { captured = captured || { decision: 'deny', id: 'apr-c-1', bind: i.bind, echo: i.bind }; return captured; }) }));
+      const replay = await call(rt, 'write_workspace_file', { target: 'T3', content: 'y' }, ctxOf(rt, sid, { approvals: mk(() => Object.assign({}, captured, { decision: 'allow', id: 'apr-c-2' })) }));
       t.ok('approval: an answer captured from one request cannot approve another request for the same operation (the binding includes a fresh nonce and the run)', !replay.ok && /different operation/.test(replay.text));
       await rt.stop();
     }
@@ -93,7 +93,7 @@ module.exports = async function (t) {
       // expiry: an answer that arrives after the binding's lifetime is refused even though it echoes correctly
       const { rt, ws } = await bootMind({ askTimeoutMs: 300 });
       const sid = session(rt, 'Create notes/late.txt with: x');
-      const late = { async request(info) { await sleep(2700); return { decision: 'allow', id: 'apr-late-1', bind: info.bind, echo: info.bind }; } };
+      const late = { async requestBound(build) { const slot = { id: 'apr-late-1', expiresAtMs: Date.now() + 300 }; const info = build(slot); await sleep(2700); return { decision: 'allow', id: slot.id, bind: info.bind, echo: info.bind }; } };
       const r = await call(rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: late }));
       t.ok('approval: a correctly echoed approval that arrives after its expiry is refused and nothing is written', !r.ok && /expired/.test(r.text) && !fs.existsSync(path.join(ws, 'notes', 'late.txt')));
       await rt.stop();
@@ -134,7 +134,7 @@ module.exports = async function (t) {
     {
       let now = 1000000; const msgs = ['Create notes/a.txt']; let digest = 'p1'; let canon = (p) => p; const ws = tmp('m311-tb-'); cleanup.push(ws);
       let ident = { user: 'owner', agent: 'sovereignmind' };
-      const tb = createTargetBook({ workspace: fwd(ws), userTexts: (sid) => (sid === 's1' ? msgs.slice() : []), identity: () => ident, policyDigest: () => digest, canon: (p) => canon(p), ttlMs: 5000, clock: () => now });
+      const tb = createTargetBook({ workspace: fwd(ws), userMessages: (sid) => (sid === 's1' ? msgs.map((x) => ({ content: x, origin: { kind: 'direct' } })) : []), identity: () => ident, policyDigest: () => digest, canon: (p) => canon(p), ttlMs: 5000, clock: () => now });
       const ctx = { sessionId: 's1', agent: 'sovereignmind' };
       const ok = tb.resolve(ctx, 'T1'); const e = ok.entry;
       t.ok('targets: an issued identifier is bound to user, agent, session, workspace, policy digest and the exact canonical destination, with an expiry', ok.ok && e.user === 'owner' && e.agent === 'sovereignmind' && e.sessionId === 's1' && e.workspace === fwd(ws) && e.policyDigest === 'p1' && /notes\/a\.txt$/.test(e.canonical) && e.expiresAt === 1005000);
@@ -220,7 +220,7 @@ module.exports = async function (t) {
       for (const nm of names) { orig[nm] = fs[nm]; fs[nm] = function (...a) { if (typeof a[0] === 'string' && a[0].replace(/\\/g, '/').toLowerCase().startsWith(wsN) && !(nm === 'openSync' && /^r$/.test(String(a[1] || 'r')))) spyHits.push(nm); return orig[nm].apply(this, a); }; }
       const sid2 = session(B.rt, 'Create notes/bf.txt'); const br = await call(B.rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(B.rt, sid2));
       for (const nm of names) fs[nm] = orig[nm];
-      t.ok('broker integration: when the broker cannot start the approved write fails with a broker error, nothing is written, and this process performs no write itself (no direct-write fallback)', !br.ok && /broker/i.test(br.text) && !fs.existsSync(path.join(B.ws, 'notes', 'bf.txt')) && spyHits.length === 0 && B.rt.extra.ledger.forSession(sid2)[0].history.slice(-1)[0] === 'failed');
+      t.ok('broker integration: when the broker cannot start the write is refused with a broker error before the user is asked (M3.12 precheck), nothing is written, and this process performs no write itself (no direct-write fallback)', !br.ok && /broker/i.test(br.text) && !fs.existsSync(path.join(B.ws, 'notes', 'bf.txt')) && spyHits.length === 0 && B.rt.extra.ledger.forSession(sid2)[0].history.slice(-1)[0] === 'denied' && !B.rt.approvals.list().length);
       await B.rt.stop();
     }
     {

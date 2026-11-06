@@ -20,6 +20,7 @@
  *     grants:    [{ id, tool, effect?, via?: ['interactive'], resources: ['file:/work/alpha/*'], approval: 'none' | 'required', allowOperators?: false }],
  *     limits:    { perRun: 5, perSession: 20, perTool: { run_shell: 2 } } } */
 const crypto = require('crypto');
+const disp = require('./approval-display');
 const path = require('path');
 const fs = require('fs');
 
@@ -84,7 +85,7 @@ const normPattern = (pat) => {
 function validatePolicy(p) {
   const errors = [];
   if (!p || typeof p !== 'object') return { ok: false, errors: ['no policy'] };
-  const known = ['version', 'user', 'agents', 'sandbox', 'workspace', 'grants', 'limits'];
+  const known = ['version', 'user', 'agents', 'sandbox', 'workspace', 'grants', 'limits', 'targetGrants'];
   for (const k of Object.keys(p)) if (known.indexOf(k) < 0) errors.push('unknown policy field: ' + k);
   if (p.version !== 1) errors.push('unsupported policy version');
   if (typeof p.user !== 'string' || !p.user) errors.push('user is required');
@@ -100,6 +101,18 @@ function validatePolicy(p) {
     if (g && g.approval !== 'none' && g.approval !== 'required') errors.push('grant ' + i + ': approval must be none or required');
     if (g && g.via !== undefined && (!Array.isArray(g.via) || g.via.some((v) => VIA.indexOf(v) < 0))) errors.push('grant ' + i + ': unknown via');
   });
+  if (p.targetGrants !== undefined) {
+    if (!Array.isArray(p.targetGrants)) errors.push('targetGrants must be a list');
+    else p.targetGrants.forEach((g, i) => {
+      const ok = ['id', 'origin', 'channel', 'files', 'expiresAt'];
+      for (const k of Object.keys(g || {})) if (ok.indexOf(k) < 0) errors.push('targetGrant ' + i + ': unknown field ' + k);
+      if (!g || typeof g.id !== 'string' || !g.id) errors.push('targetGrant ' + i + ': id is required');
+      if (!g || ['relayed', 'schedule', 'webhook'].indexOf(g.origin) < 0) errors.push('targetGrant ' + i + ': origin must be relayed, schedule or webhook (the user\'s own direct messages need no grant)');
+      if (g && g.channel !== undefined && (typeof g.channel !== 'string' || !g.channel)) errors.push('targetGrant ' + i + ': channel must be a name');
+      if (!g || !Array.isArray(g.files) || !g.files.length || g.files.some((f) => typeof f !== 'string' || !f || /[*?]/.test(f))) errors.push('targetGrant ' + i + ': files must be a non-empty list of exact file names (no patterns)');
+      if (!g || !Number.isFinite(g.expiresAt)) errors.push('targetGrant ' + i + ': expiresAt (milliseconds since 1970) is required');
+    });
+  }
   if (p.limits !== undefined) { const l = p.limits; if (typeof l !== 'object' || ['perRun', 'perSession'].some((k) => l[k] !== undefined && !(Number.isInteger(l[k]) && l[k] >= 0)) || (l.perTool !== undefined && (typeof l.perTool !== 'object' || Object.values(l.perTool).some((n) => !(Number.isInteger(n) && n >= 0))))) errors.push('limits are malformed'); }
   return { ok: errors.length === 0, errors };
 }
@@ -120,7 +133,7 @@ function createAuthz(policy, o) {
 
   const api = {
     valid: v.ok, errors: v.errors,
-    view() { return { valid: v.ok, errors: v.errors, user: v.ok ? policy.user : null, agents: v.ok ? policy.agents : [], sandbox: v.ok ? policy.sandbox : null, workspace: v.ok ? (policy.workspace || {}) : null, grants: v.ok ? policy.grants.map((g) => ({ id: g.id || null, tool: g.tool, effect: g.effect || null, via: g.via || ['interactive'], approval: g.approval, resources: g.resources })) : [], limits: v.ok ? (policy.limits || {}) : {} }; },
+    view() { return { valid: v.ok, errors: v.errors, user: v.ok ? policy.user : null, agents: v.ok ? policy.agents : [], sandbox: v.ok ? policy.sandbox : null, workspace: v.ok ? (policy.workspace || {}) : null, grants: v.ok ? policy.grants.map((g) => ({ id: g.id || null, tool: g.tool, effect: g.effect || null, via: g.via || ['interactive'], approval: g.approval, resources: g.resources })) : [], limits: v.ok ? (policy.limits || {}) : {}, targetGrants: v.ok ? (policy.targetGrants || []).map((g) => ({ id: g.id, origin: g.origin, channel: g.channel || null, files: g.files.slice(), expiresAt: g.expiresAt })) : [] }; },
     identityOf,
 
     /* req: { tool, args (validated), sessionId, runId, ctx, tainted, taint[], preapproval } -> decision (see top). A returned allow/approve has reserved its limit slots. */
@@ -181,13 +194,17 @@ function createAuthz(policy, o) {
     },
     release(d) { for (const k of (d && d.reserved) || []) counts.set(k, Math.max(0, (counts.get(k) || 0) - 1)); },
 
-    /* M3.11 strict approval binding for privileged operations. The approval request carries this record (and its hash); the decider must send the hash back
+    /* M3.11 strict approval binding, M3.12 (v3): the record also names the queue request id (assigned before the record is built, see ApprovalQueue.requestBound), the queue's expiry and the hash of the display data for privileged operations. The approval request carries this record (and its hash); the decider must send the hash back
      * (`echo`) and the approval is accepted once, before it expires. It ties the approval to: user, agent, route, session, run, operation type, tool, exact
      * resources, the content hash of the arguments, the operation hash, an expiry and a single-use nonce. o: { sessionId, runId, ttlMs } -> { binding, hash } */
     bindApproval(d, o) {
-      o = o || {}; const issuedAt = clock();
-      const binding = { v: 2, user: d.identity.user, agent: d.identity.agent, via: d.identity.via, sessionId: o.sessionId || null, runId: o.runId || null, tool: d.tool, operation: d.effect, resources: d.resources, argsHash: d.argsHash, opHash: d.opHash, issuedAt, expiresAt: issuedAt + (o.ttlMs || 120000), nonce: crypto.randomBytes(16).toString('hex') };
-      return { binding, hash: sha(stable(binding)) };
+      o = o || {};
+      if (typeof o.requestId !== 'string' || !o.requestId || !Number.isFinite(o.expiresAt) || typeof o.fullArgs !== 'string') throw new Error('a binding needs the queue request id, its expiry and the complete serialized arguments');
+      const issuedAt = clock();
+      const binding = { v: 3, user: d.identity.user, agent: d.identity.agent, via: d.identity.via, sessionId: o.sessionId || null, runId: o.runId || null, requestId: o.requestId, tool: d.tool, operation: d.effect, resources: d.resources, argsHash: d.argsHash, opHash: d.opHash, issuedAt, expiresAt: o.expiresAt, nonce: crypto.randomBytes(16).toString('hex') };
+      const display = disp.buildDisplay(binding, o.fullArgs);
+      binding.displayHash = sha(stable(display));
+      return { binding, hash: sha(stable(binding)), display };
     },
 
     /* the user's decision on a request must be for THIS operation and not be a replay. `resp` is what the approval channel returned.
@@ -197,6 +214,7 @@ function createAuthz(policy, o) {
       if (bnd) {
         if (!resp || resp.decision !== 'allow') return { ok: false, reason: (resp && resp.reason) || 'not approved' };
         if (typeof resp.id !== 'string' || !resp.id) return { ok: false, reason: 'the approval carries no request id' };
+        if (resp.id !== bnd.binding.requestId) return { ok: false, reason: 'the approval answers a different request than the one bound' };
         if (resp.echo === undefined) return { ok: false, reason: 'the decision did not echo the operation binding; a privileged operation needs an operation-bound approval' };
         if (resp.echo !== bnd.hash || (resp.bind !== undefined && resp.bind !== bnd.hash)) return { ok: false, reason: 'the approval was given for a different operation' };
         if (clock() > bnd.binding.expiresAt + 2000) return { ok: false, reason: 'the approval expired' };

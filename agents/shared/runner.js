@@ -50,7 +50,7 @@ class Runner extends EventEmitter {
     const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, budget.limits.maxMs);
     const emit = (type, data) => { try { this.emit('event', Object.assign({ type, runId: run.id, sessionId, ts: now() }, data || {})); } catch (_) { /* listener bugs must not break a run */ } };
     const ctx = { agent: this.agent, sessionId, runId: run.id, permissions: this.permissions, approvals: this.approvals, audit: this.audit, signal: ctl.signal, emit, runner: this, depth: o.depth || 0, registry };
-    if (o.userText) this.store.appendMessage(sessionId, { role: 'user', content: o.userText });
+    if (o.userText) this.store.appendMessage(sessionId, o.origin ? { role: 'user', content: o.userText, origin: o.origin } : { role: 'user', content: o.userText }); // M3.12: origin = { kind, channel } assigned by the entry point, never by the text
     if (o.note) this.store.appendMessage(sessionId, { role: 'user', content: o.note, runtime: true });
     this.store.touch(sessionId);
     emit('run.started', { resumed: run.resumed });

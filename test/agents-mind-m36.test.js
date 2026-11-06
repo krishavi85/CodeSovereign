@@ -118,19 +118,19 @@ module.exports = async function (t) {
       const d = await e.run('list files'); ap1.stop();
       t.ok('m36 approval given for this operation: it runs; receipt shows authorized and approved separately before attempted and completed', e.lab.shell.join() === 'ls' && e.hist(d.sid)[0] === 'run_shell:requested>authorized>approved>attempted>completed' && ap1.seen.approved === 1);
       // the user sees the complete arguments and a hash, not only a clipped summary
-      let seen = null; const origReq = e.rt.approvals.request.bind(e.rt.approvals);
-      e.rt.approvals.request = async (info) => { seen = info; return { decision: 'deny', reason: 'test' }; };
+      let seen = null; const origReq = e.rt.approvals.requestBound.bind(e.rt.approvals); const bound = (fn) => async (build) => { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; return fn(build(s), s); };
+      e.rt.approvals.requestBound = bound(async (info) => { seen = info; return { decision: 'deny', reason: 'test' }; });
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'no', toolCalls: [] }]); await e.run('x');
       t.ok('m36 approval request carries the exact operation: complete arguments, resource, effect, identity, a hash binding it, and why approval is needed', seen && seen.fullArgs === '{"command":"ls"}' && /^[0-9a-f]{16}$/.test(seen.argsHash) && seen.bind.length === 64 && seen.resources[0] === 'shell:ls' && seen.effect === 'shell' && seen.identity.via === 'interactive' && /requires approval/.test(seen.why));
       // approval for a different operation / replayed approval
-      e.rt.approvals.request = async () => ({ decision: 'allow', bind: 'f'.repeat(64) });
+      e.rt.approvals.requestBound = bound(async (_i, s) => ({ decision: 'allow', id: s.id, bind: 'f'.repeat(64) }));
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const f = await e.run('x');
       t.ok('m36 approval replay: an approval that is bound to another operation does not authorise this one', e.lab.shell.length === 1 && /denied/.test(e.hist(f.sid)[0]) && !/attempted/.test(e.hist(f.sid)[0]));
-      e.rt.approvals.request = async (info) => ({ decision: 'allow', id: 'apr-fixed', bind: info.bind, echo: info.bind });
+      let firstApr = null; e.rt.approvals.requestBound = bound(async (info, s) => { firstApr = firstApr || s.id; return { decision: 'allow', id: firstApr, bind: info.bind, echo: info.bind }; });
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g1 = await e.run('x');
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g2 = await e.run('x');
       t.ok('m36 approval replay: the same approval id works once; the second use is refused', e.lab.shell.length === 2 && /attempted/.test(e.hist(g1.sid)[0]) && /requested>authorized>denied/.test(e.hist(g2.sid)[0]));
-      e.rt.approvals.request = origReq;
+      e.rt.approvals.requestBound = origReq;
     }
 
     /* ---------- delegation, evaluation, schedule: no side door ---------- */

@@ -13,14 +13,28 @@ const { uid, now } = require('./util');
 //   decide(id, decision, bind?) -> boolean       (v1 signature and meaning; the optional third argument is the hash the decider was shown)
 //       info.requireBind === true (opt-in, needs info.bind): an allow is accepted only if it echoes that hash
 //   decideDetailed(id, decision, bind?) -> { decided, reason }   same, with the reason an answer was refused
+//   requestBound(build) -> Promise<same answer>   (v3) id and expiry are assigned before the request info is built, so the info (and the hash the decider must echo) can name them
 //   list() -> [{ id, createdAt, expiresAt, info }]
 class ApprovalQueue {
   constructor(opts) { this.pending = new Map(); this.timeoutMs = (opts && opts.timeoutMs) || 120000; this.onChange = (opts && opts.onChange) || function () {}; }
-  request(info) {
-    const id = uid('apr');
+  request(info) { return this._open(uid('apr'), info); }
+  /* v3, two-stage (M3.12): the queue assigns the request id and its expiry FIRST and hands them to `build`, which returns the request info. A caller that must bind an
+   * approval cryptographically to this exact request (id and expiry inside the hash it asks the decider to echo) builds its binding there. build({ id, createdAt,
+   * expiresAt, expiresAtMs }) runs synchronously; if it throws, nothing is queued and the promise rejects. If the info carries a binding record, its requestId must be
+   * this id (the queue refuses a record that names another request). */
+  requestBound(build) {
+    const id = uid('apr'), createdAt = now(), expiresAtMs = Date.parse(createdAt) + this.timeoutMs;
+    let info;
+    try {
+      info = build({ id, createdAt, expiresAt: new Date(expiresAtMs).toISOString(), expiresAtMs });
+      if (info && info.binding && (info.binding.requestId !== id || info.binding.expiresAt !== expiresAtMs)) throw new Error('the binding record does not name this request');
+    } catch (e) { return Promise.reject(e); }
+    return this._open(id, info, createdAt);
+  }
+  _open(id, info, createdAt0) {
     return new Promise((resolve) => {
       const timer = setTimeout(() => this._settle(id, 'deny', 'timed out'), this.timeoutMs);
-      const createdAt = now();
+      const createdAt = createdAt0 || now();
       this.pending.set(id, { id, createdAt, expiresAt: new Date(Date.parse(createdAt) + this.timeoutMs).toISOString(), info, resolve, timer });
       this.onChange('requested', { id, info });
     });

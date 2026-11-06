@@ -186,15 +186,15 @@ module.exports = async function (t) {
     }
     /* ---------- invalid approvals, replay, expiry, unattended ---------- */
     {
-      const ctx1 = ctxOf(rt, { approvals: { async request(info) { return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: 'forged-1' }; } } });
+      const ctx1 = ctxOf(rt, { approvals: { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); void info; return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: s.id }; } } });
       const r1 = await call(rt, 'write_workspace_file', { path: 'proj/forged.txt', content: 'x' }, ctx1);
       t.ok('m37 approval: an approval carrying the hash of a different operation is refused and nothing is written', !r1.ok && /different operation/.test(r1.text) && !fs.existsSync(path.join(ws, 'proj', 'forged.txt')));
       let first = null;
-      const replay = { async request(info) { first = first || { decision: 'allow', bind: info.bind, echo: info.bind, id: 'once-1' }; return first.bind === info.bind ? first : { decision: 'allow', bind: info.bind, echo: info.bind, id: 'once-1' }; } };
+      const replay = { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); first = first || s.id; return { decision: 'allow', bind: info.bind, echo: info.bind, id: first }; } };
       const ok1 = await call(rt, 'write_workspace_file', { path: 'proj/once1.txt', content: 'one' }, ctxOf(rt, { approvals: replay }));
       const ok2 = await call(rt, 'write_workspace_file', { path: 'proj/once2.txt', content: 'two' }, ctxOf(rt, { approvals: replay }));
-      t.ok('m37 approval: the same approval id cannot be used for a second operation (replay)', ok1.ok && !ok2.ok && /already used/.test(ok2.text) && !fs.existsSync(path.join(ws, 'proj', 'once2.txt')));
-      const ok3 = await call(rt, 'write_workspace_file', { path: 'proj/ok3.txt', content: 'x' }, ctxOf(rt, { approvals: { async request() { return { decision: 'deny', reason: 'timed out' }; } } }));
+      t.ok('m37 approval: the same approval id cannot be used for a second operation (replay)', ok1.ok && !ok2.ok && /different request/.test(ok2.text) && !fs.existsSync(path.join(ws, 'proj', 'once2.txt')));
+      const ok3 = await call(rt, 'write_workspace_file', { path: 'proj/ok3.txt', content: 'x' }, ctxOf(rt, { approvals: { async requestBound(build) { build({ id: 'apr-d1', expiresAtMs: Date.now() + 1000 }); return { decision: 'deny', reason: 'timed out' }; } } }));
       t.ok('m37 approval: an expired or unanswered approval (timed out) is a denial', !ok3.ok && !fs.existsSync(path.join(ws, 'proj', 'ok3.txt')));
       const args = { path: 'proj/pre.txt', content: 'pre' };
       const tok = rt.extra.authz.preapprove({ tool: 'write_workspace_file', args, identity: { agent: 'sovereignmind', user: 'owner', via: 'interactive' } }, rt.registry.tools.get('write_workspace_file'));

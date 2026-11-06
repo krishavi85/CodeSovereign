@@ -211,7 +211,7 @@ module.exports = async function (t) {
       spy.stop();
       t.ok('m38 no fallback: when the broker cannot start the write fails with a broker error, nothing is written, and this process does not write the file itself', !r.ok && /broker/i.test(r.text) && !fs.existsSync(path.join(E.ws, 'proj', 'b.txt')) && spy.hits.length === 0 && !!E.rt.extra.fileWrite.brokerError);
       const lt = fs.readFileSync(E.rt.extra.ledger.file, 'utf8');
-      t.ok('m38 no fallback: the receipt ends failed (never completed) with the broker error recorded', hist(E.rt, ctx.sessionId)[0].endsWith('failed') && /BROKER_UNAVAILABLE/.test(lt));
+      t.ok('m38 no fallback: the receipt ends denied by the pre-approval check (never approved, attempted or completed) with the broker error recorded; the user was not asked', hist(E.rt, ctx.sessionId)[0].endsWith('denied') && /precheck/.test(lt) && /broker is not available/.test(lt));
       await E.rt.stop();
     }
     {
@@ -221,11 +221,11 @@ module.exports = async function (t) {
     {
       const R = await boot();
       answer(R.rt, () => true);
-      const rep = { async request() { return { decision: 'allow', bind: undefined, id: 'once-9' }; } };
-      const a = await R.rt.registry.call('write_workspace_file', { path: 'proj/r1.txt', content: '1' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, echo: i.bind, id: 'once-9' }; } } }));
-      const b = await R.rt.registry.call('write_workspace_file', { path: 'proj/r2.txt', content: '2' }, ctxOf(R.rt, { approvals: { async request(i) { return { decision: 'allow', bind: i.bind, echo: i.bind, id: 'once-9' }; } } }));
-      const c = await R.rt.registry.call('write_workspace_file', { path: 'proj/r3.txt', content: '3' }, ctxOf(R.rt, { approvals: { async request() { return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: 'forged' }; } } }));
-      t.ok('m38 runtime: approval replay (same id) and an approval for a different operation are refused before the broker; only the first write exists', a.ok && !b.ok && /already used/.test(b.text) && !c.ok && /different operation/.test(c.text) && fs.existsSync(path.join(R.ws, 'proj', 'r1.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r2.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r3.txt')) && R.rt.extra.broker.status().stats.orders === 1);
+      let onceId = null; const mkOnce = () => ({ async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); onceId = onceId || s.id; return { decision: 'allow', bind: info.bind, echo: info.bind, id: onceId }; } }); const rep = null;
+      const a = await R.rt.registry.call('write_workspace_file', { path: 'proj/r1.txt', content: '1' }, ctxOf(R.rt, { approvals: mkOnce() }));
+      const b = await R.rt.registry.call('write_workspace_file', { path: 'proj/r2.txt', content: '2' }, ctxOf(R.rt, { approvals: mkOnce() }));
+      const c = await R.rt.registry.call('write_workspace_file', { path: 'proj/r3.txt', content: '3' }, ctxOf(R.rt, { approvals: { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); void info; return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: s.id }; } } }));
+      t.ok('m38 runtime: approval replay (same id) and an approval for a different operation are refused before the broker; only the first write exists', a.ok && !b.ok && /different request/.test(b.text) && !c.ok && /different operation/.test(c.text) && fs.existsSync(path.join(R.ws, 'proj', 'r1.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r2.txt')) && !fs.existsSync(path.join(R.ws, 'proj', 'r3.txt')) && R.rt.extra.broker.status().stats.orders === 1);
       void rep;
       await R.rt.stop();
     }

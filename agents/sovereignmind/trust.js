@@ -134,6 +134,13 @@ const summarize = (args) => { const o = {}; for (const k of Object.keys(args || 
 const isPrivileged = (tool) => !!tool && (ACTION_CLASSES.indexOf(tool.perm) >= 0 || !!tool.effect);
 const effectOf = (tool) => tool.effect || (tool.perm === 'command' ? 'shell' : tool.perm === 'network' ? 'network' : 'external');
 
+const MAX_PRESENT = require('./approval-display').MAX_PRESENT;
+// a tool may declare precheck(args, ctx, { phase }) -> { ok, reason } (read-only; may be async). A throwing precheck counts as a refusal.
+async function feasibility(tool, args, ctx, phase) {
+  if (!tool || typeof tool.precheck !== 'function') return { ok: true };
+  try { const r = await tool.precheck(args, ctx, { phase }); return r && r.ok === true ? { ok: true } : { ok: false, reason: String((r && r.reason) || 'not possible').slice(0, 300) }; } catch (e) { return { ok: false, reason: String(e && e.message || 'precheck failed').slice(0, 300) }; }
+}
+
 function createGuard(o) {
   o = o || {};
   const loadMessages = o.loadMessages || (() => []);
@@ -194,18 +201,30 @@ function createGuard(o) {
                 const legacy = ctx.permissions.decide(tool, vv.value); // do not ask the user about something the runtime's own permissions refuse anyway
                 if (legacy.decision === 'deny') { authz.release(dec); rec({ decision: 'deny', ok: false, reason: legacy.reason }); mark('denied', { by: 'runtime-permissions', reason: String(legacy.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + legacy.reason + '.' }; }
                 if (!ctx.approvals) { authz.release(dec); rec({ decision: 'deny', ok: false, reason: 'approval required, no approval channel' }); mark('denied', { by: 'authz', reason: 'approval required, no approval channel' }); return { ok: false, denied: true, text: 'Denied: "' + name + '" needs your explicit approval and there is no approval channel.' }; }
+                // M3.12 Phase 3: cheap, read-only feasibility checks BEFORE the user is asked. A precheck never replaces the checks the tool makes when it runs.
+                const deny = (by, why) => { authz.release(dec); rec({ decision: 'deny', ok: false, reason: by + ': ' + why }); mark('denied', { by, reason: String(why).slice(0, 160) }); return { ok: false, denied: true, text: 'Denied: ' + why + '.' }; };
+                const pre = await feasibility(tool, vv.value, ctx, 'before-approval');
+                if (!pre.ok) return deny('precheck', pre.reason);
+                // M3.12 Phase 2: what is asked must be presentable in full. An approval is never requested for arguments the user cannot be shown completely.
+                const full = stable(vv.value);
+                if (full.length > MAX_PRESENT) return deny('display', 'the operation is too large to show you in full (' + full.length + ' characters; the limit is ' + MAX_PRESENT + '), so it cannot be approved');
+                // M3.12 Phase 1: privileged operations need a queue that assigns the request id first (two-stage), so the id and expiry are inside the hash the decider echoes
+                if (typeof ctx.approvals.requestBound !== 'function') return deny('approval-channel', '"' + name + '" needs a request-bound approval and this approval channel cannot provide one');
                 const taints = guard.isTainted(ctx.sessionId) ? guard.taintOf(ctx.sessionId) : [];
                 ctx.emit && ctx.emit('approval.requested', { tool: name, taint: taints.length > 0 });
-                const full = stable(vv.value);
-                // M3.11: the approval is bound to the operation (user, agent, route, session, run, operation type, exact resources, content hash, expiry, single-use nonce); the decider must echo the binding hash
-                const ttl = (ctx.permissions && ctx.permissions.policy && ctx.permissions.policy.askTimeoutMs) || 120000;
-                const bnd = authz.bindApproval(dec, { sessionId: ctx.sessionId, runId: ctx.runId, ttlMs: ttl });
-                const resp = await ctx.approvals.request({ agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full.length > 4000 ? full.slice(0, 4000) + '...' : full, argsHash: dec.opHash.slice(0, 16), bind: bnd.hash, requireBind: true, binding: bnd.binding, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') });
+                let bnd = null;
+                const resp = await ctx.approvals.requestBound((slot) => {
+                  bnd = authz.bindApproval(dec, { sessionId: ctx.sessionId, runId: ctx.runId, requestId: slot.id, expiresAt: slot.expiresAtMs, fullArgs: full });
+                  return { agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full, display: bnd.display, argsHash: dec.opHash.slice(0, 16), bind: bnd.hash, requireBind: true, binding: bnd.binding, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') };
+                });
                 const chk = authz.checkApproval(dec, resp, bnd);
                 rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
                 if (!chk.ok) { authz.release(dec); mark(resp && resp.decision === 'deny' ? 'declined' : 'denied', { by: 'user', reason: String(chk.reason).slice(0, 120) }); return { ok: false, denied: true, text: 'Denied: ' + chk.reason + '.' }; }
                 appr = { by: 'user', ref: resp && resp.id ? String(resp.id).slice(0, 40) : null, bind: dec.opHash, binding: bnd.hash };
                 mark('approved', { by: 'user', ref: appr.ref, opHash: dec.opHash.slice(0, 16), binding: bnd.hash.slice(0, 16), nonce: bnd.binding.nonce.slice(0, 8) });
+                // the world may have changed while the user was deciding: the same read-only checks run again before anything executes (the tool checks again when it runs)
+                const post = await feasibility(tool, vv.value, ctx, 'after-approval');
+                if (!post.ok) return deny('revalidate', 'conditions changed while the approval was pending: ' + post.reason);
               } else if (dec.approval === 'preapproved') { appr = { by: 'preapproval', ref: null, bind: dec.opHash }; mark('approved', { by: 'preapproval', opHash: dec.opHash.slice(0, 16) }); }
             }
           }
