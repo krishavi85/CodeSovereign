@@ -51,3 +51,7 @@ fileWrite: { enabled: true, workspace: 'C:\\CodeSovereignBroker\\workspace', bro
             manifestFile: 'C:\\Program Files\\CodeSovereign\\broker\\manifest.sha256', taskName: 'CodeSovereignBroker', account: 'CodeSovereignBroker' } }
 ```
 The workspace location `C:\CodeSovereignBroker\workspace` was my default; tell me if you want another place outside `C:\RecoveredProjects` and the user-writable top-level folders. Hardening the machine's wider ACLs (any local account can modify `C:\RecoveredProjects`) is a separate decision and is not part of this.
+
+## 6. Safety review
+
+See `M3_9_INSTALL_SAFETY_REVIEW.md` (recommendation: BLOCKED for unattended use; conditional PASS for a supervised, step-by-step run). The script now asks before every step, rolls back on failure and refuses to touch anything that already exists.

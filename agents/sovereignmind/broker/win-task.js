@@ -18,7 +18,8 @@ function windowsTaskLauncher(o) {
   if (!TASK.test(taskName) || !TASK.test(account)) throw new Error('task and account names may contain only letters, digits, dot, dash and underscore');
   const run = o.run || ((exe, args) => new Promise((resolve) => cp.execFile(sys(exe), args, { windowsHide: true, timeout: 15000, encoding: 'utf8' }, (e, stdout, stderr) => resolve({ status: e ? (typeof e.code === 'number' ? e.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }))));
   return {
-    async startTask() { const r = await run('schtasks', ['/run', '/tn', taskName]); if (r.status !== 0) throw new Error('schtasks /run failed (' + r.status + '): ' + (r.stderr || r.stdout).trim().slice(0, 160)); },
+    // the task is registered with MultipleInstances=IgnoreNew, so a hung or half-dead earlier instance would make /run do nothing: end it first (the result is ignored: it may not exist, or this user may lack the right)
+    async startTask() { await run('schtasks', ['/end', '/tn', taskName]); const r = await run('schtasks', ['/run', '/tn', taskName]); if (r.status !== 0) throw new Error('schtasks /run failed (' + r.status + '): ' + (r.stderr || r.stdout).trim().slice(0, 160)); },
     async stopTask() { const r = await run('schtasks', ['/end', '/tn', taskName]); if (r.status !== 0) throw new Error('schtasks /end failed (' + r.status + '): ' + (r.stderr || r.stdout).trim().slice(0, 160)); },
     // fail closed: the broker process must be seen running under the dedicated account; if the owner cannot be read, the answer is "not confirmed"
     async identityCheck(status) {
