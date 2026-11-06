@@ -250,10 +250,9 @@ module.exports = async function (t) {
     // the broker never loads agent code or data: its module graph is two files
     {
       const src = fs.readFileSync(path.join(__dirname, '..', 'agents', 'sovereignmind', 'broker', 'child.js'), 'utf8');
-      const reqs = Array.from(src.matchAll(/require\('([^']+)'\)/g), (m) => m[1]).sort();
-      const fo = fs.readFileSync(path.join(__dirname, '..', 'agents', 'sovereignmind', 'broker', 'fileops.js'), 'utf8');
-      const reqs2 = Array.from(fo.matchAll(/require\('([^']+)'\)/g), (m) => m[1]).sort();
-      t.ok('m38 surface: the broker child loads only fs, path, crypto and its own two modules; no child_process, net, http or agent module, and no shell call', reqs.join() === './fileops,./protocol,fs,path' && reqs2.join() === 'crypto,fs,path' && !/child_process|require\('(?:net|http|https|dgram|tls|dns)'\)|exec\(|spawn\(/.test(src + fo));
+      const reqsOf = (f) => Array.from(fs.readFileSync(path.join(__dirname, '..', 'agents', 'sovereignmind', 'broker', f), 'utf8').matchAll(/require\('([^']+)'\)/g), (m) => m[1]).sort().join();
+      const all = ['child.js', 'engine.js', 'protocol.js', 'fileops.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'agents', 'sovereignmind', 'broker', f), 'utf8')).join('\n');
+      t.ok('m38 surface: the broker child side (child, engine, protocol, fileops) loads only fs, path, crypto and its own modules; no child_process, net, http or agent module, and no shell call', reqsOf('child.js') === './engine,./protocol,fs,path' && reqsOf('engine.js') === './fileops,./protocol' && reqsOf('protocol.js') === 'crypto' && reqsOf('fileops.js') === 'crypto,fs,path' && !/child_process|require\('(?:net|http|https|dgram|tls|dns)'\)|exec\(|spawn\(/.test(all) && src.length > 0);
     }
   } finally {
     for (const c of clients) { try { await c.stop(); } catch (_) { /* */ } }

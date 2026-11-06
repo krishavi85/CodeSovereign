@@ -2,7 +2,9 @@
 
 Branch `feat/mind-m3-9`, child of `feat/mind-m3-8` (baseline `2d358e7`). PR #17, SovereignClaw, the native coding agent, the Windows sandbox branch and `agents/shared/**` are untouched.
 
-**Status: preflight done, provisioning NOT authorised and NOT performed.** No account, group, ACL, firewall rule, service, task, policy or registry value was created or changed. The broker still runs as your own Windows user. The M3.9 completion criteria (separate identity, OS-level denial) are therefore **not met**; this document is the material for your decision.
+**Update: design B was chosen; see `M3_9_PROVISIONING_HANDOVER.md` for what was built since and what is still waiting for you. Provisioning is still not performed.**
+
+**Status (at the preflight): preflight done, provisioning NOT authorised and NOT performed.** No account, group, ACL, firewall rule, service, task, policy or registry value was created or changed. The broker still runs as your own Windows user. The M3.9 completion criteria (separate identity, OS-level denial) are therefore **not met**; this document is the material for your decision.
 
 Evidence: `docs/evidence/agents/m39-preflight.json` (12 read-only commands, `changesMade: none`), produced by `scripts/m39-preflight.js`, whose allow-list refuses any other command and which is covered by `test/agents-mind-m39.test.js`. The provisioning script `scripts/m39-broker-account-setup.ps1` was **only dry-run and syntax-checked**; its Provision and Remove modes have never been executed.
 

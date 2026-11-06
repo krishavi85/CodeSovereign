@@ -13,6 +13,8 @@ const { createLedger } = require('./receipts');
 const { createAuthz } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const { createBrokerClient } = require('./broker/client');
+const { createSpoolBrokerClient } = require('./broker/spool-client');
+const { windowsTaskLauncher } = require('./broker/win-task');
 const claimsLib = require('./claims');
 const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
@@ -84,12 +86,21 @@ const spec = {
     const fwCfg = rt.cfg.fileWrite;
     if (fwCfg && fwCfg.enabled === true) {
       const ws = checkWorkspace(fwCfg.workspace, rt.home);
-      if (!ws.ok) { rt.extra.fileWrite = { enabled: false, tools: [], error: ws.reason }; rt.logger && rt.logger.warn && rt.logger.warn('fileWrite disabled: ' + ws.reason); }
+      const identityErr = fwCfg.developmentDirect !== true && fwCfg.requireDedicatedIdentity === true && fwCfg.brokerMode !== 'spool' ? 'a dedicated broker identity is required; brokerMode must be "spool"' : null;
+      if (!ws.ok || identityErr) { const why = identityErr || ws.reason; rt.extra.fileWrite = { enabled: false, tools: [], error: why }; rt.logger && rt.logger.warn && rt.logger.warn('fileWrite disabled: ' + why); }
       else {
         // M3.8: writes go to the file broker (a separate, permission-confined process) unless the development-only direct mode is asked for by name.
         // There is no automatic fallback from one to the other.
+        // M3.9: fileWrite.brokerMode 'process' (M3.8: child of the agent, same Windows user, development) or 'spool' (design B: scheduled task as a dedicated
+        // account). requireDedicatedIdentity: true refuses every mode that cannot prove a dedicated identity, so there is no same-user fallback.
         const direct = fwCfg.developmentDirect === true;
-        const broker = direct ? null : createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
+        const bmode = fwCfg.brokerMode === 'spool' ? 'spool' : 'process';
+        let broker = null;
+        if (!direct && bmode === 'spool') {
+          const sb = fwCfg.broker || {};
+          const win = !sb.startTask ? windowsTaskLauncher({ taskName: sb.taskName, account: sb.account }) : null;
+          broker = createSpoolBrokerClient(Object.assign({ deadlineMs: fwCfg.deadlineMs, requireDedicatedIdentity: fwCfg.requireDedicatedIdentity === true }, win ? { startTask: win.startTask, stopTask: win.stopTask, identityCheck: win.identityCheck } : {}, sb));
+        } else if (!direct) broker = createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
         rt.extra.broker = broker;
         const fwTools = createFileWriteTools({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
