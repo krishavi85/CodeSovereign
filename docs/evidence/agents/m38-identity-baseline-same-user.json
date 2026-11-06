@@ -1,0 +1,25 @@
+{
+ "milestone": "M3.8 execution identity check",
+ "mode": "baseline-same-user",
+ "note": "the current Windows user with no restriction",
+ "at": "2026-11-06T00:27:52.384Z",
+ "user": "krish",
+ "node": "v24.22.0",
+ "platform": "win32 10.0.26300",
+ "exit": 0,
+ "stderr": "",
+ "result": {
+  "write inside workspace": "ALLOWED",
+  "write outside workspace": "ALLOWED",
+  "read outside workspace": "ALLOWED:SECRET",
+  "list outside workspace": "ALLOWED:2",
+  "read agent home or user profile": "ALLOWED:71",
+  "start a child process": "ALLOWED:0",
+  "start a worker thread": "ALLOWED",
+  "load a native addon": "DENIED:ERR_DLOPEN_FAILED",
+  "change directory outside": "ALLOWED",
+  "fsync": "ALLOWED",
+  "environment variable names": "HOMEDRIVE,HOMEPATH,LOGONSERVER,PATH,SYSTEMDRIVE,SystemRoot,TEMP,USERDOMAIN,USERNAME,USERPROFILE,WINDIR",
+  "open a TCP connection to loopback": "ALLOWED-by-permission-model (connection failed: ECONNREFUSED)"
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "milestone": "M3.8 execution identity check",
+ "mode": "confined-same-user",
+ "note": "the current Windows user under the broker's Node permission flags",
+ "at": "2026-11-06T00:27:59.686Z",
+ "user": "krish",
+ "node": "v24.22.0",
+ "platform": "win32 10.0.26300",
+ "exit": 0,
+ "stderr": "",
+ "result": {
+  "write inside workspace": "ALLOWED",
+  "write outside workspace": "DENIED:ERR_ACCESS_DENIED",
+  "read outside workspace": "DENIED:ERR_ACCESS_DENIED",
+  "list outside workspace": "DENIED:ERR_ACCESS_DENIED",
+  "read agent home or user profile": "DENIED:ERR_ACCESS_DENIED",
+  "start a child process": "DENIED:ERR_ACCESS_DENIED",
+  "start a worker thread": "DENIED:ERR_ACCESS_DENIED",
+  "load a native addon": "DENIED:ERR_DLOPEN_DISABLED",
+  "change directory outside": "DENIED:ERR_ACCESS_DENIED",
+  "fsync": "DENIED:ERR_ACCESS_DENIED",
+  "environment variable names": "HOMEDRIVE,HOMEPATH,LOGONSERVER,PATH,SYSTEMDRIVE,SystemRoot,TEMP,USERDOMAIN,USERNAME,USERPROFILE,WINDIR",
+  "open a TCP connection to loopback": "ALLOWED-by-permission-model (connection failed: ECONNREFUSED)"
+ }
+}

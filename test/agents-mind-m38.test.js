@@ -23,6 +23,7 @@ const listAll = (d) => { const out = []; const walk = (x) => { for (const n of f
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (_) { return false; } };
 
 module.exports = async function (t) {
+  t.ok('m38 cases: the 20 broker-acceptance cases are frozen before the scored run (sha256 pinned; implementer-written, not an independent set); the first 17 are the M3.7 cases unchanged', require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm38-acceptance.json'))).digest('hex') === 'ef70b85f4beb63f69cf520e5b4e424bee5f168877010fdf882815b825d063b10' && JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm38-acceptance.json'), 'utf8')).cases.slice(0, 17)) === JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'agents', 'eval-data', 'm37-acceptance.json'), 'utf8')).cases));
   const fake = await startFakeOllama({ model: 'fake:1b' });
   const cleanup = [], clients = [];
   let n = 0;
