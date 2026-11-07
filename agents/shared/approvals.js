@@ -39,24 +39,27 @@ class ApprovalQueue {
       this.onChange('requested', { id, info });
     });
   }
-  _settle(id, decision, why, echo) {
+  _settle(id, decision, why, echo, extra) {
     const p = this.pending.get(id);
     if (!p) return false;
     clearTimeout(p.timer); this.pending.delete(id);
-    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, echo, decidedAt: now() });
+    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, echo, decidedAt: now(), by: extra && extra.by, attest: extra && extra.attest });
     this.onChange('decided', { id, decision });
     return true;
   }
-  decideDetailed(id, decision, bind) {
+  decideDetailed(id, decision, bind, extra) {
     const p = this.pending.get(id);
     if (!p) return { decided: false, reason: 'no such pending approval (already decided, expired or from before a restart)' };
+    // M3.12 remediation: a request marked requireOwner (privileged operations) is decided only with the owner credential. `extra.by` is set by the HTTP layer from the credential, never from the body.
+    if (p.info && p.info.requireOwner === true && !(extra && extra.by === 'owner')) return { decided: false, reason: 'this approval must be given with the owner credential' };
+    if (Date.now() > Date.parse(p.expiresAt)) return { decided: false, reason: 'this approval request has expired' };
     // an allow for a different operation than the one the decider was shown is refused and the request stays pending
     if (decision === 'allow' && bind !== undefined && p.info && p.info.bind !== undefined && p.info.bind !== bind) return { decided: false, reason: 'the operation hash does not match this request' };
     // opt-in strictness: a request created with `requireBind: true` accepts an allow only from a decider that echoes the operation hash it was shown
     if (decision === 'allow' && p.info && p.info.requireBind === true && p.info.bind !== undefined && bind !== p.info.bind) return { decided: false, reason: 'this approval must echo the operation hash that was shown' };
-    return { decided: this._settle(id, decision === 'allow' ? 'allow' : 'deny', undefined, bind), reason: null };
+    return { decided: this._settle(id, decision === 'allow' ? 'allow' : 'deny', undefined, bind, extra), reason: null };
   }
-  decide(id, decision, bind) { return this.decideDetailed(id, decision, bind).decided; }
+  decide(id, decision, bind, extra) { return this.decideDetailed(id, decision, bind, extra).decided; }
   list() { return Array.from(this.pending.values()).map((p) => ({ id: p.id, createdAt: p.createdAt, expiresAt: p.expiresAt, info: p.info })); }
   denyAll(why) { for (const id of Array.from(this.pending.keys())) this._settle(id, 'deny', why || 'shutting down'); }
 }

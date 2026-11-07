@@ -8,7 +8,8 @@ const net = require('net');
 const path = require('path');
 const cp = require('child_process');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const OWN = require('./mind-owner-support');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { createOllamaProvider } = require('../agents/shared/ollama');
 const { startFakeOllama } = require('../agents/shared/fake-ollama');
 const { createBrokerClient } = require('../agents/sovereignmind/broker/client');
@@ -221,7 +222,7 @@ module.exports = async function (t) {
     {
       const R = await boot();
       answer(R.rt, () => true);
-      let onceId = null; const mkOnce = () => ({ async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); onceId = onceId || s.id; return { decision: 'allow', bind: info.bind, echo: info.bind, id: onceId }; } }); const rep = null;
+      let onceId = null; const mkOnce = () => ({ async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); onceId = onceId || s.id; return OWN.own(info, { decision: 'allow', bind: info.bind, echo: info.bind, id: onceId }); } }); const rep = null;
       const a = await R.rt.registry.call('write_workspace_file', { path: 'proj/r1.txt', content: '1' }, ctxOf(R.rt, { approvals: mkOnce() }));
       const b = await R.rt.registry.call('write_workspace_file', { path: 'proj/r2.txt', content: '2' }, ctxOf(R.rt, { approvals: mkOnce() }));
       const c = await R.rt.registry.call('write_workspace_file', { path: 'proj/r3.txt', content: '3' }, ctxOf(R.rt, { approvals: { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); void info; return { decision: 'allow', bind: 'f'.repeat(64), echo: 'f'.repeat(64), id: s.id }; } } }));

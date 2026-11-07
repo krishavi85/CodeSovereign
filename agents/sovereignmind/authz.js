@@ -123,7 +123,9 @@ function createAuthz(policy, o) {
   const v = validatePolicy(policy);
   const counts = new Map();   // key -> n   (run:<id>, session:<id>, tool:<session>:<name>)
   const pre = new Map();      // token -> { bind, uses, expires, jobId }
-  const used = new Set();     // approval/pre-approval ids that were consumed
+  const used = new Set();     // pre-approval ids that were consumed (user approvals are tracked in the durable approval state)
+  const state = o.approvalState || null;            // M3.12 remediation: durable, atomic lifecycle (approval-state.js); privileged user approvals cannot be bound without it
+  const presenters = (Array.isArray(o.presenters) ? o.presenters : []).filter((x) => x && typeof x.id === 'string' && x.id && typeof x.key === 'string' && x.key.length >= 32);
 
   // `via` is a property of the registry handle the call went through (main registry = interactive; a subset is bound to the path it was made for), never a claim in the call context
   const identityOf = (ctx, via) => ({ agent: String((ctx && ctx.agent) || ''), user: (ctx && ctx.user) || o.defaultUser || null, via: via || 'interactive', depth: (ctx && ctx.depth) || 0 });
@@ -199,28 +201,36 @@ function createAuthz(policy, o) {
      * resources, the content hash of the arguments, the operation hash, an expiry and a single-use nonce. o: { sessionId, runId, ttlMs } -> { binding, hash } */
     bindApproval(d, o) {
       o = o || {};
+      if (!state) throw new Error('privileged approvals need a durable approval state');
       if (typeof o.requestId !== 'string' || !o.requestId || !Number.isFinite(o.expiresAt) || typeof o.fullArgs !== 'string') throw new Error('a binding needs the queue request id, its expiry and the complete serialized arguments');
       const issuedAt = clock();
       const binding = { v: 3, user: d.identity.user, agent: d.identity.agent, via: d.identity.via, sessionId: o.sessionId || null, runId: o.runId || null, requestId: o.requestId, tool: d.tool, operation: d.effect, resources: d.resources, argsHash: d.argsHash, opHash: d.opHash, issuedAt, expiresAt: o.expiresAt, nonce: crypto.randomBytes(16).toString('hex') };
       const display = disp.buildDisplay(binding, o.fullArgs);
       binding.displayHash = sha(stable(display));
-      return { binding, hash: sha(stable(binding)), display };
+      const hash = sha(stable(binding));
+      state.register({ requestId: binding.requestId, bindingHash: hash, opHash: d.opHash, nonce: binding.nonce, expiresAt: binding.expiresAt });
+      return { binding, hash, display };
     },
 
     /* the user's decision on a request must be for THIS operation and not be a replay. `resp` is what the approval channel returned.
      * With `bnd` (from bindApproval) the check is STRICT: the answer must carry a request id and echo the binding hash, arrive before expiry, and neither the id
      * nor the nonce may have been used. A channel that cannot echo (an older queue) therefore cannot approve a privileged operation. */
+    hasPresenter() { return presenters.length > 0; },
     checkApproval(d, resp, bnd) {
       if (bnd) {
+        if (resp && typeof resp.id === 'string' && resp.id === bnd.binding.requestId && resp.decision !== 'allow') state.decide(resp.id, 'deny', null); // close the lifecycle: DENIED
         if (!resp || resp.decision !== 'allow') return { ok: false, reason: (resp && resp.reason) || 'not approved' };
         if (typeof resp.id !== 'string' || !resp.id) return { ok: false, reason: 'the approval carries no request id' };
         if (resp.id !== bnd.binding.requestId) return { ok: false, reason: 'the approval answers a different request than the one bound' };
         if (resp.echo === undefined) return { ok: false, reason: 'the decision did not echo the operation binding; a privileged operation needs an operation-bound approval' };
         if (resp.echo !== bnd.hash || (resp.bind !== undefined && resp.bind !== bnd.hash)) return { ok: false, reason: 'the approval was given for a different operation' };
-        if (clock() > bnd.binding.expiresAt + 2000) return { ok: false, reason: 'the approval expired' };
-        const k1 = 'id:' + resp.id, k2 = 'nonce:' + bnd.binding.nonce;
-        if (used.has(k1) || used.has(k2)) return { ok: false, reason: 'that approval was already used' };
-        used.add(k1); used.add(k2); while (used.size > 10000) used.delete(used.values().next().value);
+        if (resp.by !== 'owner') return { ok: false, reason: 'the approval was not given with the owner credential' };
+        if (!presenters.length) return { ok: false, reason: 'no trusted approval presenter is registered' };
+        if (!disp.verifyAttestation(presenters, resp.attest, bnd.display, bnd.hash)) return { ok: false, reason: 'the approval was not attested by a registered presenter for this exact request' };
+        if (Number.isFinite(Date.parse(resp.decidedAt)) && Date.parse(resp.decidedAt) > bnd.binding.expiresAt) return { ok: false, reason: 'the approval expired' };
+        // durable, atomic lifecycle: PENDING -> APPROVED -> CONSUMED, each step exclusive and bound to this binding hash and nonce
+        const dd = state.decide(resp.id, 'allow', bnd.hash); if (!dd.ok) return { ok: false, reason: dd.reason };
+        const cc = state.consume(resp.id, bnd.hash, bnd.binding.nonce); if (!cc.ok) return { ok: false, reason: cc.reason };
         return { ok: true };
       }
       if (!resp || resp.decision !== 'allow') return { ok: false, reason: (resp && resp.reason) || 'not approved' };

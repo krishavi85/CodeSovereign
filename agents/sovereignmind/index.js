@@ -13,6 +13,7 @@ const { createLedger } = require('./receipts');
 const { createAuthz, canonPath, stable } = require('./authz');
 const { createFileWriteTools, checkWorkspace } = require('./filewrite');
 const { createBrokerClient } = require('./broker/client');
+const { createApprovalState } = require('./approval-state');
 const { ensureNativeApprovalFields } = require('./approval-compat');
 const { createTargetBook } = require('./targets');
 const { createSpoolBrokerClient } = require('./broker/spool-client');
@@ -158,7 +159,11 @@ const spec = {
     const ledger = createLedger(path.join(rt.home, 'receipts'));
     // M3.6: the policy decision point is built here from config.authz or <home>/authz.json (never from a call context). No policy = every privileged call is denied
     let authzPolicy = rt.cfg.authz; if (!authzPolicy) { try { authzPolicy = JSON.parse(require('fs').readFileSync(path.join(rt.home, 'authz.json'), 'utf8')); } catch (_) { authzPolicy = null; } }
-    const authz = createAuthz(authzPolicy, { defaultUser: authzPolicy && authzPolicy.user });
+    // M3.12 remediation: approvals are tracked in a durable, atomic state under the agent home; presenters are the registered approval clients (config.presenters or <home>/presenters.json)
+    let presenters = rt.cfg.presenters; if (!presenters) { try { presenters = JSON.parse(require('fs').readFileSync(path.join(rt.home, 'presenters.json'), 'utf8')); } catch (_) { presenters = []; } }
+    const approvalState = createApprovalState(path.join(rt.home, 'approval-state'));
+    const authz = createAuthz(authzPolicy, { defaultUser: authzPolicy && authzPolicy.user, approvalState, presenters });
+    rt.extra.approvalState = approvalState;
     guard = createGuard({ loadMessages: (sid) => rt.store.loadMessages(sid), ledger, seal: true, authz, untrustedOutput: (n) => { const t = reg.tools.get(n); return !!t && t.perm !== 'own'; } });
     guard.install(reg);
     rt.extra.guard = guard; rt.extra.ledger = ledger; rt.extra.authz = authz;

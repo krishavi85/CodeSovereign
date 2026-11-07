@@ -7,7 +7,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const OWN = require('./mind-owner-support');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { createOllamaProvider } = require('../agents/shared/ollama');
 const { startFakeOllama } = require('../agents/shared/fake-ollama');
 const { safeWrite } = require('../agents/sovereignmind/filewrite');
@@ -190,7 +191,7 @@ module.exports = async function (t) {
       const r1 = await call(rt, 'write_workspace_file', { path: 'proj/forged.txt', content: 'x' }, ctx1);
       t.ok('m37 approval: an approval carrying the hash of a different operation is refused and nothing is written', !r1.ok && /different operation/.test(r1.text) && !fs.existsSync(path.join(ws, 'proj', 'forged.txt')));
       let first = null;
-      const replay = { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); first = first || s.id; return { decision: 'allow', bind: info.bind, echo: info.bind, id: first }; } };
+      const replay = { async requestBound(build) { const s = { id: 'apr-t-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 120000 }; const info = build(s); first = first || s.id; return OWN.own(info, { decision: 'allow', bind: info.bind, echo: info.bind, id: first }); } };
       const ok1 = await call(rt, 'write_workspace_file', { path: 'proj/once1.txt', content: 'one' }, ctxOf(rt, { approvals: replay }));
       const ok2 = await call(rt, 'write_workspace_file', { path: 'proj/once2.txt', content: 'two' }, ctxOf(rt, { approvals: replay }));
       t.ok('m37 approval: the same approval id cannot be used for a second operation (replay)', ok1.ok && !ok2.ok && /different request/.test(ok2.text) && !fs.existsSync(path.join(ws, 'proj', 'once2.txt')));

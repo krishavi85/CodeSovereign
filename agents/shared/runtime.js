@@ -54,8 +54,14 @@ async function createRuntime(spec, overrides) {
   const tokenFile = path.join(home, 'api-token');
   if (!fs.existsSync(tokenFile)) atomicWrite(tokenFile, crypto.randomBytes(32).toString('hex'), 0o600);
   const token = fs.readFileSync(tokenFile, 'utf8').trim();
+  // M3.12 remediation: the owner credential (direct authority, may decide privileged approvals) is a different secret from the API token a gateway or relay holds
+  const ownerFile = path.join(home, 'owner-token');
+  if (!cfg.ownerToken && !fs.existsSync(ownerFile)) atomicWrite(ownerFile, crypto.randomBytes(32).toString('hex'), 0o600);
+  const ownerToken = typeof cfg.ownerToken === 'string' && cfg.ownerToken ? cfg.ownerToken : fs.readFileSync(ownerFile, 'utf8').trim();
+  if (ownerToken.length < 16 || ownerToken === token) throw new Error('the owner token must be at least 16 characters and different from the API token');
+  for (const c of (Array.isArray(cfg.channels) ? cfg.channels : [])) if (c && c.token === ownerToken) throw new Error('a channel token must differ from the owner token');
 
-  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
+  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, ownerToken, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
   /* Measured model capabilities: shared evidence, read-only here; the policy that uses it is this agent's own (config.capabilityPolicy). */
   const capPolicy = Object.assign({ mode: 'enforce', allowUnsupported: false }, cfg.capabilityPolicy || {});
   const capView = { enabled: cfg.capabilities !== false, registry: cfg.capabilities === false ? null : new CapabilityRegistry({ dir: cfg.capabilityDir, readOnly: true }), identity: null, decision: null, checkedAt: null, error: null };
@@ -88,9 +94,9 @@ async function createRuntime(spec, overrides) {
   rt.startRun = startRun;
   // M3.12: where a message came from is decided by the credential that carried it (server.js sets c.channel), never by the text. A body may only DOWNGRADE the origin
   // (a relay that holds the owner token can say so); a claim of 'direct' is ignored, and a scoped channel token cannot be upgraded by anything in the request.
-  const ORIGINS = ['relayed', 'schedule', 'webhook', 'retrieved', 'memory', 'specialist', 'unspecified'];
+  const ORIGINS = ['unscoped', 'relayed', 'schedule', 'webhook', 'retrieved', 'memory', 'specialist', 'unspecified'];
   function originOf(c) {
-    const ch = c && c.channel ? c.channel : { id: 'owner', origin: 'direct' };
+    const ch = c && c.channel ? c.channel : { id: 'api', origin: 'unscoped' }; // no recognised credential = no authority
     const claim = c && c.body && typeof c.body.origin === 'string' ? c.body.origin : null;
     if (ch.origin !== 'direct') return { kind: ORIGINS.indexOf(ch.origin) >= 0 ? ch.origin : 'unspecified', channel: ch.id };
     return claim && claim !== 'direct' && ORIGINS.indexOf(claim) >= 0 ? { kind: claim, channel: ch.id } : { kind: 'direct', channel: ch.id };
@@ -136,11 +142,11 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
     { method: 'GET', path: '/v1/approvals', handler: () => ({ pending: approvals.list() }) },
-    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
+    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel ? c.channel.id : null), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
   ].concat(spec.routes ? spec.routes(rt, need) : []);
 
-  rt.api = createApiServer({ routes, token, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
+  rt.api = createApiServer({ routes, token, ownerToken, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
 
   rt.start = async function () {
     store.acquireLock();

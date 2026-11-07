@@ -39,6 +39,22 @@ function render(display) {
   ].join('\n');
 }
 
+/* Presenter attestation (M3.12 remediation). A trusted presenter is a client the owner registered (id + secret key in the agent configuration). When it releases an
+ * approval it signs the canonical request: the request id, the binding hash and the hash of the exact text render(display) produced. The guard recomputes the same
+ * text from its own copy of the bound display and accepts the approval only with a valid signature from a registered presenter. This proves the approving client
+ * holds a registered key and derived the canonical rendering of THIS request; it cannot prove a human looked at it. Trusting a client with the key is the owner's decision. */
+const attestMessage = (display, bindingHash) => stable({ v: 1, request: display.request, bind: bindingHash, render: sha(render(display)), decision: 'allow' });
+function attest(presenter, display, bindingHash) {
+  return { presenter: presenter.id, mac: crypto.createHmac('sha256', presenter.key).update(attestMessage(display, bindingHash)).digest('hex') };
+}
+function verifyAttestation(presenters, a, display, bindingHash) {
+  if (!a || typeof a.presenter !== 'string' || typeof a.mac !== 'string') return false;
+  const pr = (presenters || []).find((x) => x.id === a.presenter); if (!pr) return false;
+  const want = crypto.createHmac('sha256', pr.key).update(attestMessage(display, bindingHash)).digest();
+  let got; try { got = Buffer.from(a.mac, 'hex'); } catch (_) { return false; }
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+
 /* entry: one element of queue.list(): { id, createdAt, expiresAt, info }. opts: { now (ms) } -> { ok, problems[], text, echo } */
 function presentApproval(entry, opts) {
   const now = (opts && opts.now) || Date.now();
@@ -57,7 +73,9 @@ function presentApproval(entry, opts) {
   if (entry.expiresAt && Date.parse(entry.expiresAt) !== b.expiresAt) problems.push('the queue expiry differs from the bound expiry');
   if (now > b.expiresAt) problems.push('the request has expired (stale prompt)');
   if (problems.length) return { ok: false, problems, text: null, echo: null };
-  return { ok: true, problems: [], text: render(rebuilt), echo: info.bind };
+  const out = { ok: true, problems: [], text: render(rebuilt), echo: info.bind };
+  if (opts && opts.presenter) out.attest = attest(opts.presenter, rebuilt, info.bind);
+  return out;
 }
 
-module.exports = { MAX_PRESENT, buildDisplay, render, presentApproval, withoutDisplayHash, sha, stable };
+module.exports = { attest, verifyAttestation, MAX_PRESENT, buildDisplay, render, presentApproval, withoutDisplayHash, sha, stable };

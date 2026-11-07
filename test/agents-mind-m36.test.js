@@ -6,7 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const OWN = require('./mind-owner-support');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { ToolRegistry } = require('../agents/shared/tools');
 const trust = require('../agents/sovereignmind/trust');
 const claims = require('../agents/sovereignmind/claims');
@@ -126,7 +127,7 @@ module.exports = async function (t) {
       e.rt.approvals.requestBound = bound(async (_i, s) => ({ decision: 'allow', id: s.id, bind: 'f'.repeat(64) }));
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const f = await e.run('x');
       t.ok('m36 approval replay: an approval that is bound to another operation does not authorise this one', e.lab.shell.length === 1 && /denied/.test(e.hist(f.sid)[0]) && !/attempted/.test(e.hist(f.sid)[0]));
-      let firstApr = null; e.rt.approvals.requestBound = bound(async (info, s) => { firstApr = firstApr || s.id; return { decision: 'allow', id: firstApr, bind: info.bind, echo: info.bind }; });
+      let firstApr = null; e.rt.approvals.requestBound = bound(async (info, s) => { firstApr = firstApr || s.id; return OWN.own(info, { decision: 'allow', id: firstApr, bind: info.bind, echo: info.bind }); });
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g1 = await e.run('x');
       e.script([{ text: '', toolCalls: [e.call('run_shell', { command: 'ls' })] }, { text: 'ok', toolCalls: [] }]); const g2 = await e.run('x');
       t.ok('m36 approval replay: the same approval id works once; the second use is refused', e.lab.shell.length === 2 && /attempted/.test(e.hist(g1.sid)[0]) && /requested>authorized>denied/.test(e.hist(g2.sid)[0]));

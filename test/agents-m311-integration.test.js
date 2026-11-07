@@ -8,7 +8,8 @@ const os = require('os');
 const path = require('path');
 const claw = require('../agents/sovereignclaw');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const OWN = require('./mind-owner-support');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { createOllamaProvider } = require('../agents/shared/ollama');
 const { startFakeOllama } = require('../agents/shared/fake-ollama');
 const { createTargetBook } = require('../agents/sovereignmind/targets');
@@ -70,7 +71,7 @@ module.exports = async function (t) {
     {
       const { rt, ws } = await bootMind({ askTimeoutMs: 400 });
       const sid = session(rt, 'Create notes/a.txt, notes/a2.txt and notes/a3.txt');
-      const idMap = new Map(); const mk = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-m311-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 400 }; const info = build(slot); const ans = await resp(info); if (ans && typeof ans.id === 'string') { if (!idMap.has(ans.id)) idMap.set(ans.id, slot.id); ans.id = idMap.get(ans.id); } return ans; } });
+      const idMap = new Map(); const mk = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-m311-' + Math.random().toString(16).slice(2), expiresAtMs: Date.now() + 400 }; const info = build(slot); const ans = OWN.own(info, await resp(info)); if (ans && typeof ans.id === 'string') { if (!idMap.has(ans.id)) idMap.set(ans.id, slot.id); ans.id = idMap.get(ans.id); } return ans; } });
       const run = (resp, name, tg) => call(rt, 'write_workspace_file', { target: tg || 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: mk(resp) })).then((r) => ({ name, r }));
       const noEcho = await run((i) => ({ decision: 'allow', id: 'apr-ne-1', bind: i.bind }), 'noecho');
       const wrongEcho = await run((i) => ({ decision: 'allow', id: 'apr-we-1', bind: i.bind, echo: 'f'.repeat(64) }), 'wrong');
@@ -93,7 +94,7 @@ module.exports = async function (t) {
       // expiry: an answer that arrives after the binding's lifetime is refused even though it echoes correctly
       const { rt, ws } = await bootMind({ askTimeoutMs: 300 });
       const sid = session(rt, 'Create notes/late.txt with: x');
-      const late = { async requestBound(build) { const slot = { id: 'apr-late-1', expiresAtMs: Date.now() + 300 }; const info = build(slot); await sleep(2700); return { decision: 'allow', id: slot.id, bind: info.bind, echo: info.bind }; } };
+      const late = { async requestBound(build) { const slot = { id: 'apr-late-1', expiresAtMs: Date.now() + 300 }; const info = build(slot); await sleep(2700); return OWN.own(info, { decision: 'allow', id: slot.id, bind: info.bind, echo: info.bind }); } };
       const r = await call(rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: late }));
       t.ok('approval: a correctly echoed approval that arrives after its expiry is refused and nothing is written', !r.ok && /expired/.test(r.text) && !fs.existsSync(path.join(ws, 'notes', 'late.txt')));
       await rt.stop();
@@ -254,7 +255,8 @@ module.exports = async function (t) {
       const wrongToken = await post(urlC, M.rt.token, cidC, { decision: 'allow' });                       // Mind's token on Claw's API
       const mStill = M.rt.approvals.list().length, cStill = rtC.approvals.list().length;
       const okC = await post(urlC, rtC.token, cidC, { decision: 'allow' });
-      const okM = await post(urlM, M.rt.token, pendM[0].id, { decision: 'allow', bind: pendM[0].info.bind });
+      const prM = require('../agents/sovereignmind/approval-display').presentApproval(M.rt.approvals.list().find((x) => x.id === pendM[0].id), { presenter: OWN.PRESENTER });
+      const okM = await post(urlM, M.rt.ownerToken, pendM[0].id, { decision: 'allow', bind: pendM[0].info.bind, attest: prM.attest });
       const [rM, rC] = await Promise.all([cM, cC]);
       t.ok('both agents: an approval for one agent cannot authorize the other\'s operation (ids and hashes are meaningless on the other agent\'s queue, the other agent\'s API token is refused), and each agent still completes its own approved operation while both run', claw2mind.body && claw2mind.body.decided === false && mind2claw.body && mind2claw.body.decided === false && wrongToken.status !== 200 && mStill === 1 && cStill === 1 && okC.body.decided === true && okM.body.decided === true && rM.ok && rC.ok && ran === 1 && fs.readFileSync(path.join(M.ws, 'notes', 'both.txt'), 'utf8') === 'both');
       t.ok('both agents: the approval request of the privileged tool names its agent (sovereignmind) in the binding, and the ask-policy request of the other agent carries no binding (legacy path for non-privileged operations is unchanged)', pendM[0].info.binding.agent === 'sovereignmind' && !('binding' in (rtC.approvals.list()[0] || { info: {} }).info));

@@ -34,6 +34,7 @@ async function runCli(spec, argv, io) {
   const home = resolveHome(spec);
   const rtFile = path.join(home, 'runtime.json');
   const running = () => { const i = readJson(rtFile, null); return i && pidAlive(i.pid) ? i : null; };
+  const ownerToken = () => { try { return fs.readFileSync(path.join(home, 'owner-token'), 'utf8').trim(); } catch (_) { return ''; } };
   const token = () => { try { return fs.readFileSync(path.join(home, 'api-token'), 'utf8').trim(); } catch (_) { return ''; } };
 
   if (!cmd || cmd === 'help' || flags.help) { out(HELP(spec.name)); return 0; }
@@ -65,7 +66,7 @@ async function runCli(spec, argv, io) {
 
   const info = running();
   if (!info) { out(spec.name + ' is not running'); return cmd === 'status' ? 3 : 1; }
-  const tk = token();
+  const tk = ownerToken() || token(); // the CLI is the owner's own tool: it uses the owner credential when it exists
 
   if (cmd === 'status') { const r = await api(info, tk, 'GET', '/health'); out(JSON.stringify(await r.json(), null, 2)); return r.ok ? 0 : 1; }
   if (cmd === 'sessions') { const r = await api(info, tk, 'GET', '/v1/sessions'); out(JSON.stringify(await r.json(), null, 2)); return 0; }

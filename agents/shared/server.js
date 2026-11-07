@@ -50,9 +50,12 @@ function createApiServer(o) {
       if (!hit) return send(compiled.some((r) => r.re.test(url.pathname)) ? 405 : 404, { error: 'not found' });
       // M3.12: the primary token is the owner's own control channel (origin 'direct'). A scoped channel token (a relay, a webhook receiver, a scheduler) is accepted only on routes
       // marked channel:true, and the origin it carries is fixed by the token, never by anything in the request.
+      // M3.12 remediation: "direct" authority belongs to a SEPARATE owner credential (o.ownerToken). The general API token still opens every route (existing gateways keep
+      // working) but is only an unscoped credential: it never yields direct authority and cannot decide a privileged approval.
       let channel = null;
       if (hit.auth !== false) {
-        if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'owner', origin: 'direct' };
+        if (typeof o.ownerToken === 'string' && o.ownerToken && tokenOk(req.headers.authorization, o.ownerToken)) channel = { id: 'owner', origin: 'direct', owner: true };
+        else if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'api', origin: 'unscoped', owner: false };
         else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
         if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
       }

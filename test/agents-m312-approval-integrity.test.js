@@ -8,11 +8,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const OWN = require('./mind-owner-support');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { createOllamaProvider } = require('../agents/shared/ollama');
 const { startFakeOllama } = require('../agents/shared/fake-ollama');
 const { ApprovalQueue } = require('../agents/shared/approvals');
 const { createAuthz } = require('../agents/sovereignmind/authz');
+const { createApprovalState } = require('../agents/sovereignmind/approval-state');
 const { createTargetBook } = require('../agents/sovereignmind/targets');
 const D = require('../agents/sovereignmind/approval-display');
 
@@ -85,7 +87,7 @@ module.exports = async function (t) {
       // answers that name another request, replay a used id, arrive late, or come from a queue that cannot do request-bound approvals
       const { rt, ws } = await bootMind({ askTimeoutMs: 400 });
       const sid = session(rt, 'Create notes/a.txt, notes/b.txt, notes/c.txt and notes/d.txt');
-      const stub = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-stub-' + (++n), expiresAtMs: Date.now() + 400 }; const info = build(slot); return resp(info, slot); } });
+      const stub = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-stub-' + (++n), expiresAtMs: Date.now() + 400 }; const info = build(slot); return OWN.own(info, await resp(info, slot)); } });
       const run = (resp) => call(rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: stub(resp) }));
       const otherId = await run((i) => ({ decision: 'allow', id: 'apr-someone-else', bind: i.bind, echo: i.bind }));
       const noEcho = await run((i, s) => ({ decision: 'allow', id: s.id, bind: i.bind }));
@@ -96,7 +98,7 @@ module.exports = async function (t) {
       const first = await call(rt, 'write_workspace_file', { target: 'T2', content: 'y' }, ctxOf(rt, sid, { approvals: stub((i, s) => { firstId = s.id; return { decision: 'deny', id: s.id, bind: i.bind, echo: i.bind }; }) }));
       const replay = await call(rt, 'write_workspace_file', { target: 'T2', content: 'y' }, ctxOf(rt, sid, { approvals: stub((i) => ({ decision: 'allow', id: firstId, bind: i.bind, echo: i.bind })) }));
       t.ok('request id: replaying an earlier request\'s answer (its id) on a new request is refused; the nonce and the request id are single-use', !first.ok && !replay.ok && /different request/.test(replay.text));
-      const late = await call(rt, 'write_workspace_file', { target: 'T3', content: 'z' }, ctxOf(rt, sid, { approvals: { async requestBound(build) { const slot = { id: 'apr-late-1', expiresAtMs: Date.now() + 300 }; const info = build(slot); await sleep(2700); return { decision: 'allow', id: slot.id, bind: info.bind, echo: info.bind }; } } }));
+      const late = await call(rt, 'write_workspace_file', { target: 'T3', content: 'z' }, ctxOf(rt, sid, { approvals: { async requestBound(build) { const slot = { id: 'apr-late-1', expiresAtMs: Date.now() + 300 }; const info = build(slot); await sleep(2700); return OWN.own(info, { decision: 'allow', id: slot.id, bind: info.bind, echo: info.bind }); } } }));
       t.ok('request id: a correctly echoed answer that arrives after the queue expiry bound into the hash is refused', !late.ok && /expired/.test(late.text));
       const legacyQ = await call(rt, 'write_workspace_file', { target: 'T4', content: 'w' }, ctxOf(rt, sid, { approvals: { async request(info) { return { decision: 'allow', id: 'apr-old', bind: info.bind, echo: info.bind }; } } }));
       t.ok('compatibility: an approval channel that cannot do request-bound approvals (v1/v2 queue) cannot approve a privileged operation; nothing is written and nothing is asked', !legacyQ.ok && /request-bound/.test(legacyQ.text) && !fs.existsSync(path.join(ws, 'notes', 'd.txt')));
@@ -104,9 +106,9 @@ module.exports = async function (t) {
     }
     {
       // cross-agent and cross-operation reuse at the policy level: the binding names the agent and the exact operation
-      const mk = (agent) => { const pol = { version: 1, user: 'owner', agents: ['sovereignmind', 'sovereignclaw'], sandbox: { effects: ['file'] }, workspace: { roots: [os.tmpdir()], hosts: [] }, grants: [{ id: 'g', tool: 'w', effect: 'file', resources: ['file:' + fwd(os.tmpdir()) + '/*'], approval: 'required' }] }; const az = createAuthz(pol); const tool = { name: 'w', effect: 'file', perm: 'own', resource: (a) => [a.path] }; const dec = az.decide({ tool, args: { path: path.join(os.tmpdir(), 'x.txt'), content: 'a' }, sessionId: 's', runId: 'r', ctx: { agent, user: 'owner' } }); const full = D.stable({ path: path.join(os.tmpdir(), 'x.txt'), content: 'a' }); return { az, dec, bnd: az.bindApproval(dec, { sessionId: 's', runId: 'r', requestId: 'apr-1', expiresAt: Date.now() + 60000, fullArgs: full }) }; };
+      const mk = (agent) => { const pol = { version: 1, user: 'owner', agents: ['sovereignmind', 'sovereignclaw'], sandbox: { effects: ['file'] }, workspace: { roots: [os.tmpdir()], hosts: [] }, grants: [{ id: 'g', tool: 'w', effect: 'file', resources: ['file:' + fwd(os.tmpdir()) + '/*'], approval: 'required' }] }; const az = createAuthz(pol, { approvalState: createApprovalState(fs.mkdtempSync(path.join(os.tmpdir(), 'm312-st-'))), presenters: [OWN.PRESENTER] }); const tool = { name: 'w', effect: 'file', perm: 'own', resource: (a) => [a.path] }; const dec = az.decide({ tool, args: { path: path.join(os.tmpdir(), 'x.txt'), content: 'a' }, sessionId: 's', runId: 'r', ctx: { agent, user: 'owner' } }); const full = D.stable({ path: path.join(os.tmpdir(), 'x.txt'), content: 'a' }); return { az, dec, bnd: az.bindApproval(dec, { sessionId: 's', runId: 'r', requestId: 'apr-1', expiresAt: Date.now() + 60000, fullArgs: full }) }; };
       const A = mk('sovereignmind'), B = mk('sovereignclaw');
-      const resp = (x) => ({ decision: 'allow', id: 'apr-1', bind: x.bnd.hash, echo: x.bnd.hash });
+      const resp = (x) => OWN.own({ display: x.bnd.display, bind: x.bnd.hash }, { decision: 'allow', id: 'apr-1', bind: x.bnd.hash, echo: x.bnd.hash });
       t.ok('cross-agent: an approval echoing the hash issued for the same operation by another agent does not approve this agent\'s operation, and each accepts only its own', A.bnd.hash !== B.bnd.hash && !A.az.checkApproval(A.dec, resp(B), A.bnd).ok && A.az.checkApproval(A.dec, resp(A), A.bnd).ok);
     }
 
@@ -224,14 +226,14 @@ module.exports = async function (t) {
       const mkSession = async () => (await http(rt, rt.token, 'POST', '/v1/sessions', { title: 't' })).body.id;
       // use a provider that answers instantly: the fake model replies with text, so the run finishes without tool calls
       const owner = await mkSession(), claimsDirect = await mkSession(), downgraded = await mkSession(), viaRelay = await mkSession();
-      await http(rt, rt.token, 'POST', '/v1/sessions/' + owner + '/messages', { text: 'Create notes/o1.txt with: a' });
-      await http(rt, rt.token, 'POST', '/v1/sessions/' + downgraded + '/messages', { text: 'Create notes/o2.txt with: a', origin: 'relayed' });
+      await http(rt, rt.ownerToken, 'POST', '/v1/sessions/' + owner + '/messages', { text: 'Create notes/o1.txt with: a' });
+      await http(rt, rt.ownerToken, 'POST', '/v1/sessions/' + downgraded + '/messages', { text: 'Create notes/o2.txt with: a', origin: 'relayed' });
       const viaRelayRes = await http(rt, relayToken, 'POST', '/v1/sessions/' + viaRelay + '/messages', { text: 'Create notes/o3.txt with: a', origin: 'direct' });
       await http(rt, rt.token, 'POST', '/v1/sessions/' + claimsDirect + '/messages', { text: 'Create notes/o4.txt with: a', origin: 'direct' });
       const stamp = (sid) => rt.store.loadMessages(sid).find((m) => m.role === 'user' && !m.runtime).origin;
-      t.ok('origin: the runtime stamps the origin from the credential: the owner token is direct (a claim of direct changes nothing), a body may downgrade it to relayed, and a scoped channel token yields relayed whatever the body claims', stamp(owner).kind === 'direct' && stamp(claimsDirect).kind === 'direct' && stamp(downgraded).kind === 'relayed' && viaRelayRes.status === 200 && stamp(viaRelay).kind === 'relayed' && stamp(viaRelay).channel === 'telegram-relay');
+      t.ok('origin: the runtime stamps the origin from the credential: the owner credential is direct and the general API token is only unscoped (a claim of direct changes nothing), a body may downgrade it to relayed, and a scoped channel token yields relayed whatever the body claims', stamp(owner).kind === 'direct' && stamp(claimsDirect).kind === 'unscoped' && stamp(downgraded).kind === 'relayed' && viaRelayRes.status === 200 && stamp(viaRelay).kind === 'relayed' && stamp(viaRelay).channel === 'telegram-relay');
       const tgt = (sid) => rt.extra.targetBook.resolve({ sessionId: sid, agent: 'sovereignmind' }, 'T1');
-      t.ok('origin: only the direct messages produced targets (o1 and o4); the downgraded and relayed ones produced none', tgt(owner).ok && /o1\.txt$/.test(tgt(owner).entry.rel) && tgt(claimsDirect).ok && !tgt(downgraded).ok && !tgt(viaRelay).ok);
+      t.ok('origin: only the owner-credential message produced a target (o1); the API-token (even claiming direct), downgraded and relayed ones produced none', tgt(owner).ok && /o1\.txt$/.test(tgt(owner).entry.rel) && !tgt(claimsDirect).ok && !tgt(downgraded).ok && !tgt(viaRelay).ok);
       const noApprove = await http(rt, relayToken, 'POST', '/v1/approvals/apr-x', { decision: 'allow' });
       const noList = await http(rt, relayToken, 'GET', '/v1/approvals');
       const noTools = await http(rt, relayToken, 'GET', '/v1/tools');

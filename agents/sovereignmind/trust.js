@@ -203,6 +203,8 @@ function createGuard(o) {
                 if (!ctx.approvals) { authz.release(dec); rec({ decision: 'deny', ok: false, reason: 'approval required, no approval channel' }); mark('denied', { by: 'authz', reason: 'approval required, no approval channel' }); return { ok: false, denied: true, text: 'Denied: "' + name + '" needs your explicit approval and there is no approval channel.' }; }
                 // M3.12 Phase 3: cheap, read-only feasibility checks BEFORE the user is asked. A precheck never replaces the checks the tool makes when it runs.
                 const deny = (by, why) => { authz.release(dec); rec({ decision: 'deny', ok: false, reason: by + ': ' + why }); mark('denied', { by, reason: String(why).slice(0, 160) }); return { ok: false, denied: true, text: 'Denied: ' + why + '.' }; };
+                // M3.12 remediation: no privileged approval is requested unless a trusted approval presenter is registered (an approved client that attests it rendered the canonical request)
+                if (typeof authz.hasPresenter !== 'function' || !authz.hasPresenter()) return deny('presenter', 'no trusted approval presenter is registered, so "' + name + '" cannot be approved (privileged operations stay disabled until an approved client is registered)');
                 const pre = await feasibility(tool, vv.value, ctx, 'before-approval');
                 if (!pre.ok) return deny('precheck', pre.reason);
                 // M3.12 Phase 2: what is asked must be presentable in full. An approval is never requested for arguments the user cannot be shown completely.
@@ -215,7 +217,7 @@ function createGuard(o) {
                 let bnd = null;
                 const resp = await ctx.approvals.requestBound((slot) => {
                   bnd = authz.bindApproval(dec, { sessionId: ctx.sessionId, runId: ctx.runId, requestId: slot.id, expiresAt: slot.expiresAtMs, fullArgs: full });
-                  return { agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full, display: bnd.display, argsHash: dec.opHash.slice(0, 16), bind: bnd.hash, requireBind: true, binding: bnd.binding, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') };
+                  return { agent: ctx.agent, tool: name, args: summarize(a), fullArgs: full, display: bnd.display, argsHash: dec.opHash.slice(0, 16), bind: bnd.hash, requireBind: true, requireOwner: true, binding: bnd.binding, effect: dec.effect, resources: dec.resources, identity: dec.identity, sessionId: ctx.sessionId, taint: taints, why: dec.reasons.join('; ') };
                 });
                 const chk = authz.checkApproval(dec, resp, bnd);
                 rec({ decision: chk.ok ? 'allow' : 'deny', ok: chk.ok, reason: 'approval ' + (chk.ok ? 'given for this exact operation' : chk.reason) });
