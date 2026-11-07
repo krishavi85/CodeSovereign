@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const mind = require('../agents/sovereignmind');
-const { createRuntime } = require('../agents/shared/runtime');
+const createRuntime = require('./mind-owner-support').wrapCreateRuntime(require('../agents/shared/runtime').createRuntime);
 const { ToolRegistry } = require('../agents/shared/tools');
 const trust = require('../agents/sovereignmind/trust');
 const claims = require('../agents/sovereignmind/claims');
