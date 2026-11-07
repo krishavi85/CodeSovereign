@@ -42,6 +42,19 @@ function present(entry, presenter, now) {
     item.fields = { operation: d.operation, tool: d.tool, agent: d.agent, user: d.user, route: d.route, session: d.session, run: d.run, targets: d.targets, argsHash: d.argsHash, expiresAt: d.expiresAt, request: d.request };
     item.consequences = consequences(d);
     item.text = p.text; item.textHash = D.sha(p.text); item.bind = info.bind;
+    // a batch: list every destination with the size and sha256 of ITS content, derived from the bound arguments (the targets are the tool's resources, in the same order as the files)
+    if (d.tool === 'write_workspace_files') {
+      try {
+        const fl = JSON.parse(d.details).files;
+        if (!Array.isArray(fl) || fl.length !== d.targets.length) throw new Error('count');
+        item.files = fl.map((f, i) => ({ target: f.target, destination: d.targets[i], bytes: Buffer.byteLength(String(f.content), 'utf8'), sha256: D.sha(f.content) }));
+        item.consequences[0] = 'Approving lets agent "' + d.agent + '" create ' + fl.length + ' new files, listed below, in one step. This one approval covers exactly this list.';
+        item.consequences.splice(2, 0, 'If it stops part-way, files already created stay; the agent is told exactly which were and were not written. Nothing is rolled back.');
+      } catch (_) {
+        item.ok = false; item.problems.push('the batch could not be listed file by file from the bound arguments');
+        delete item.text; delete item.bind; delete item.textHash; delete item.consequences; delete item.fields;
+      }
+    }
   } else if (b) item.fields = { request: b.requestId, expiresAt: b.expiresAt };
   return { item, attest: item.ok ? p.attest : null };
 }
@@ -58,7 +71,7 @@ const PAGE = (csrf, nonce) => '<!doctype html><html lang="en"><head><meta charse
   'function call(method,path,body){return fetch(path,{method:method,headers:{"content-type":"application/json","x-panel-token":CSRF},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return {status:r.status,body:j}})})}' +
   'function card(it){var c=h("div",{cls:"card"+(it.ok?"":" blocked")});c.appendChild(h("div",{text:"Request "+it.id,cls:it.ok?"ok":"bad"}));' +
   'if(!it.ok){c.appendChild(h("p",{cls:"bad",text:"BLOCKED: this request cannot be approved here."}));var ul=h("ul");it.problems.forEach(function(p){ul.appendChild(h("li",{text:p}))});c.appendChild(ul);c.appendChild(h("button",{text:"Deny",onclick:function(){decide(it,"deny")}}));return c}' +
-  'var f=it.fields,dl=h("dl");[["Operation",f.operation+" ("+f.tool+")"],["Source agent",f.agent],["User",f.user],["Route",f.route],["Target",f.targets.join(", ")],["Session / run",f.session+" / "+f.run],["Content hash",f.argsHash],["Expires",new Date(f.expiresAt).toISOString()]].forEach(function(p){dl.appendChild(h("dt",{text:p[0]}));dl.appendChild(h("dd",{text:p[1]}))});c.appendChild(dl);' +
+  'var f=it.fields,dl=h("dl");[["Operation",f.operation+" ("+f.tool+")"],["Source agent",f.agent],["User",f.user],["Route",f.route],["Target",f.targets.join(", ")],["Session / run",f.session+" / "+f.run],["Content hash",f.argsHash],["Expires",new Date(f.expiresAt).toISOString()]].forEach(function(p){dl.appendChild(h("dt",{text:p[0]}));dl.appendChild(h("dd",{text:p[1]}))});c.appendChild(dl);if(it.files){c.appendChild(h("div",{text:"Files in this batch ("+it.files.length+"):"}));var fu=h("ul");it.files.forEach(function(x){fu.appendChild(h("li",{text:x.target+" -> "+x.destination+"  ("+x.bytes+" bytes, sha256 "+x.sha256+")"}))});c.appendChild(fu)}' +
   'c.appendChild(h("div",{text:"If you approve:"}));var ul2=h("ul");it.consequences.forEach(function(p){ul2.appendChild(h("li",{text:p}))});c.appendChild(ul2);c.appendChild(h("div",{text:"Exact request, in full:"}));c.appendChild(h("pre",{text:it.text}));' +
   'var st=h("p",{cls:"note"});var yes=h("button",{text:"Approve this exact request",cls:"go",onclick:function(){yes.disabled=true;decide(it,"allow",st)}});var no=h("button",{text:"Deny",onclick:function(){decide(it,"deny",st)}});c.appendChild(yes);c.appendChild(no);c.appendChild(st);' +
   'var left=f.expiresAt-Date.now();if(left<=0){yes.disabled=true;st.textContent="Expired."}return c}' +
