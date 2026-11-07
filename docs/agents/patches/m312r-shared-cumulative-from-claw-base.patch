@@ -1,0 +1,209 @@
+diff --git a/agents/shared/approvals.js b/agents/shared/approvals.js
+index 6b84a47..56c5e62 100644
+--- a/agents/shared/approvals.js
++++ b/agents/shared/approvals.js
+@@ -3,26 +3,64 @@ const { uid, now } = require('./util');
+ 
+ // pending approvals live in memory on purpose: after a restart nothing is pending, so nothing can be approved by a stale request.
+ // Unanswered requests are denied when they time out.
++//
++// Contract (v2, additive; every consumer written against v1 keeps working):
++//   request(info)  -> Promise<{ decision: 'allow'|'deny', reason, id, bind, echo, decidedAt }>
++//       `echo` is the hash the DECIDER supplied (undefined if none): a caller that must be sure the decider was shown this exact operation compares echo with the hash
++//       it computed, instead of trusting `bind` (which is simply what the caller sent).
++//       `info` is free-form for the caller; if it carries `bind` (an operation hash the caller computed), the answer carries the same `bind`, so the caller
++//       can reject an answer that belongs to another operation. `id` is the approval reference (unique per request, usable once).
++//   decide(id, decision, bind?) -> boolean       (v1 signature and meaning; the optional third argument is the hash the decider was shown)
++//       info.requireBind === true (opt-in, needs info.bind): an allow is accepted only if it echoes that hash
++//   decideDetailed(id, decision, bind?) -> { decided, reason }   same, with the reason an answer was refused
++//   requestBound(build) -> Promise<same answer>   (v3) id and expiry are assigned before the request info is built, so the info (and the hash the decider must echo) can name them
++//   list() -> [{ id, createdAt, expiresAt, info }]
+ class ApprovalQueue {
+   constructor(opts) { this.pending = new Map(); this.timeoutMs = (opts && opts.timeoutMs) || 120000; this.onChange = (opts && opts.onChange) || function () {}; }
+-  request(info) {
+-    const id = uid('apr');
++  request(info) { return this._open(uid('apr'), info); }
++  /* v3, two-stage (M3.12): the queue assigns the request id and its expiry FIRST and hands them to `build`, which returns the request info. A caller that must bind an
++   * approval cryptographically to this exact request (id and expiry inside the hash it asks the decider to echo) builds its binding there. build({ id, createdAt,
++   * expiresAt, expiresAtMs }) runs synchronously; if it throws, nothing is queued and the promise rejects. If the info carries a binding record, its requestId must be
++   * this id (the queue refuses a record that names another request). */
++  requestBound(build) {
++    const id = uid('apr'), createdAt = now(), expiresAtMs = Date.parse(createdAt) + this.timeoutMs;
++    let info;
++    try {
++      info = build({ id, createdAt, expiresAt: new Date(expiresAtMs).toISOString(), expiresAtMs });
++      if (info && info.binding && (info.binding.requestId !== id || info.binding.expiresAt !== expiresAtMs)) throw new Error('the binding record does not name this request');
++    } catch (e) { return Promise.reject(e); }
++    return this._open(id, info, createdAt);
++  }
++  _open(id, info, createdAt0) {
+     return new Promise((resolve) => {
+       const timer = setTimeout(() => this._settle(id, 'deny', 'timed out'), this.timeoutMs);
+-      this.pending.set(id, { id, createdAt: now(), info, resolve, timer });
++      const createdAt = createdAt0 || now();
++      this.pending.set(id, { id, createdAt, expiresAt: new Date(Date.parse(createdAt) + this.timeoutMs).toISOString(), info, resolve, timer });
+       this.onChange('requested', { id, info });
+     });
+   }
+-  _settle(id, decision, why) {
++  _settle(id, decision, why, echo, extra) {
+     const p = this.pending.get(id);
+     if (!p) return false;
+     clearTimeout(p.timer); this.pending.delete(id);
+-    p.resolve({ decision, reason: why || 'decided by the user' });
++    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, echo, decidedAt: now(), by: extra && extra.by, attest: extra && extra.attest });
+     this.onChange('decided', { id, decision });
+     return true;
+   }
+-  decide(id, decision) { return this._settle(id, decision === 'allow' ? 'allow' : 'deny'); }
+-  list() { return Array.from(this.pending.values()).map((p) => ({ id: p.id, createdAt: p.createdAt, info: p.info })); }
++  decideDetailed(id, decision, bind, extra) {
++    const p = this.pending.get(id);
++    if (!p) return { decided: false, reason: 'no such pending approval (already decided, expired or from before a restart)' };
++    // M3.12 remediation: a request marked requireOwner (privileged operations) is decided only with the owner credential. `extra.by` is set by the HTTP layer from the credential, never from the body.
++    if (p.info && p.info.requireOwner === true && !(extra && extra.by === 'owner')) return { decided: false, reason: 'this approval must be given with the owner credential' };
++    if (Date.now() > Date.parse(p.expiresAt)) return { decided: false, reason: 'this approval request has expired' };
++    // an allow for a different operation than the one the decider was shown is refused and the request stays pending
++    if (decision === 'allow' && bind !== undefined && p.info && p.info.bind !== undefined && p.info.bind !== bind) return { decided: false, reason: 'the operation hash does not match this request' };
++    // opt-in strictness: a request created with `requireBind: true` accepts an allow only from a decider that echoes the operation hash it was shown
++    if (decision === 'allow' && p.info && p.info.requireBind === true && p.info.bind !== undefined && bind !== p.info.bind) return { decided: false, reason: 'this approval must echo the operation hash that was shown' };
++    return { decided: this._settle(id, decision === 'allow' ? 'allow' : 'deny', undefined, bind, extra), reason: null };
++  }
++  decide(id, decision, bind, extra) { return this.decideDetailed(id, decision, bind, extra).decided; }
++  list() { return Array.from(this.pending.values()).map((p) => ({ id: p.id, createdAt: p.createdAt, expiresAt: p.expiresAt, info: p.info })); }
+   denyAll(why) { for (const id of Array.from(this.pending.keys())) this._settle(id, 'deny', why || 'shutting down'); }
+ }
+ 
+diff --git a/agents/shared/cli.js b/agents/shared/cli.js
+index 0644e9f..c363501 100644
+--- a/agents/shared/cli.js
++++ b/agents/shared/cli.js
+@@ -34,6 +34,7 @@ async function runCli(spec, argv, io) {
+   const home = resolveHome(spec);
+   const rtFile = path.join(home, 'runtime.json');
+   const running = () => { const i = readJson(rtFile, null); return i && pidAlive(i.pid) ? i : null; };
++  const ownerToken = () => { try { return fs.readFileSync(path.join(home, 'owner-token'), 'utf8').trim(); } catch (_) { return ''; } };
+   const token = () => { try { return fs.readFileSync(path.join(home, 'api-token'), 'utf8').trim(); } catch (_) { return ''; } };
+ 
+   if (!cmd || cmd === 'help' || flags.help) { out(HELP(spec.name)); return 0; }
+@@ -65,7 +66,7 @@ async function runCli(spec, argv, io) {
+ 
+   const info = running();
+   if (!info) { out(spec.name + ' is not running'); return cmd === 'status' ? 3 : 1; }
+-  const tk = token();
++  const tk = ownerToken() || token(); // the CLI is the owner's own tool: it uses the owner credential when it exists
+ 
+   if (cmd === 'status') { const r = await api(info, tk, 'GET', '/health'); out(JSON.stringify(await r.json(), null, 2)); return r.ok ? 0 : 1; }
+   if (cmd === 'sessions') { const r = await api(info, tk, 'GET', '/v1/sessions'); out(JSON.stringify(await r.json(), null, 2)); return 0; }
+diff --git a/agents/shared/runner.js b/agents/shared/runner.js
+index 94f9a70..065dd0c 100644
+--- a/agents/shared/runner.js
++++ b/agents/shared/runner.js
+@@ -50,7 +50,7 @@ class Runner extends EventEmitter {
+     const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, budget.limits.maxMs);
+     const emit = (type, data) => { try { this.emit('event', Object.assign({ type, runId: run.id, sessionId, ts: now() }, data || {})); } catch (_) { /* listener bugs must not break a run */ } };
+     const ctx = { agent: this.agent, sessionId, runId: run.id, permissions: this.permissions, approvals: this.approvals, audit: this.audit, signal: ctl.signal, emit, runner: this, depth: o.depth || 0, registry };
+-    if (o.userText) this.store.appendMessage(sessionId, { role: 'user', content: o.userText });
++    if (o.userText) this.store.appendMessage(sessionId, o.origin ? { role: 'user', content: o.userText, origin: o.origin } : { role: 'user', content: o.userText }); // M3.12: origin = { kind, channel } assigned by the entry point, never by the text
+     if (o.note) this.store.appendMessage(sessionId, { role: 'user', content: o.note, runtime: true });
+     this.store.touch(sessionId);
+     emit('run.started', { resumed: run.resumed });
+@@ -86,7 +86,7 @@ class Runner extends EventEmitter {
+         const all = res.toolCalls || [];
+         const calls = all.slice(0, MAX_CALLS_PER_TURN);
+         if (all.length > calls.length) run.droppedCalls = (run.droppedCalls || 0) + all.length - calls.length;
+-        this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', tool_calls: calls.length ? calls : undefined, usage: res.usage || undefined, recoveredFromText: res.recoveredFromText || undefined });
++        this.store.appendMessage(sessionId, { role: 'assistant', content: res.text || '', tool_calls: calls.length ? calls : undefined, usage: res.usage ? Object.assign({}, res.usage, { ttftMs: res.ttftMs != null ? res.ttftMs : undefined }) : undefined, recoveredFromText: res.recoveredFromText || undefined });
+         if (!calls.length) { text = res.text || '(the model returned no text)'; finish('done'); emit('run.finished', { text }); return { runId: run.id, status: 'done', text, budget: budget.snapshot() }; }
+         for (const c of calls) {
+           const sig = c.name + JSON.stringify(c.arguments || {});
+diff --git a/agents/shared/runtime.js b/agents/shared/runtime.js
+index 0ff9063..2e37d6d 100644
+--- a/agents/shared/runtime.js
++++ b/agents/shared/runtime.js
+@@ -54,8 +54,14 @@ async function createRuntime(spec, overrides) {
+   const tokenFile = path.join(home, 'api-token');
+   if (!fs.existsSync(tokenFile)) atomicWrite(tokenFile, crypto.randomBytes(32).toString('hex'), 0o600);
+   const token = fs.readFileSync(tokenFile, 'utf8').trim();
++  // M3.12 remediation: the owner credential (direct authority, may decide privileged approvals) is a different secret from the API token a gateway or relay holds
++  const ownerFile = path.join(home, 'owner-token');
++  if (!cfg.ownerToken && !fs.existsSync(ownerFile)) atomicWrite(ownerFile, crypto.randomBytes(32).toString('hex'), 0o600);
++  const ownerToken = typeof cfg.ownerToken === 'string' && cfg.ownerToken ? cfg.ownerToken : fs.readFileSync(ownerFile, 'utf8').trim();
++  if (ownerToken.length < 16 || ownerToken === token) throw new Error('the owner token must be at least 16 characters and different from the API token');
++  for (const c of (Array.isArray(cfg.channels) ? cfg.channels : [])) if (c && c.token === ownerToken) throw new Error('a channel token must differ from the owner token');
+ 
+-  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
++  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, ownerToken, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
+   /* Measured model capabilities: shared evidence, read-only here; the policy that uses it is this agent's own (config.capabilityPolicy). */
+   const capPolicy = Object.assign({ mode: 'enforce', allowUnsupported: false }, cfg.capabilityPolicy || {});
+   const capView = { enabled: cfg.capabilities !== false, registry: cfg.capabilities === false ? null : new CapabilityRegistry({ dir: cfg.capabilityDir, readOnly: true }), identity: null, decision: null, checkedAt: null, error: null };
+@@ -86,6 +92,16 @@ async function createRuntime(spec, overrides) {
+     return { promise, runId: slot && slot.runId };
+   }
+   rt.startRun = startRun;
++  // M3.12: where a message came from is decided by the credential that carried it (server.js sets c.channel), never by the text. A body may only DOWNGRADE the origin
++  // (a relay that holds the owner token can say so); a claim of 'direct' is ignored, and a scoped channel token cannot be upgraded by anything in the request.
++  const ORIGINS = ['unscoped', 'relayed', 'schedule', 'webhook', 'retrieved', 'memory', 'specialist', 'unspecified'];
++  function originOf(c) {
++    const ch = c && c.channel ? c.channel : { id: 'api', origin: 'unscoped' }; // no recognised credential = no authority
++    const claim = c && c.body && typeof c.body.origin === 'string' ? c.body.origin : null;
++    if (ch.origin !== 'direct') return { kind: ORIGINS.indexOf(ch.origin) >= 0 ? ch.origin : 'unspecified', channel: ch.id };
++    return claim && claim !== 'direct' && ORIGINS.indexOf(claim) >= 0 ? { kind: claim, channel: ch.id } : { kind: 'direct', channel: ch.id };
++  }
++  rt.originOf = originOf;
+   const need = (c, m) => { if (!c) throw err('BAD_REQUEST', m); };
+ 
+   const routes = [
+@@ -100,10 +116,10 @@ async function createRuntime(spec, overrides) {
+     { method: 'GET', path: '/v1/sessions', handler: () => ({ sessions: store.listSessions() }) },
+     { method: 'POST', path: '/v1/sessions', handler: (c) => store.createSession(c.body.title) },
+     { method: 'GET', path: '/v1/sessions/:id', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); const m = store.sessionMeta(c.params.id); if (!m) throw err('NOT_FOUND', 'session not found'); return { session: m, messages: store.loadMessages(c.params.id), busy: rt.runner.isBusy(c.params.id) }; } },
+-    { method: 'POST', path: '/v1/sessions/:id/messages', handler: async (c) => {
++    { method: 'POST', path: '/v1/sessions/:id/messages', channel: true, handler: async (c) => {
+       const text = c.body.text;
+       need(typeof text === 'string' && text.trim() && text.length <= 20000, 'text (1-20000 characters) is required');
+-      const { promise, runId } = startRun(c.params.id, text);
++      const { promise, runId } = startRun(c.params.id, text, { origin: originOf(c) });
+       if (c.body.stream) {
+         c.res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+         const sid = c.params.id;
+@@ -126,11 +142,11 @@ async function createRuntime(spec, overrides) {
+     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
+     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
+     { method: 'GET', path: '/v1/approvals', handler: () => ({ pending: approvals.list() }) },
+-    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); return { decided: approvals.decide(c.params.id, c.body.decision) }; } },
++    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel ? c.channel.id : null), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
+     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
+   ].concat(spec.routes ? spec.routes(rt, need) : []);
+ 
+-  rt.api = createApiServer({ routes, token, logger });
++  rt.api = createApiServer({ routes, token, ownerToken, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
+ 
+   rt.start = async function () {
+     store.acquireLock();
+diff --git a/agents/shared/server.js b/agents/shared/server.js
+index ebadc6a..5c5c23f 100644
+--- a/agents/shared/server.js
++++ b/agents/shared/server.js
+@@ -48,9 +48,19 @@ function createApiServer(o) {
+         if (m) { hit = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; }
+       }
+       if (!hit) return send(compiled.some((r) => r.re.test(url.pathname)) ? 405 : 404, { error: 'not found' });
+-      if (hit.auth !== false && !tokenOk(req.headers.authorization, o.token)) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
++      // M3.12: the primary token is the owner's own control channel (origin 'direct'). A scoped channel token (a relay, a webhook receiver, a scheduler) is accepted only on routes
++      // marked channel:true, and the origin it carries is fixed by the token, never by anything in the request.
++      // M3.12 remediation: "direct" authority belongs to a SEPARATE owner credential (o.ownerToken). The general API token still opens every route (existing gateways keep
++      // working) but is only an unscoped credential: it never yields direct authority and cannot decide a privileged approval.
++      let channel = null;
++      if (hit.auth !== false) {
++        if (typeof o.ownerToken === 'string' && o.ownerToken && tokenOk(req.headers.authorization, o.ownerToken)) channel = { id: 'owner', origin: 'direct', owner: true };
++        else if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'api', origin: 'unscoped', owner: false };
++        else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
++        if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
++      }
+       const body = (req.method === 'POST' || req.method === 'PUT') ? await readBody(req) : {};
+-      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send };
++      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send, channel };
+       const out = await hit.handler(ctx);
+       if (out !== undefined && !res.headersSent) send(200, out);
+     } catch (e) {
