@@ -56,6 +56,8 @@ function createAuth(home, diag) {
     },
     revokeClient(id) { const c = clients.find((x) => x.id === id); if (!c) throw err('NOT_FOUND', 'client not found'); c.revokedAt = c.revokedAt || now(); saveC(); diag.info('client.revoked', { client: id }); return pubC(c); },
 
+    rotateClient(id) { const c = clients.find((x) => x.id === id && !x.revokedAt); if (!c) throw err('NOT_FOUND', 'client not found'); const secret = 'scg_' + id + '_' + crypto.randomBytes(24).toString('hex'); c.hash = hex(sha(secret)); c.rotatedAt = now(); saveC(); diag.info('client.rotated', { client: id }); return Object.assign(pubC(c), { secret }); },
+
     // Bearer authentication for the gateway listener. Returns the client, or throws { status }.
     authenticate(header, remote) {
       if (lockedOut(remote)) { diag.warn('auth.locked_out', { remote }); throw err('LOCKED', 'too many failed attempts; wait a minute', { status: 429 }); }

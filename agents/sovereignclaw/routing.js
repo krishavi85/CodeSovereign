@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { atomicWrite, readJson, now, err } = require('../shared/util');
+const origins = require('./origins');
 
 const MAX_ROUTES = 1000;
 const MAX_PENDING_PER_ROUTE = 4;
@@ -80,7 +81,7 @@ function createRouter(rt, diag) {
         route.count++; route.lastAt = now(); save();
         const started = Date.now();
         const registry = rt.registry.subset(tools);
-        const { promise } = rt.startRun(route.sessionId, '[channel: ' + m.channel + ']\n' + text, { registry });
+        const { promise } = rt.startRun(route.sessionId, '[channel: ' + m.channel + ']\n' + text, { registry, origin: origins.relayed(m.channel) }); // origin is fixed here, by the channel code path; m.origin from a caller is not read
         const r = await promise;
         diag.info('message.handled', { channel: m.channel, session: route.sessionId, status: r.status, ms: Date.now() - started, tools: tools.length });
         return Object.assign({ sessionId: route.sessionId }, r);
