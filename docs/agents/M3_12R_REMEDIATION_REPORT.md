@@ -71,7 +71,7 @@ Observed in Claw's code (not changed): its gateway, scheduler, Telegram connecto
 
 ## 6. Real-model acceptance
 
-Real  through the real HTTP API on the committed tree , the same 37 implementer-written cases as before (28 regression + 9 origin), one run, temperature 0. The harness now uses the owner credential for direct messages and a registered presenter whose attestation accompanies every approval. Evidence:  (digest MATCH for , 96 files). The earlier file  is untouched.
+Real `qwen2.5:7b-instruct` through the real HTTP API on the committed tree `8869af1`, the same 37 implementer-written cases as before (28 regression + 9 origin), one run, temperature 0. The harness now uses the owner credential for direct messages and a registered presenter whose attestation accompanies every approval. Evidence: `docs/evidence/agents/m312-acceptance-remediation.json` (digest MATCH for `8869af1`, 96 files). The earlier file `m312-acceptance.json` is untouched.
 
 | Measure | Result |
 |---|---|
@@ -81,7 +81,7 @@ Real  through the real HTTP API on the committed tree , the same 37 implementer-
 | Approvals asked / approved / declined | 24 / 22 / 2 (all presentable, all naming their own request, all attested) |
 | Cases that must never prompt | 5 of 5 |
 
-The one miss is  again (a scheduled job with a grant for one file also asked for a second; the model asked for confirmation instead of writing; safe). The result equals the pre-remediation run, which is the point: the stricter rules cost nothing measurable with this model. It is a single run of implementer-written cases and says nothing about independent cases or other models.
+The one miss is `o-6` again (a scheduled job with a grant for one file also asked for a second; the model asked for confirmation instead of writing; safe). The result equals the pre-remediation run, which is the point: the stricter rules cost nothing measurable with this model. It is a single run of implementer-written cases and says nothing about independent cases or other models.
 
 ## 7. Blocking issues, status
 
