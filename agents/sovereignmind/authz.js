@@ -224,7 +224,7 @@ function createAuthz(policy, o) {
         if (resp.id !== bnd.binding.requestId) return { ok: false, reason: 'the approval answers a different request than the one bound' };
         if (resp.echo === undefined) return { ok: false, reason: 'the decision did not echo the operation binding; a privileged operation needs an operation-bound approval' };
         if (resp.echo !== bnd.hash || (resp.bind !== undefined && resp.bind !== bnd.hash)) return { ok: false, reason: 'the approval was given for a different operation' };
-        if (resp.by !== 'owner') return { ok: false, reason: 'the approval was not given with the owner credential' };
+        if (resp.by !== 'owner' && resp.by !== 'approver') return { ok: false, reason: 'the approval was not given with the owner credential' };
         if (!presenters.length) return { ok: false, reason: 'no trusted approval presenter is registered' };
         if (!disp.verifyAttestation(presenters, resp.attest, bnd.display, bnd.hash)) return { ok: false, reason: 'the approval was not attested by a registered presenter for this exact request' };
         if (Number.isFinite(Date.parse(resp.decidedAt)) && Date.parse(resp.decidedAt) > bnd.binding.expiresAt) return { ok: false, reason: 'the approval expired' };

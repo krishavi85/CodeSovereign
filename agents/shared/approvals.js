@@ -51,7 +51,7 @@ class ApprovalQueue {
     const p = this.pending.get(id);
     if (!p) return { decided: false, reason: 'no such pending approval (already decided, expired or from before a restart)' };
     // M3.12 remediation: a request marked requireOwner (privileged operations) is decided only with the owner credential. `extra.by` is set by the HTTP layer from the credential, never from the body.
-    if (p.info && p.info.requireOwner === true && !(extra && extra.by === 'owner')) return { decided: false, reason: 'this approval must be given with the owner credential' };
+    if (p.info && p.info.requireOwner === true && !(extra && (extra.by === 'owner' || extra.by === 'approver'))) return { decided: false, reason: 'this approval must be given with the owner credential' };
     if (Date.now() > Date.parse(p.expiresAt)) return { decided: false, reason: 'this approval request has expired' };
     // an allow for a different operation than the one the decider was shown is refused and the request stays pending
     if (decision === 'allow' && bind !== undefined && p.info && p.info.bind !== undefined && p.info.bind !== bind) return { decided: false, reason: 'the operation hash does not match this request' };

@@ -2,6 +2,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const D = require('./approval-display');
+const signed = require('../shared/signed-request');
 
 /* M3.13 phase 2: the local approval panel.
  *
@@ -79,18 +80,27 @@ const PAGE = (nonce) => '<!doctype html><html lang="en"><head><meta charset="utf
   'function refresh(){call("GET","/api/pending").then(function(r){var items=(r.body&&r.body.items)||[];var sig=JSON.stringify(items.map(function(i){return [i.id,i.ok,i.textHash,i.bind]}));if(shown.sig===sig)return;shown.sig=sig;main.textContent="";if(!items.length)main.appendChild(h("p",{id:"empty",cls:"note",text:"No approvals are waiting."}));items.forEach(function(i){main.appendChild(card(i))})})}' +
   'function start(){var k=(location.hash||"").slice(1);try{history.replaceState(null,"",location.pathname)}catch(e){}if(!k){main.textContent="Open the launch link that was printed when the panel was started.";return}fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({launch:k})}).then(function(r){return r.json().then(function(j){return {status:r.status,body:j}})}).then(function(r){if(r.status!==200||!r.body.token){main.textContent="The launch link was refused. Start the panel again and use the new link.";return}CSRF=r.body.token;refresh();setInterval(refresh,1500)})}start()})();</script></body></html>';
 
-/* opts: { agentUrl, ownerToken, presenter: {id,key}, port (0 = any), clock } -> { port, url, token, close() } */
+/* opts: { agentUrl, approverSecret, audience (the agent's name), presenter: {id,key}, port (0 = any), clock } -> { port, url, token, close() }
+ * M3.15: the panel no longer holds the owner token. It holds a narrow approver secret that is never sent: every request to the agent carries a MAC over exactly that request, and every
+ * answer must carry the agent's MAC over the answer (shared/signed-request.js). An endpoint that merely listens on the agent's port cannot produce one; the panel then shows and decides nothing. */
 async function startPanel(opts) {
   const agentUrl = String(opts.agentUrl).replace(/\/$/, ''), clock = opts.clock || Date.now;
   if (!opts.presenter || typeof opts.presenter.key !== 'string' || opts.presenter.key.length < 32) throw new Error('a registered presenter (id and a key of at least 32 characters) is required');
-  if (typeof opts.ownerToken !== 'string' || opts.ownerToken.length < 16) throw new Error('the owner token is required');
+  if (opts.ownerToken !== undefined) throw new Error('the panel does not accept the owner token any more; it takes the narrow approverSecret');
+  if (typeof opts.approverSecret !== 'string' || opts.approverSecret.length < 32) throw new Error('the approver secret (at least 32 characters) is required');
+  if (typeof opts.audience !== 'string' || !opts.audience) throw new Error('the name of the agent this panel serves (audience) is required');
   const csrf = crypto.randomBytes(24).toString('hex');
   const launch = crypto.randomBytes(24).toString('hex'); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
   let sessionFails = [];
   let boundPort = 0;
   const agent = async (method, p, body) => {
-    const r = await fetch(agentUrl + p, { method, headers: { authorization: 'Bearer ' + opts.ownerToken, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    return { status: r.status, body: await r.json().catch(() => ({})) };
+    const raw = body ? JSON.stringify(body) : '';
+    const hd = signed.sign({ secret: opts.approverSecret, audience: opts.audience, method, path: p, body: raw });
+    const r = await fetch(agentUrl + p, { method, headers: Object.assign({ 'content-type': 'application/json' }, hd), body: raw || undefined, signal: AbortSignal.timeout(10000) });
+    const text = await r.text();
+    if (!signed.verifyResponse({ secret: opts.approverSecret, audience: opts.audience, nonce: hd['x-approver-nonce'], status: r.status, body: text, mac: r.headers.get('x-approver-rmac') })) throw Object.assign(new Error('the endpoint on the agent port did not prove it is the agent; nothing was shown or decided'), { unverified: true });
+    let parsed = {}; try { parsed = text ? JSON.parse(text) : {}; } catch (_) { /* not JSON */ }
+    return { status: r.status, body: parsed };
   };
   const hostOk = (h) => h === '127.0.0.1:' + boundPort || h === 'localhost:' + boundPort;
   const send = (res, status, body, type, extra) => { const b = typeof body === 'string' ? body : JSON.stringify(body); res.writeHead(status, Object.assign({ 'content-type': type || 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin' }, extra || {})); res.end(b); };
@@ -142,7 +152,7 @@ async function startPanel(opts) {
         return send(res, 200, r.body);
       }
       return send(res, 404, { error: 'not found' });
-    } catch (e) { return send(res, 400, { error: String(e && e.message || e).slice(0, 120) }); }
+    } catch (e) { return send(res, e && e.unverified ? 502 : 400, { error: String(e && e.message || e).slice(0, 160), unverified: e && e.unverified === true ? true : undefined }); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(opts.port || 0, '127.0.0.1', resolve); });
   boundPort = server.address().port;

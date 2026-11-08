@@ -1,6 +1,7 @@
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
+const signed = require('./signed-request');
 
 const MAX_BODY = 1024 * 1024;
 
@@ -35,8 +36,11 @@ function createApiServer(o) {
     return Object.assign({}, r, { re, keys });
   });
   let port = 0;
+  const replay = signed.createReplayGuard();
   const srv = http.createServer(async (req, res) => {
-    const send = (status, obj) => { const b = JSON.stringify(obj); res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(b) }); res.end(b); };
+    let sigNonce = null; // M3.15: set when the request carried a valid approver signature; the response is then signed so the caller can verify who answered
+    const send = (status, obj) => { const b = JSON.stringify(obj); const hd = { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(b) }; if (sigNonce) hd['x-approver-rmac'] = signed.signResponse({ secret: o.approverSecret, audience: o.audience, nonce: sigNonce, status, body: b }); res.writeHead(status, hd); res.end(b); };
+    let bodyOnce = null; const getBody = () => bodyOnce || (bodyOnce = readBody(req));
     try {
       const host = String(req.headers.host || '');
       if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return send(403, { error: 'host not allowed' });
@@ -55,14 +59,23 @@ function createApiServer(o) {
       // working) but is only an unscoped credential: it never yields direct authority and cannot decide a privileged approval.
       let channel = null;
       if (hit.auth !== false) {
-        if (typeof o.ownerToken === 'string' && o.ownerToken && tokenOk(req.headers.authorization, o.ownerToken)) channel = { id: 'owner', origin: 'direct', owner: true };
+        // M3.15: the approval panel proves possession of a narrow approver secret per request (see signed-request.js) instead of sending a bearer token. That credential opens only routes marked approver:true.
+        if (req.headers['x-approver-mac'] !== undefined) {
+          if (hit.approver !== true || typeof o.approverSecret !== 'string' || !o.approverSecret) return send(403, { error: 'the approver credential does not open this route' });
+          const parsed = (req.method === 'POST' || req.method === 'PUT') ? await getBody() : {}; void parsed;
+          const v = signed.verify({ secret: o.approverSecret, audience: o.audience, method: req.method, path: req.url, rawBody: req.rawBody || '', headers: req.headers, replay });
+          if (!v.ok) return send(401, { error: v.reason });
+          sigNonce = v.nonce;
+        }
+        if (sigNonce) channel = { id: 'approver', origin: 'direct', owner: false, approver: true };
+        else if (typeof o.ownerToken === 'string' && o.ownerToken && tokenOk(req.headers.authorization, o.ownerToken)) channel = { id: 'owner', origin: 'direct', owner: true };
         else if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'api', origin: 'unscoped', owner: false };
         else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
         if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
         // M3.14: a route marked owner:true is for the owner's own credential only; the general API token (held by gateways and relays) and scoped channel tokens are refused
-        if (hit.owner === true && channel.owner !== true) return send(403, { error: 'this operation needs the owner credential' });
+        if (hit.owner === true && channel.owner !== true && !(hit.approver === true && channel.approver === true)) return send(403, { error: 'this operation needs the owner credential' });
       }
-      const body = (req.method === 'POST' || req.method === 'PUT') ? await readBody(req) : {};
+      const body = (req.method === 'POST' || req.method === 'PUT') ? await getBody() : {};
       const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send, channel };
       const out = await hit.handler(ctx);
       if (out !== undefined && !res.headersSent) send(200, out);

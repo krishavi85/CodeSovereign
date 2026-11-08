@@ -38,8 +38,8 @@ module.exports = async function (t) {
   const pj = async (method, p, body, headers, base) => { const r = await fetch((base || panel.url).replace(/\/$/, '') + p, { method, headers: headers || H(), body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => null), headers: r.headers }; };
   const start = async (target, content) => { const p = rt.registry.call('write_workspace_file', { target, content }, ctx()); await pendingN(1); const list = await pendingN(1); return { p, id: list[list.length - 1].id }; };
   try {
-    t.ok('panel: refuses to start without a registered presenter key or an owner token', await startPanel({ agentUrl, ownerToken: rt.ownerToken, presenter: { id: 'x', key: 'short' } }).then(() => false, () => true) && await startPanel({ agentUrl, ownerToken: '', presenter: OWN.PRESENTER }).then(() => false, () => true));
-    panel = await startPanel({ agentUrl, ownerToken: rt.ownerToken, presenter: OWN.PRESENTER });
+    t.ok('panel: refuses to start without a registered presenter key or an owner token', await startPanel({ agentUrl, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: { id: 'x', key: 'short' } }).then(() => false, () => true) && await startPanel({ agentUrl, ownerToken: '', presenter: OWN.PRESENTER }).then(() => false, () => true));
+    panel = await startPanel({ agentUrl, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: OWN.PRESENTER });
 
     /* page and browser safety */
     const pageRes = await fetch(panel.url);
@@ -99,7 +99,7 @@ module.exports = async function (t) {
 
     /* stale: a panel whose clock is past the expiry cannot approve */
     const a4 = await start('T4', 'stale content');
-    panelLate = await startPanel({ agentUrl, ownerToken: rt.ownerToken, presenter: OWN.PRESENTER, clock: () => Date.now() + 24 * 3600 * 1000 });
+    panelLate = await startPanel({ agentUrl, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: OWN.PRESENTER, clock: () => Date.now() + 24 * 3600 * 1000 });
     const lateItem = (await pj('GET', '/api/pending', null, { 'x-panel-token': panelLate.token }, panelLate.url)).body.items[0];
     t.ok('stale: an expired request is blocked as stale', lateItem && lateItem.ok === false && /stale|expired/.test(lateItem.problems.join(' ')));
     const lateTry = await pj('POST', '/api/decide', { id: lateItem.id, decision: 'allow', bind: 'x', textHash: 'y' }, { 'x-panel-token': panelLate.token, 'content-type': 'application/json' }, panelLate.url);

@@ -63,7 +63,7 @@ module.exports = async function (t) {
     await call(rt.ownerToken, 'POST', '/v1/approvals/' + ent.id, { decision: 'deny' }); await pw;
 
     /* ===== B. panel launch secret ===== */
-    const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, ownerToken: rt.ownerToken, presenter: OWN.PRESENTER }); stops.push(() => panel.close());
+    const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: OWN.PRESENTER }); stops.push(() => panel.close());
     const page = await (await fetch(panel.url)).text();
     t.ok('panel: an unauthenticated GET / returns a page that does not contain the panel token (it did before)', !page.includes(panel.token) && !page.includes(rt.ownerToken) && !page.includes(OWN.PRESENTER.key));
     t.ok('panel: the launch link carries the secret in the URL fragment, which is never sent to the server', /#[a-f0-9]{48}$/.test(panel.launchUrl) && !page.includes(panel.launchUrl.split('#')[1]));

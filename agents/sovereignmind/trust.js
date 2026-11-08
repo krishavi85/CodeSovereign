@@ -243,7 +243,10 @@ function createGuard(o) {
           }
           const c2 = ctx ? Object.assign({}, ctx) : ctx; if (c2) { c2[SEAL] = true; c2.__approval = appr; c2.__detail = null; }
           // what the tool reports about what it really did (path, hash, stage of failure) goes into the receipt; only these small fields are kept
-          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef', 'broker', 'targetId']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k]; return o; };
+          const detail = () => { const d = c2 && c2.__detail; if (!d || typeof d !== 'object') return {}; const o = {}; for (const k of ['path', 'sha256', 'bytes', 'mode', 'target', 'stage', 'error', 'approvalRef', 'broker', 'targetId']) if (d[k] !== undefined) o[k] = typeof d[k] === 'string' ? d[k].slice(0, 300) : d[k];
+            // M3.15: per-file outcomes (verified | not_written | unknown) of a multi-file operation, as observed on disk by the tool; the claims check reads them
+            if (Array.isArray(d.outcomes)) o.outcomes = d.outcomes.slice(0, 32).map((x) => ({ target: String(x && x.target || '').slice(0, 12), path: String(x && x.path || '').slice(0, 300), state: x && (x.state === 'verified' || x.state === 'not_written') ? x.state : 'unknown' }));
+            return o; };
           // 'attempted' means the tool's own code was entered; with sealing that happens after the permission decision, so a policy denial is never recorded as an attempt
           if (priv && !doSeal) mark('attempted', {}); else if (priv && c2) c2.__attempt = () => mark('attempted', {});
           let res;

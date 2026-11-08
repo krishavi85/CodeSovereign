@@ -152,7 +152,9 @@ function createFileWriteTools(cfg) {
             break;
           }
         }
-        setDetail({ stage: stopped ? 'batch' : 'done', files: done.map((d) => ({ targetId: d.target, path: d.path, sha256: d.sha256, confirmedAfterFailure: d.afterFailure === true })), unknown: unknown.slice(), notWritten: todo.slice(), error: stopped ? stopped.code : undefined });
+        // M3.15: authoritative per-file outcomes for the claims check: verified (read back and matching), not_written (checked: absent), unknown (anything else, including files never reached after an unknown outcome)
+        const outcomes = f.files.map((x) => { const d = done.find((y) => y.target === x.target); return { target: x.target, path: x.abs, state: d ? 'verified' : unknown.indexOf(x.target) >= 0 ? 'unknown' : 'not_written' }; });
+        setDetail({ outcomes, stage: stopped ? 'batch' : 'done', files: done.map((d) => ({ targetId: d.target, path: d.path, sha256: d.sha256, confirmedAfterFailure: d.afterFailure === true })), unknown: unknown.slice(), notWritten: todo.slice(), error: stopped ? stopped.code : undefined });
         if (!stopped) return 'Created ' + done.length + ' of ' + done.length + ' files, each read back and matching: ' + done.map((d) => d.target + ' ' + d.path + ' (' + d.bytes + ' bytes, sha256 ' + d.sha256.slice(0, 16) + ')').join('; ') + '.';
         const why = stopped.target + ' (' + stopped.code + (stopped.unknown ? ', the outcome was not reported back' : '') + ': ' + stopped.message + ')';
         const lists = (done.length ? ' Written and verified on disk: ' + done.map((d) => d.target + ' ' + d.path + (d.afterFailure ? ' (found complete after the failure)' : '')).join('; ') + '.' : '') + (unknown.length ? ' OUTCOME UNKNOWN, a different file is present, check it yourself: ' + unknown.join(', ') + '.' : '') + (todo.length ? ' Not written (checked on disk, absent where it was attempted): ' + todo.join(', ') + '.' : '');

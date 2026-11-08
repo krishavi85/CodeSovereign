@@ -46,7 +46,7 @@ function createLedger(dir, clock) {
     return e;
   };
   const meta = new Map(); // rid -> { sessionId, runId, tool, effect, state, history }
-  for (const e of events) { if (e.type === 'begin') meta.set(e.rid, { rid: e.rid, sessionId: e.sessionId, runId: e.runId, tool: e.tool, effect: e.data.effect, state: 'requested', history: ['requested'], ts: e.ts }); else if (e.type === 'state' && meta.has(e.rid)) { const m = meta.get(e.rid); m.state = e.data.state; m.history.push(e.data.state); } }
+  for (const e of events) { if (e.type === 'begin') meta.set(e.rid, { rid: e.rid, sessionId: e.sessionId, runId: e.runId, tool: e.tool, effect: e.data.effect, state: 'requested', history: ['requested'], ts: e.ts }); else if (e.type === 'state' && meta.has(e.rid)) { const m = meta.get(e.rid); m.state = e.data.state; m.history.push(e.data.state); if (Array.isArray(e.data.outcomes)) m.outcomes = e.data.outcomes; } }
   const facts = [];
   for (const e of events) if (e.type === 'fact') facts.push({ sessionId: e.sessionId, tool: e.tool, effect: e.data.effect, holds: e.data.holds, subject: e.data.subject, ts: e.ts });
 
@@ -64,12 +64,13 @@ function createLedger(dir, clock) {
       const m = meta.get(rid); if (!m) throw new Error('unknown receipt');
       append(rid, 'state', m, Object.assign({ state }, extra || {}));
       m.state = state; m.history.push(state);
+      if (extra && Array.isArray(extra.outcomes)) m.outcomes = extra.outcomes; // M3.15: per-file outcomes the runtime observed (see claims.js)
     },
     fact(f) {
       append('fact-' + crypto.randomBytes(4).toString('hex'), 'fact', f, { effect: f.effect, holds: f.holds === true, subject: f.subject ? String(f.subject).slice(0, 80) : null });
       facts.push({ sessionId: f.sessionId, tool: f.tool, effect: f.effect, holds: f.holds === true, subject: f.subject, ts: new Date(clock()).toISOString() });
     },
-    forSession(sid) { return Array.from(meta.values()).filter((m) => m.sessionId === sid).map((m) => Object.assign({}, m, { history: m.history.slice() })); },
+    forSession(sid) { return Array.from(meta.values()).filter((m) => m.sessionId === sid).map((m) => Object.assign({}, m, { history: m.history.slice(), outcomes: m.outcomes ? m.outcomes.map((o) => Object.assign({}, o)) : undefined })); },
     factsFor(sid) { return facts.filter((f) => f.sessionId === sid); },
     status() { return { events: events.length, head: last, receipts: meta.size, facts: facts.length, repair }; }
   };

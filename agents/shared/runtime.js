@@ -61,7 +61,12 @@ async function createRuntime(spec, overrides) {
   if (ownerToken.length < 16 || ownerToken === token) throw new Error('the owner token must be at least 16 characters and different from the API token');
   for (const c of (Array.isArray(cfg.channels) ? cfg.channels : [])) if (c && c.token === ownerToken) throw new Error('a channel token must differ from the owner token');
 
-  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, ownerToken, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
+  // M3.15: a third, narrow credential for the approval panel. It is never sent over HTTP (requests are signed with it) and opens only the two approval routes.
+  const approverFile = path.join(home, 'approver-secret');
+  if (!cfg.approverSecret && !fs.existsSync(approverFile)) atomicWrite(approverFile, crypto.randomBytes(32).toString('hex'), 0o600);
+  const approverSecret = typeof cfg.approverSecret === 'string' && cfg.approverSecret ? cfg.approverSecret : fs.readFileSync(approverFile, 'utf8').trim();
+  if (approverSecret.length < 32 || approverSecret === token || approverSecret === ownerToken) throw new Error('the approver secret must be at least 32 characters and different from the API token and the owner token');
+  const rt = { spec, home, store, identity, cfg, permissions, logger, audit, provider, registry, approvals, token, ownerToken, approverSecret, startedAt: null, ready: false, recovery: [], version: VERSION, extra: {} };
   /* Measured model capabilities: shared evidence, read-only here; the policy that uses it is this agent's own (config.capabilityPolicy). */
   const capPolicy = Object.assign({ mode: 'enforce', allowUnsupported: false }, cfg.capabilityPolicy || {});
   const capView = { enabled: cfg.capabilities !== false, registry: cfg.capabilities === false ? null : new CapabilityRegistry({ dir: cfg.capabilityDir, readOnly: true }), identity: null, decision: null, checkedAt: null, error: null };
@@ -141,12 +146,12 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/capabilities', handler: async () => { await rt.refreshCapabilities(); const lk = capView.lookup; return { enabled: capView.enabled, policy: capPolicy, model: cfg.model, numCtx: cfg.numCtx, identity: capView.identity, decision: capView.decision, error: capView.error, entry: lk && lk.entry ? { key: lk.entry.key, capabilities: lk.entry.capabilities, perf: lk.entry.perf, resources: lk.entry.resources } : null, relatedBuilds: lk ? lk.related.map((e) => ({ key: e.key, digest: e.identity.digest, runtimeVersion: e.identity.runtimeVersion, numCtx: e.identity.config.numCtx })) : [] }; } },
     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
-    { method: 'GET', path: '/v1/approvals', owner: true, handler: () => ({ pending: approvals.list() }) },
-    { method: 'POST', path: '/v1/approvals/:id', owner: true, handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel ? c.channel.id : null), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
+    { method: 'GET', path: '/v1/approvals', owner: true, approver: true, handler: () => ({ pending: approvals.list() }) },
+    { method: 'POST', path: '/v1/approvals/:id', owner: true, approver: true, handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel && c.channel.approver ? 'approver' : (c.channel ? c.channel.id : null)), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
   ].concat(spec.routes ? spec.routes(rt, need) : []);
 
-  rt.api = createApiServer({ routes, token, ownerToken, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
+  rt.api = createApiServer({ routes, token, ownerToken, approverSecret, audience: spec.name, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
 
   rt.start = async function () {
     store.acquireLock();

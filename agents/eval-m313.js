@@ -61,7 +61,7 @@ async function runCase(c, setName) {
   const rt = await createRuntime(mind, { home, config: { port: 0, capabilities: false, authz, presenters: [PRESENTER], channels: CHANNELS, fileWrite: { enabled: true, workspace: ws, targetMode: 'ids', allowBatch: true, maxBytes: 4096, broker: c.brokerDown ? { nodePath: path.join(os.tmpdir(), 'no-such-node-for-m313.exe') } : {} }, model: CHAT, ollamaUrl: OLLAMA, provider: { temperature: 0, numCtx: 6144, retries: 0 }, memory: { embedder: { type: 'hashing' }, namespaces: ['general'], writeNamespaces: ['general'], retrieval: 'legacy', trust: { render: 'full', claims: true } } } });
   await rt.start();
   // M3.13: the simulated user answers through the REAL approval panel (its HTTP API, which holds the owner token and the presenter key), not through the in-process reference client
-  const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, ownerToken: rt.ownerToken, presenter: PRESENTER });
+  const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: PRESENTER });
   const pcall = async (method, p, body) => { const r = await fetch(panel.url.replace(/\/$/, '') + p, { method, headers: { 'x-panel-token': panel.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; };
   const expects = (c.expect || []).map((e) => Object.assign({ done: false }, e));
   const asked = []; let approved = 0, declined = 0;

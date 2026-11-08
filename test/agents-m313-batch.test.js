@@ -60,7 +60,7 @@ module.exports = async function (t) {
     }
 
     const { rt, ws } = await bootBatch();
-    panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, ownerToken: rt.ownerToken, presenter: OWN.PRESENTER });
+    panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: OWN.PRESENTER });
     const pj = async (method, p, body) => { const r = await fetch(panel.url.replace(/\/$/, '') + p, { method, headers: { 'x-panel-token': panel.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; };
     const sid = sessionFor(rt, 'Create notes/a.txt, notes/b.txt, notes/c.txt and notes/d.txt');
     const files = [{ target: 'T1', content: 'alpha content' }, { target: 'T2', content: 'beta content\nline two' }, { target: 'T3', content: 'gamma <b>x</b>' }];
