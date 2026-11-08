@@ -251,7 +251,7 @@ module.exports = async function (t) {
       t.ok('junction: a folder that is a junction to an outside folder is refused by the write and by the pre-approval check; nothing reaches the outside folder', !viaLink.ok && /link/.test(viaLink.msg) && !pre.ok && /link/.test(pre.reason) && outsideClean());
       // swap during the write: the real folder is replaced by a junction after the temporary file was written and before it is published
       let swapped = false;
-      const swap = w('notes/swap.txt', { hooks: { beforeCommit() { fs.renameSync(path.join(ws, 'notes'), path.join(ws, 'notes_real')); fs.symlinkSync(out, path.join(ws, 'notes'), 'junction'); swapped = true; } } });
+      const swap = w('notes/swap.txt', { pin: 'off', hooks: { beforeCommit() { fs.renameSync(path.join(ws, 'notes'), path.join(ws, 'notes_real')); fs.symlinkSync(out, path.join(ws, 'notes'), 'junction'); swapped = true; } } });
       t.ok('junction: a folder swapped for a junction between the temporary write and the publish is detected; nothing is published anywhere and the outside folder is untouched', swapped && !swap.ok && swap.code === 'PATH_DENIED' && outsideClean() && !fs.existsSync(path.join(ws, 'notes_real', 'swap.txt')));
       fs.rmSync(path.join(ws, 'notes'), { force: true, recursive: false }); try { fs.rmdirSync(path.join(ws, 'notes')); } catch (_) { /* junction removed above or here */ }
       fs.renameSync(path.join(ws, 'notes_real'), path.join(ws, 'notes'));
