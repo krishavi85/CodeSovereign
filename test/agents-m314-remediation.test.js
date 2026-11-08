@@ -66,7 +66,7 @@ module.exports = async function (t) {
     const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + rt.api.port, approverSecret: rt.approverSecret, audience: 'sovereignmind', presenter: OWN.PRESENTER }); stops.push(() => panel.close());
     const page = await (await fetch(panel.url)).text();
     t.ok('panel: an unauthenticated GET / returns a page that does not contain the panel token (it did before)', !page.includes(panel.token) && !page.includes(rt.ownerToken) && !page.includes(OWN.PRESENTER.key));
-    t.ok('panel: the launch link carries the secret in the URL fragment, which is never sent to the server', /#[a-f0-9]{48}$/.test(panel.launchUrl) && !page.includes(panel.launchUrl.split('#')[1]));
+    t.ok('panel: the launch link carries the secret in the URL fragment, which is never sent to the server', /#[a-f0-9]{12}\.[a-f0-9]{48}$/.test(panel.launchUrl) && !page.includes(panel.launchUrl.split('#')[1]));
     const sess = (b) => fetch(panel.url + 'api/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
     t.equal('panel: no launch secret gets no token', (await sess({})).status, 401);
     t.equal('panel: a wrong launch secret gets no token', (await sess({ launch: 'f'.repeat(48) })).status, 401);

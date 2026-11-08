@@ -91,7 +91,11 @@ async function startPanel(opts) {
   if (typeof opts.audience !== 'string' || !opts.audience) throw new Error('the name of the agent this panel serves (audience) is required');
   const csrf = crypto.randomBytes(24).toString('hex');
   // M3.15 follow-up: the launch secret is ONE-TIME. The first successful exchange spends it; a second use (a reload, a replayed link, a process that saw the address) is refused. newLaunch() issues a fresh one.
-  let launch = crypto.randomBytes(24).toString('hex'); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
+  // bound to THIS panel instance (the prefix) and short-lived (launchTtlMs, default 5 minutes): a link from an earlier run of the panel, or one that sat unused, is refused with its own message
+  const instance = crypto.randomBytes(6).toString('hex'), launchTtl = opts.launchTtlMs > 0 ? opts.launchTtlMs : 300000;
+  let launchExpires = clock() + launchTtl;
+  const mintLaunch = () => { launchExpires = clock() + launchTtl; return instance + '.' + crypto.randomBytes(24).toString('hex'); };
+  let launch = mintLaunch(); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
   let sessionFails = [];
   // M3.15 follow-up: every /api/ call is rate limited, so a holder of the page token cannot fill the agent's replay table (each call makes 1-2 signed requests) and stall approvals
   const rate = { stamps: [], limit: opts.rateLimitPerMin > 0 ? opts.rateLimitPerMin : 120 };
@@ -127,6 +131,7 @@ async function startPanel(opts) {
         const t = clock(); sessionFails = sessionFails.filter((x) => t - x < 60000);
         if (sessionFails.length >= 10) return send(res, 429, { error: 'too many attempts; wait a minute' });
         const b = await readBody(req); const g = Buffer.from(String(b && b.launch || '')), w = Buffer.from(launch || '');
+        if (launch && clock() > launchExpires) { launch = null; sessionFails.push(t); return send(res, 401, { error: 'launch link expired; start the panel again for a new one' }); }
         if (!launch || g.length !== w.length || !crypto.timingSafeEqual(g, w)) { sessionFails.push(t); return send(res, 401, { error: launch ? 'launch link refused' : 'launch link refused or already used; start the panel again for a new one' }); }
         launch = null; // spent
         return send(res, 200, { token: csrf });
@@ -162,7 +167,7 @@ async function startPanel(opts) {
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(opts.port || 0, '127.0.0.1', resolve); });
   boundPort = server.address().port;
-  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', launchUrl: 'http://127.0.0.1:' + boundPort + '/#' + launch, newLaunch: () => { launch = crypto.randomBytes(24).toString('hex'); return 'http://127.0.0.1:' + boundPort + '/#' + launch; }, token: csrf, close: () => new Promise((r) => server.close(() => r())) };
+  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', launchUrl: 'http://127.0.0.1:' + boundPort + '/#' + launch, newLaunch: () => { launch = mintLaunch(); return 'http://127.0.0.1:' + boundPort + '/#' + launch; }, token: csrf, close: () => new Promise((r) => server.close(() => r())) };
 }
 
 module.exports = { startPanel, present, consequences };

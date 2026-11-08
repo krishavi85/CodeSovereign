@@ -204,9 +204,11 @@ function reconcileTemps(o) {
     let real; try { real = norm(fs.realpathSync.native(dir)); } catch (_) { continue; }
     if (!same(real, dir)) continue; // a junction or a renamed parent: not followed
     out.scanned.dirs++;
-    let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { continue; }
-    for (const e of ents) {
+    let dh; try { dh = fs.opendirSync(dir); } catch (_) { continue; }
+    try {
+    for (let e; (e = dh.readSync()) !== null;) {
       if (++out.scanned.entries > L.entries) { out.truncated = 'entries'; queue.length = 0; break; }
+      if ((out.scanned.entries & 255) === 0 && Date.now() - t0 > L.ms) { out.truncated = 'time'; queue.length = 0; break; }
       const full = dir + '/' + e.name;
       if (e.isSymbolicLink()) continue;
       if (e.isDirectory()) { if (depth + 1 > L.depth) { out.truncated = out.truncated || 'depth'; } else if (out.scanned.dirs + queue.length >= L.dirs) { out.truncated = out.truncated || 'dirs'; } else queue.push({ dir: full, depth: depth + 1 }); continue; }
@@ -229,6 +231,7 @@ function reconcileTemps(o) {
         fs.unlinkSync(full); out.found++; out.removed.push({ path: full, bytes: fst.size, sha256: digest, kind });
       } catch (err) { keep(full, 'could not be removed (' + (err && err.code || 'error') + '), left in place'); }
     }
+    } finally { try { dh.closeSync(); } catch (_) { /* */ } }
   }
   return out;
 }

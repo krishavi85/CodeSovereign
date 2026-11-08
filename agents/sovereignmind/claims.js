@@ -185,4 +185,33 @@ function qualify(text, items) {
   return { text: String(text).replace(/\s+$/, '') + '\n\n' + note, qualified: true, items, note };
 }
 
-module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, EFFECTS };
+/* M3.15 closure: the one place where a finished answer meets the runtime's own notes. Pure: it reads the model's text and the application's receipts, and sets
+ *   r.modelText     the model's prose only (imitations of runtime notes removed)
+ *   r.runtimeNotes  frozen, typed records { kind: 'verification' | 'receipt', source: 'runtime', text } built ONLY from receipts and claim checks
+ *   r.text          modelText followed by the notes, for plain-text channels; r.textOriginal keeps the model's prose when notes were added
+ * Nothing in the model's text can create, suppress or change a note or a receipt: receipts come from the ledger, and notes are computed here after the model has finished.
+ * -> { stripped: boolean, qualified: boolean, items, note } */
+function applyRuntimeNotes(r, ctx) {
+  const stripped = stripRuntimeNotes(r.text);
+  const didStrip = stripped !== r.text;
+  if (didStrip) { r.textModel = r.text; r.text = stripped; }
+  const items = verifyClaims(detectClaims(r.text), ctx.receipts, ctx.facts || []);
+  const q = qualify(r.text, items);
+  const rb = receiptBlock(ctx.receipts, r.runId, r.text);
+  const verifNote = q.qualified ? q.note : null;
+  const addReceipt = !!rb && !(q.note && /file receipts show/.test(q.note));
+  r.claims = items.map((i) => ({ category: i.category, status: i.status }));
+  r.modelText = r.text;
+  const notes = [];
+  if (verifNote) notes.push(Object.freeze({ kind: 'verification', source: 'runtime', text: verifNote }));
+  if (addReceipt) notes.push(Object.freeze({ kind: 'receipt', source: 'runtime', text: rb }));
+  r.runtimeNotes = Object.freeze(notes);
+  if (!notes.length) return { stripped: didStrip, qualified: false, items, note: null };
+  const note = notes.map((n) => n.text).join('\n');
+  r.textOriginal = r.text;
+  r.text = String(r.text).replace(/\s+$/, '') + '\n\n' + notes.map((n) => n.text).join('\n\n');
+  r.qualified = true;
+  return { stripped: didStrip, qualified: true, items, note };
+}
+
+module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, applyRuntimeNotes, EFFECTS };

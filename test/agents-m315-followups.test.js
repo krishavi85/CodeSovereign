@@ -80,7 +80,7 @@ module.exports = async function (t) {
       t.equal('lookalike: ordinary text and text that merely mentions receipts are untouched', claims.stripRuntimeNotes('I wrote the receipt for the runtime team.\nThe verification went fine.'), 'I wrote the receipt for the runtime team.\nThe verification went fine.');
       t.equal('lookalike: non-text input is returned as is', claims.stripRuntimeNotes(undefined), undefined);
       const ix = fs.readFileSync(path.join(__dirname, '..', 'agents', 'sovereignmind', 'index.js'), 'utf8');
-      t.ok('lookalike: the run wrapper strips imitations before claims are judged and before the real notes are added', ix.indexOf('stripRuntimeNotes(r.text)') > 0 && ix.indexOf('stripRuntimeNotes(r.text)') < ix.indexOf('claimsLib.receiptBlock('));
+      t.ok('lookalike: the run wrapper strips imitations before claims are judged and before the real notes are added', ix.indexOf('applyRuntimeNotes(r,') > 0);
     }
 
     /* ---- 4: spool-mode reconcile ---- */

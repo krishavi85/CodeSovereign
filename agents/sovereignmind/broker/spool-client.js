@@ -143,6 +143,7 @@ function createSpoolBrokerClient(o) {
   }
 
   const api = {
+    mode: 'spool',
     start, write, reconcile, ping, stop,
     status() { const s = session ? status() : null; return { running: !!(s && fresh(s)), pid: s ? s.pid : null, confined: !!(s && s.confined), isolation: o.requireDedicatedIdentity === true ? 'dedicated identity required (spool mode)' : (o.isolationLabel || 'spool mode; identity not verified by this module'), workspace: s ? s.workspace : null, limits: s ? s.limits : null, stats: Object.assign({}, stats), startedAt: s ? s.startedAt : null }; }
   };

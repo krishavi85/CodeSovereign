@@ -193,17 +193,11 @@ const spec = {
         const r = await origRun(o);
         try {
           if (r && r.status === 'done' && typeof r.text === 'string' && o && o.sessionId) {
-            { const clean = claimsLib.stripRuntimeNotes(r.text); if (clean !== r.text) { r.textModel = r.text; r.text = clean; rt.audit.record({ tool: 'claims.lookalike_removed', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId }); } } // M3.15: the runtime's own notes are added below, never taken from the model
-            const items = claimsLib.verifyClaims(claimsLib.detectClaims(r.text), ledger.forSession(o.sessionId), ledger.factsFor(o.sessionId));
-            const q = claimsLib.qualify(r.text, items);
-            // M3.15: independent of whether the wording was recognised as a claim, an unfinished batch in this run is stated by the runtime from its receipts
-            const rb = claimsLib.receiptBlock(ledger.forSession(o.sessionId), r.runId, r.text);
-            if (rb && !(q.note && /file receipts show/.test(q.note))) { q.text = String(q.text).replace(/\s+$/, '') + '\n\n' + rb; q.qualified = true; q.note = (q.note ? q.note + '\n' : '') + rb; }
-            r.claims = items.map((i) => ({ category: i.category, status: i.status }));
-            if (q.qualified) {
-              r.textOriginal = r.text; r.text = q.text; r.qualified = true;
-              rt.store.appendMessage(o.sessionId, { role: 'event', kind: 'claims.unverified', content: q.note });
-              rt.audit.record({ tool: 'claims.qualified', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId, categories: Array.from(new Set(items.filter((i) => i.status === 'contradicted' || i.status === 'no_receipt').map((i) => i.category))) });
+            const res = claimsLib.applyRuntimeNotes(r, { receipts: ledger.forSession(o.sessionId), facts: ledger.factsFor(o.sessionId) }); // M3.15: model prose and the runtime's typed notes are kept apart (claims.js)
+            if (res.stripped) rt.audit.record({ tool: 'claims.lookalike_removed', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId });
+            if (res.qualified) {
+              rt.store.appendMessage(o.sessionId, { role: 'event', kind: 'claims.unverified', content: res.note, runId: r.runId, notes: r.runtimeNotes }); // typed, application-owned; events are never fed back to the model
+              rt.audit.record({ tool: 'claims.qualified', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId, categories: Array.from(new Set(res.items.filter((i) => i.status === 'contradicted' || i.status === 'no_receipt').map((i) => i.category))) });
             }
           }
         } catch (_) { /* the check must never break a run */ }
@@ -217,7 +211,9 @@ const spec = {
     // M3.15: close receipts the last process left open (compare with the disk), then remove this installation's own orphaned temp files (aged, verified, bounded; see reconcile.js, fileops.reconcileTemps)
     try { const rr = reconcileLib.reconcileReceipts(rt.extra.ledger); if (rr.length) rt.logger && rt.logger.warn && rt.logger.warn('closed ' + rr.length + ' file receipt(s) left open by a restart', { outcomes: rr.map((x) => x.rid + ':' + x.outcomes.map((o) => o.state).join('/')).join(' ') }); rt.extra.reconciledReceipts = rr; } catch (_) { /* never blocks startup */ }
     if (rt.extra.broker) { try { await rt.extra.broker.start(); } catch (e) { rt.extra.fileWrite.brokerError = e.message; rt.logger && rt.logger.warn && rt.logger.warn('file broker unavailable: ' + e.message); } }
-    if (rt.extra.reconcileFiles && !(rt.extra.fileWrite && rt.extra.fileWrite.brokerError)) { try { const rep = await rt.extra.reconcileFiles({ apply: true }); rt.extra.tempReconcile = rep; if (rep && rep.removed && rep.removed.length) rt.logger && rt.logger.warn && rt.logger.warn('removed ' + rep.removed.length + ' orphaned temporary file(s) left by an earlier crash', { files: rep.removed.map((x) => x.path).join(', ').slice(0, 400) }); } catch (_) { /* recovery is best effort and never blocks startup */ } }
+    // spool mode: starting the agent must not start the broker's scheduled task just to sweep; the owner-only route POST /v1/files/reconcile does it on request
+    if (rt.extra.broker && rt.extra.broker.mode === 'spool') rt.extra.tempReconcile = { skipped: true, reason: 'spool-mode broker is not started at agent start; use POST /v1/files/reconcile' };
+    else if (rt.extra.reconcileFiles && !(rt.extra.fileWrite && rt.extra.fileWrite.brokerError)) { try { const rep = await rt.extra.reconcileFiles({ apply: true }); rt.extra.tempReconcile = rep; if (rep && rep.removed && rep.removed.length) rt.logger && rt.logger.warn && rt.logger.warn('removed ' + rep.removed.length + ' orphaned temporary file(s) left by an earlier crash', { files: rep.removed.map((x) => x.path).join(', ').slice(0, 400) }); } catch (_) { /* recovery is best effort and never blocks startup */ } }
   },
   async onStop(rt) { if (rt.extra.broker) { try { await rt.extra.broker.stop(); } catch (_) { /* best effort */ } } },
   routes(rt, need) {
