@@ -149,10 +149,17 @@ module.exports = async function (t) {
       fs.mkdirSync(path.join(w2, 'proj'));
       const wsCanon = fwd(fs.realpathSync.native(w2));
       const base = { workspace: wsCanon, maxBytes: 1000, extensions: ['.txt'] };
-      let swapped = false;
-      const swapDir = () => { fs.renameSync(path.join(w2, 'proj'), path.join(w2, 'proj-moved')); swapped = tryLink(o2, path.join(w2, 'proj'), 'junction'); };
+      let swapped = false, blocked = null;
+      const swapDir = () => { try { fs.renameSync(path.join(w2, 'proj'), path.join(w2, 'proj-moved')); swapped = tryLink(o2, path.join(w2, 'proj'), 'junction'); } catch (e) { blocked = e.code || 'error'; } };
+      // M3.15: on Windows the write pins its folder, so the swap the hook attempts is refused by the operating system and the write completes in the real folder
+      let pinErr = null, pinRes = null;
+      try { pinRes = safeWrite(Object.assign({ path: 'proj/s.txt', content: 'SWAP', mode: 'create', hooks: { beforeCommit: swapDir } }, base)); } catch (e) { pinErr = e; }
+      if (process.platform === 'win32') t.ok('m37 swap (M3.15 pin): while the write holds its folder pin the operating system refuses to move or replace the folder; the write lands in the real folder and nothing appears outside', blocked !== null && !swapped && !pinErr && pinRes && pinRes.pinned === true && fs.readFileSync(path.join(w2, 'proj', 's.txt'), 'utf8') === 'SWAP' && listAll(o2).length === 0 && fs.readdirSync(path.join(w2, 'proj')).every((x) => !/\.tmp$/.test(x)));
+      if (pinRes) fs.unlinkSync(path.join(w2, 'proj', 's.txt'));
+      // the check-and-detect path (no pin: other platforms, or pin switched off): the swap happens and is detected after the fact
+      swapped = false; blocked = null;
       let err = null;
-      try { safeWrite(Object.assign({ path: 'proj/s.txt', content: 'SWAP', mode: 'create', hooks: { beforeCommit: swapDir } }, base)); } catch (e) { err = e; }
+      try { safeWrite(Object.assign({ path: 'proj/s.txt', content: 'SWAP', mode: 'create', pin: 'off', hooks: { beforeCommit: swapDir } }, base)); } catch (e) { err = e; }
       if (swapped) t.ok('m37 swap: the folder swapped for a junction to an outside folder just before publication is detected, the write fails and nothing appears outside', !!err && listAll(o2).length === 0);
       else console.log('  SKIPPED: junction creation not permitted here');
       fs.rmSync(path.join(w2, 'proj'), { recursive: true, force: true }); try { fs.renameSync(path.join(w2, 'proj-moved'), path.join(w2, 'proj')); } catch (_) { fs.mkdirSync(path.join(w2, 'proj'), { recursive: true }); }

@@ -32,6 +32,13 @@ const ci = process.platform === 'win32' || process.platform === 'darwin';
 const TMP_TAGGED = /^\.m37-([0-9a-f]{12})-([0-9a-f]{12})\.tmp$/;
 const TMP_LEGACY = /^\.m37-[0-9a-f]{16}\.tmp$/;
 const tmpTag = (key, nonce) => crypto.createHmac('sha256', String(key)).update('m37-tmp|' + nonce).digest('hex').slice(0, 12);
+// M3.15: folder pinning (Windows). Node has no handle-relative open, so a check of the folder chain followed by a write by path leaves a gap in which the chain could be swapped for a junction.
+// What closes it here is a Windows sharing rule, not a Node API: a file opened with NO sharing (libuv's UV_FS_O_EXLOCK, passed as a numeric flag) cannot be deleted, renamed or replaced,
+// so neither can the folder that holds it nor any folder above it (rename, delete and delete-then-junction were all refused to a second process on the development machine, see
+// docs/agents/M3_15_RACE_RESISTANT_FILE_OPERATIONS.md). safeWrite places such a pin file in the target folder, re-verifies the chain with the pin held, and writes only then.
+// It is held until the published file has been read back. Not available off Windows: there the old behaviour (checks by path, narrower window) applies and the result says so.
+const UV_FS_O_EXLOCK = 0x10000000;
+const PIN_AVAILABLE = process.platform === 'win32';
 const inFlight = new Set(); // temp paths of writes running right now in this process
 const same = (a, b) => (ci ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
 const norm = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -105,12 +112,32 @@ function safeWrite(o) {
   if (o.mode === 'create') { if (existing) throw fail('EXISTS', 'the file already exists; replacing it needs a separate overwrite authorisation', 'target'); }
   else { if (!existing) throw fail('NOT_FOUND', 'there is no file to overwrite', 'target'); if (existing.isSymbolicLink() || !existing.isFile()) throw fail('PATH_DENIED', 'the target is not a regular file', 'target'); }
   tick('target');
+  // ---- M3.15: pin the target folder, then verify the chain again with the pin held; nothing is written before this succeeds
+  const wantPin = o.pin === 'off' ? false : PIN_AVAILABLE; // 'off' is for tests that compare the old behaviour
+  let pinFd = null, pinPath = null;
+  const nameFor = () => { const n = crypto.randomBytes(6).toString('hex'); return o.tempKey ? '.m37-' + n + '-' + tmpTag(o.tempKey, n) + '.tmp' : '.m37-' + crypto.randomBytes(8).toString('hex') + '.tmp'; };
+  const releasePin = () => { if (pinFd !== null) { try { fs.closeSync(pinFd); } catch (_) { /* */ } pinFd = null; } if (pinPath) { try { fs.unlinkSync(pinPath); } catch (_) { /* leftover pin name only: reconcileTemps removes it */ } inFlight.delete(pinPath); pinPath = null; } };
+  if (wantPin) {
+    if (o.hooks && o.hooks.beforePin) o.hooks.beforePin(parent);
+    const pp = parent + '/' + nameFor();
+    inFlight.add(pp);
+    try { pinFd = fs.openSync(pp, fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_EXCL | UV_FS_O_EXLOCK, 0o600); } catch (e) { inFlight.delete(pp); throw fail('PIN_FAILED', 'the target folder could not be pinned (' + (e && e.code || 'error') + '); nothing was written', 'pin'); }
+    pinPath = pp;
+    let realPin = null; try { realPin = norm(fs.realpathSync.native(pp)); } catch (_) { realPin = null; }
+    if (!parentOk() || !realPin || !same(realPin, pp)) {
+      // the folder was swapped before the pin was placed. The only thing created is this EMPTY pin file; remove it from wherever it really is. No content has been written anywhere.
+      const where = realPin; try { fs.closeSync(pinFd); } catch (_) { /* */ } pinFd = null; inFlight.delete(pp); pinPath = null;
+      if (where && path.basename(where) === path.basename(pp)) { try { if (fs.statSync(where).size === 0) fs.unlinkSync(where); } catch (_) { /* */ } }
+      throw fail('PATH_DENIED', 'the target folder changed while it was being prepared; nothing was written', 'pin');
+    }
+  }
   const nonce = crypto.randomBytes(6).toString('hex');
   const tmp = parent + '/' + (o.tempKey ? '.m37-' + nonce + '-' + tmpTag(o.tempKey, nonce) + '.tmp' : '.m37-' + crypto.randomBytes(8).toString('hex') + '.tmp');
   let fd = null, published = false;
   inFlight.add(tmp);
   const cleanup = () => { inFlight.delete(tmp); try { if (fd !== null) fs.closeSync(fd); } catch (_) { /* */ } fd = null; if (!published) { try { fs.unlinkSync(tmp); } catch (_) { /* already gone */ } } };
   try {
+    if (o.hooks && o.hooks.beforeTemp) o.hooks.beforeTemp(parent); // test hook: the old unprotected window, between the last folder check and the creation of the temp file
     fd = fs.openSync(tmp, 'wx', 0o600); // exclusive: never opens an existing file or a link
     fs.writeSync(fd, buf, 0, buf.length);
     if (!o.noFsync) fs.fsyncSync(fd); // the Node permission model disables fsync, so the broker runs with noFsync: after a power loss the new file may be missing or empty (see the report)
@@ -120,25 +147,27 @@ function safeWrite(o) {
     tick('commit');
     if (!parentOk()) throw fail('PATH_DENIED', 'the target folder changed while writing; nothing was published', 'commit');
     if (o.mode === 'create') {
-      try { fs.linkSync(tmp, target); } catch (e) { throw fail(e.code === 'EEXIST' ? 'EXISTS' : 'FS_UNSUPPORTED', e.code === 'EEXIST' ? 'the file appeared while writing; nothing was replaced' : 'the filesystem refused a safe create (' + e.code + ')', 'commit'); }
+      try { fs.linkSync(tmp, target); } catch (e) { throw fail(e.code === 'EEXIST' ? 'EXISTS' : e.code === 'ENOENT' ? 'TEMP_LOST' : 'FS_UNSUPPORTED', e.code === 'EEXIST' ? 'the file appeared while writing; nothing was replaced' : e.code === 'ENOENT' ? 'the temporary file was removed by someone else while writing; nothing was published' : 'the filesystem refused a safe create (' + e.code + ')', 'commit'); }
       published = true; try { fs.unlinkSync(tmp); } catch (_) { /* leftover temp name only */ }
     } else {
       const again = fs.lstatSync(target);
       if (again.isSymbolicLink() || !again.isFile()) throw fail('PATH_DENIED', 'the target changed into a non-file while writing', 'commit');
       fs.renameSync(tmp, target); published = true;
     }
-  } catch (e) { cleanup(); throw e; }
+  } catch (e) { cleanup(); releasePin(); throw e; }
   cleanup();
   // verify what is really on disk: a regular file at the expected place, inside the workspace, with exactly the content that was approved
   let realTarget, back;
-  try {
+  try { // the pin (if any) is still held here, so the folder chain cannot change between the publish and this read-back
+
     const st = fs.lstatSync(target); if (st.isSymbolicLink() || !st.isFile()) throw fail('VERIFY_FAILED', 'the published target is not a regular file', 'verify');
     realTarget = norm(fs.realpathSync.native(target));
     if (!same(realTarget, target)) throw fail('VERIFY_FAILED', 'the published file resolved to a different path (' + realTarget + ')', 'verify');
     back = fs.readFileSync(target);
-  } catch (e) { if (e.code === 'VERIFY_FAILED') throw e; throw fail('VERIFY_FAILED', 'the published file could not be read back', 'verify'); }
+  } catch (e) { releasePin(); if (e.code === 'VERIFY_FAILED') throw e; throw fail('VERIFY_FAILED', 'the published file could not be read back', 'verify'); }
+  releasePin();
   if (sha(back) !== sha(buf)) throw fail('VERIFY_FAILED', 'the file on disk does not match the approved content', 'verify');
-  return { path: realTarget, sha256: sha(buf), bytes: buf.length, mode: o.mode };
+  return { path: realTarget, sha256: sha(buf), bytes: buf.length, mode: o.mode, pinned: wantPin };
 }
 
 

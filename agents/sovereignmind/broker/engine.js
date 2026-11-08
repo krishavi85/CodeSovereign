@@ -31,7 +31,7 @@ function createEngine({ key, cfg, test }) {
       if (test && cfg.testDelay && cfg.testDelay.mode === 'sleep') { const end = Date.now() + cfg.testDelay.ms; while (Date.now() < end && !cancelled.has(o.id)) await new Promise((r) => setTimeout(r, 20)); }
       if (cancelled.has(o.id)) { cancelled.delete(o.id); return fail('ABORTED', 'cancelled before it started', 'queue'); }
       const res = safeWrite({ workspace: cfg.workspaceReal, path: o.path, content: o.content, mode: o.op, maxBytes: cfg.maxBytes, extensions: cfg.extensions, deadlineMs: cfg.deadlineMs, hooks, noFsync: true, tempKey: cfg.tempKey });
-      return { ok: true, path: res.path, sha256: res.sha256, bytes: res.bytes, mode: res.mode, ms: Date.now() - t0 };
+      return { ok: true, path: res.path, sha256: res.sha256, bytes: res.bytes, mode: res.mode, pinned: res.pinned === true, ms: Date.now() - t0 };
     } catch (e) { return { ok: false, error: String(e.code || 'ERROR'), message: String(e.message).slice(0, 300), stage: e.stage || 'write', ms: Date.now() - t0 }; }
   }
   return { handle, cancel };
