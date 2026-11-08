@@ -153,3 +153,9 @@ Stop the run and revert to `CP0-clean` if: the capture guard passes on a machine
 4. The M3.15 follow-up (channels render `modelText` and `runtimeNotes` separately) is **not** part of this milestone's preparation. It is queued for after the isolation result, as you recommended.
 
 Everything above is a design; none of it has been observed on a guest.
+
+## 10. Update: channel rendering helper (application level, independent of the VM)
+
+`claims.renderAnswer(r, 'structured' | 'plain' | 'html')` is now the way to show a finished Mind answer. It reads only `modelText` and the typed `runtimeNotes` (never `r.text`), drops any note not marked `source: 'runtime'`, removes a forged divider or look-alike "Runtime notes" heading from the prose, escapes HTML, and throws on an unknown format. 12 checks in `test/agents-m316-render.test.js`; full suite 5066 passed, 0 failed (`docs/evidence/agents/m316/full-suite-render.txt`).
+
+**Not changed:** SovereignClaw's Telegram and gateway channels. They use a separate runtime that does not apply Mind's claim checks, so they never receive these notes; no SovereignClaw file was edited. Mind's own clients (the HTTP API consumers and any UI) still have to adopt `renderAnswer`; none was changed here, so `r.text` with inline notes remains the fallback until they do. The VM rehearsal (sections 3 to 9) was skipped at your request and has not been run; the release gate stays BLOCKED.

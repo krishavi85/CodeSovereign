@@ -214,4 +214,24 @@ function applyRuntimeNotes(r, ctx) {
   return { stripped: didStrip, qualified: true, items, note };
 }
 
-module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, applyRuntimeNotes, EFFECTS };
+/* M3.16: the one way a channel should show a finished answer. It reads ONLY r.modelText and r.runtimeNotes (never r.text), so the application-owned notes stay
+ * visually and structurally apart from the model's prose.
+ *   'structured'  { modelText, runtimeNotes: [{ kind, source, text }] }  for JSON clients and UIs that style the two differently
+ *   'plain'       model prose, then a fixed divider line, then the notes
+ *   'html'        escaped; prose in <div class="model-text">, notes in <aside class="runtime-notes" data-source="runtime">
+ * A result without runtimeNotes (an older run, or an agent that does not use claims) renders as its prose with no notes: nothing is guessed from text.
+ * Any prose line that imitates the divider or a notes heading is removed, so the divider cannot be forged by the model. */
+const DIVIDER = '--- Runtime notes (written by the application, not by the model) ---';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function renderAnswer(r, format) {
+  r = r || {};
+  const notes = Array.isArray(r.runtimeNotes) ? r.runtimeNotes.filter((n) => n && n.source === 'runtime' && typeof n.text === 'string').map((n) => ({ kind: String(n.kind), source: 'runtime', text: n.text })) : [];
+  const raw = typeof r.modelText === 'string' ? r.modelText : (Array.isArray(r.runtimeNotes) ? '' : String(r.text == null ? '' : r.text));
+  const prose = raw.split(/\r?\n/).filter((l) => !/^[\s\-‐-―−=_*#>]*runtime notes\b/.test(foldNote(l))).join('\n');
+  if (format === 'structured') return { modelText: prose, runtimeNotes: notes };
+  if (format === 'html') return '<div class="model-text">' + esc(prose) + '</div>' + (notes.length ? '<aside class="runtime-notes" data-source="runtime"><strong>Runtime notes (written by the application, not by the model)</strong>' + notes.map((n) => '<p data-kind="' + esc(n.kind) + '">' + esc(n.text) + '</p>').join('') + '</aside>' : '');
+  if (format === 'plain') return notes.length ? prose.replace(/\s+$/, '') + '\n\n' + DIVIDER + '\n' + notes.map((n) => n.text).join('\n\n') : prose;
+  throw new Error('unknown format: ' + format);
+}
+
+module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, applyRuntimeNotes, renderAnswer, DIVIDER, EFFECTS };
