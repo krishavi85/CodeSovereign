@@ -1,0 +1,230 @@
+/* =====================================================================
+   app.sovereign.js  -  the experimental Sovereign agents in the desktop app.
+     1. Settings > Agents: a card to turn them on, and Start / Stop with a real status for SovereignMind and SovereignClaw.
+     2. A "Sovereign" chat screen for SovereignMind. The model's words and the runtime's notes are DIFFERENT things on screen:
+        the notes come from the agent as typed records (source "runtime") and are drawn in their own labelled box; the joined legacy
+        text is never used, and everything is escaped.
+   The page gets status and a chat bridge over IPC (window.desktop.sovereign); it never sees a token or a path.
+   These agents run as the signed-in Windows user. That is stated on screen: it is not OS isolation.
+   ===================================================================== */
+(function () {
+  'use strict';
+  var NAMES = ['sovereignmind', 'sovereignclaw'];
+  var LABEL = { sovereignmind: 'SovereignMind', sovereignclaw: 'SovereignClaw' };
+  var BLURB = {
+    sovereignmind: 'Memory-backed assistant with approvals and receipts. Chat is available here.',
+    sovereignclaw: 'Personal-automation runtime (scheduler, gateway, channels). Status and start/stop only in this version.'
+  };
+  var st = { enabled: false, agents: {}, sessions: [], current: null, transcript: [], busy: false, error: '', draft: '', loaded: false, settingsBusy: '' };
+
+  function api() { return window.desktop && window.desktop.sovereign ? window.desktop.sovereign : null; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------------- state ---------------- */
+  function refresh() {
+    var a = api();
+    if (!a) return Promise.resolve();
+    return Promise.all(NAMES.map(function (n) { return a.status(n).then(function (r) { if (r && r.ok) { st.agents[n] = r.agent; st.enabled = !!r.agent.enabled; } }, function () { /* ignore */ }); })).then(function () { st.loaded = true; });
+  }
+  function repaint() {
+    if (window.S && S.screen === 'settings') paintSettings();
+    if (window.S && S.screen === 'sovereign') paintChat();
+    if (window.renderRail && $('rail')) { var rl = $('rail'); rl.outerHTML = window.renderRail(); bindRail(); }
+  }
+  function bindRail() { var b = document.querySelectorAll('#rail [data-screen]'); /* the app's own handler binds the buttons after renderAll; for a repaint we bind here */ Array.prototype.forEach.call(b, function (el) { if (el.__sov) return; el.__sov = true; el.addEventListener('click', function () { if (window.S && el.dataset.screen === 'sovereign') { S.screen = 'sovereign'; if (window.renderAll) renderAll(); } }); }); }
+
+  /* ---------------- Settings card ---------------- */
+  function chip(a) {
+    var s = a ? a.state : 'unknown';
+    var map = { running: ['Running', 'good'], stopped: ['Stopped', 'idle'], unhealthy: ['Not responding', 'bad'], not_installed: ['Not in this build', 'idle'], unknown: ['Checking…', 'idle'] };
+    var m = map[s] || map.unknown;
+    return '<span class="sov-chip sov-' + m[1] + '">' + esc(m[0]) + '</span>';
+  }
+  function agentRow(n) {
+    var a = st.agents[n], busy = st.settingsBusy === n, run = a && a.state === 'running';
+    var detail = '';
+    if (a && a.state === 'running') detail = (a.model ? 'Model ' + esc(a.model) + ' · ' : '') + (a.modelServer === 'unreachable' ? '<span class="sov-warn">model server not reachable (start Ollama)</span>' : a.modelServer === 'reachable' ? 'model server reachable' : '');
+    else if (a && a.reason) detail = esc(a.reason);
+    var btn = !a || a.state === 'not_installed' ? '' : (run
+      ? '<button class="cs-btn cs-btn-ghost sov-btn" data-sov="stop" data-name="' + n + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Stopping…' : 'Stop') + '</button>'
+      : '<button class="cs-btn cs-btn-primary sov-btn" data-sov="start" data-name="' + n + '"' + (busy || !st.enabled ? ' disabled' : '') + ' title="' + (st.enabled ? '' : 'Turn on the experimental switch first') + '">' + (busy ? 'Starting…' : 'Start') + '</button>');
+    return '<div class="sov-row"><div class="sov-row-main"><div class="sov-name">' + esc(LABEL[n]) + ' ' + chip(a) + '</div><div class="sov-desc">' + esc(BLURB[n]) + '</div>' + (detail ? '<div class="sov-detail">' + detail + '</div>' : '') + '</div><div>' + btn + '</div></div>';
+  }
+  function settingsHtml() {
+    if (!api()) return '<div id="sovAgentsHost"><div class="card sov-card"><h3 class="cs-h3">Sovereign agents (experimental)</h3><div class="sov-desc">SovereignMind and SovereignClaw run in the desktop app. This is the browser preview, so they are not available here.</div></div></div>';
+    return '<div id="sovAgentsHost"><div class="card sov-card"><h3 class="cs-h3">Sovereign agents (experimental)</h3>' +
+      '<div class="sov-desc" style="margin-bottom:12px">Local agents that run on this computer. Off by default. When turned on they start only when you press Start, and they stop when you quit the app.</div>' +
+      '<label class="sov-toggle"><input type="checkbox" id="sovEnable"' + (st.enabled ? ' checked' : '') + '><span>Enable experimental Sovereign agents</span></label>' +
+      '<div class="sov-rows">' + NAMES.map(agentRow).join('') + '</div>' +
+      '<div class="sov-note"><b>Security note.</b> These agents run as your Windows account. Other programs running as you can read their files and credentials, so this is not an isolated sandbox. File writing, Telegram and webhooks stay off. They need a local model server (Ollama) to answer.</div>' +
+      '</div></div>';
+  }
+  function paintSettings() {
+    var h = $('sovAgentsHost'); if (!h) return;
+    var sec = h.getAttribute('data-set-sec'), disp = h.style.display;
+    h.outerHTML = settingsHtml();
+    var n = $('sovAgentsHost'); if (n) { n.__b = true; if (sec) { n.setAttribute('data-set-sec', sec); n.style.display = disp; } }
+    bindSettings();
+  }
+  function bindSettings() {
+    var h = $('sovAgentsHost'); if (!h) return;
+    var en = $('sovEnable');
+    if (en) en.onchange = function () { api().setEnabled(en.checked).then(function () { return refresh(); }).then(repaint); };
+    Array.prototype.forEach.call(h.querySelectorAll('[data-sov]'), function (b) {
+      b.onclick = function () {
+        var n = b.getAttribute('data-name'), act = b.getAttribute('data-sov');
+        st.settingsBusy = n; st.error = ''; paintSettings();
+        api()[act](n).then(function (r) {
+          st.settingsBusy = '';
+          if (r && r.ok) st.agents[n] = r.agent; else if (window.toast) toast((LABEL[n] || n) + ': ' + (r && r.error || 'failed'), '#f59e0b');
+          repaint();
+        }, function (e) { st.settingsBusy = ''; if (window.toast) toast(String(e && e.message || e), '#f59e0b'); repaint(); });
+      };
+    });
+  }
+
+  /* ---------------- chat screen ---------------- */
+  function noteBox(notes) {
+    if (!notes || !notes.length) return '';
+    return '<aside class="sov-notes" data-source="runtime"><div class="sov-notes-h"><span class="sov-shield">&#9873;</span> Runtime notes <span class="sov-notes-sub">written by the application from its own records, not by the model</span></div>' +
+      notes.map(function (n) { return '<div class="sov-note-item" data-kind="' + esc(n.kind) + '">' + esc(n.text) + '</div>'; }).join('') + '</aside>';
+  }
+  function msgHtml(m) {
+    if (m.role === 'user') return '<div class="sov-msg sov-user"><div class="sov-bubble">' + esc(m.text) + '</div></div>';
+    if (m.role === 'assistant') return '<div class="sov-msg sov-asst"><div class="sov-who">SovereignMind</div><div class="sov-bubble sov-model">' + esc(m.modelText) + '</div>' + noteBox(m.runtimeNotes) + '</div>';
+    if (m.role === 'event') return '<div class="sov-event">' + esc(m.text) + '</div>';
+    return '';
+  }
+  function chatHtml() {
+    var a = st.agents.sovereignmind, run = a && a.state === 'running';
+    if (!api()) return '<div class="sov-empty"><h2>Sovereign</h2><p>SovereignMind chat is available in the desktop app.</p></div>';
+    var head = '<div class="sov-head"><div><div class="sov-title">SovereignMind ' + chip(a) + '</div><div class="sov-sub">' + (run ? (a.model ? 'Model ' + esc(a.model) : 'Running') + (a.modelServer === 'unreachable' ? ' · <span class="sov-warn">model server not reachable</span>' : '') : 'Experimental agent. Start it to chat.') + '</div></div>' +
+      '<div>' + (run ? '<button class="cs-btn cs-btn-ghost sov-btn" data-sovc="stop">Stop</button>' : '<button class="cs-btn cs-btn-primary sov-btn" data-sovc="start"' + (st.settingsBusy === 'sovereignmind' ? ' disabled' : '') + '>' + (st.settingsBusy === 'sovereignmind' ? 'Starting…' : 'Start SovereignMind') + '</button>') + '</div></div>';
+    if (!st.enabled) return '<div class="sov-wrap">' + head + '<div class="sov-empty"><p>The experimental Sovereign agents are turned off.</p><button class="cs-btn cs-btn-primary" data-sovc="settings">Open Settings</button></div></div>';
+    var list = '<div class="sov-side"><button class="cs-btn cs-btn-primary sov-btn" data-sovc="new"' + (run ? '' : ' disabled') + '>New chat</button><div class="sov-sessions">' +
+      (st.sessions.length ? st.sessions.map(function (s) { return '<div class="sov-sess' + (st.current === s.id ? ' active' : '') + '" data-sess="' + esc(s.id) + '">' + esc(s.title || 'Chat') + '</div>'; }).join('') : '<div class="sov-muted">No chats yet</div>') + '</div></div>';
+    var msgs = st.transcript.length ? st.transcript.map(msgHtml).join('') : '<div class="sov-empty"><p>' + (run ? 'Ask SovereignMind something.' : 'Start SovereignMind to begin.') + '</p></div>';
+    if (st.busy) msgs += '<div class="sov-msg sov-asst"><div class="sov-who">SovereignMind</div><div class="sov-bubble sov-model sov-typing">Working…</div></div>';
+    var err = st.error ? '<div class="sov-error">' + esc(st.error) + '</div>' : '';
+    var comp = '<div class="sov-comp"><textarea id="sovInput" rows="2" placeholder="' + (run ? 'Message SovereignMind' : 'Start SovereignMind first') + '"' + (run && !st.busy ? '' : ' disabled') + '>' + esc(st.draft) + '</textarea><button class="cs-btn cs-btn-primary sov-btn" data-sovc="send"' + (run && !st.busy ? '' : ' disabled') + '>Send</button></div>';
+    return '<div class="sov-wrap">' + head + '<div class="sov-body">' + list + '<div class="sov-main"><div class="sov-scroll" id="sovScroll">' + msgs + '</div>' + err + comp + '</div></div></div>';
+  }
+  function paintChat() {
+    var r = $('sovRoot'); if (!r) return;
+    r.innerHTML = chatHtml(); bindChat();
+    var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight;
+  }
+  function loadSessions() { return api().sessions('sovereignmind').then(function (r) { if (r && r.ok) st.sessions = r.sessions.filter(function (s, i, arr) { return arr.findIndex(function (x) { return x.id === s.id; }) === i; }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }); }); }
+  function openSession(id) {
+    st.current = id; st.transcript = []; st.error = ''; paintChat();
+    return api().transcript('sovereignmind', id).then(function (r) { if (r && r.ok) st.transcript = r.transcript; else st.error = (r && r.error) || 'Could not load the chat'; paintChat(); });
+  }
+  function send() {
+    var inp = $('sovInput'); var text = inp ? inp.value.trim() : '';
+    if (!text || st.busy) return;
+    var go = st.current ? Promise.resolve(st.current) : api().createSession('sovereignmind', text.slice(0, 40)).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Could not create the chat'); st.current = r.session.id; if (!st.sessions.some(function (x) { return x.id === r.session.id; })) st.sessions.unshift(r.session); return r.session.id; });
+    st.draft = ''; st.error = ''; st.busy = true;
+    go.then(function (id) {
+      st.transcript.push({ role: 'user', text: text }); paintChat();
+      return api().send('sovereignmind', id, text);
+    }).then(function (r) {
+      st.busy = false;
+      if (r && r.ok) {
+        var a = r.answer;
+        if (a.status === 'done') st.transcript.push({ role: 'assistant', modelText: a.modelText, runtimeNotes: a.runtimeNotes });
+        else st.error = 'The run ended with status "' + esc(a.status) + '"' + (a.error && a.error.message ? ': ' + a.error.message : '') + '.';
+      } else st.error = (r && r.error) || 'The message failed';
+      paintChat();
+    }, function (e) { st.busy = false; st.error = String(e && e.message || e); paintChat(); });
+  }
+  function bindChat() {
+    var r = $('sovRoot'); if (!r) return;
+    var inp = $('sovInput');
+    if (inp) { inp.oninput = function () { st.draft = inp.value; }; inp.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); st.draft = inp.value; send(); } }; }
+    Array.prototype.forEach.call(r.querySelectorAll('[data-sovc]'), function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-sovc');
+        if (act === 'send') { st.draft = inp ? inp.value : st.draft; send(); }
+        else if (act === 'new') { st.current = null; st.transcript = []; st.error = ''; paintChat(); }
+        else if (act === 'settings') { S.screen = 'settings'; S.settingsSection = 'agents'; renderAll(); }
+        else if (act === 'start' || act === 'stop') {
+          st.settingsBusy = 'sovereignmind'; paintChat();
+          api()[act]('sovereignmind').then(function (x) {
+            st.settingsBusy = '';
+            if (x && x.ok) st.agents.sovereignmind = x.agent; else st.error = (x && x.error) || 'failed';
+            return act === 'start' && x && x.ok ? loadSessions() : null;
+          }).then(function () { paintChat(); }, function (e) { st.settingsBusy = ''; st.error = String(e && e.message || e); paintChat(); });
+        }
+      };
+    });
+    Array.prototype.forEach.call(r.querySelectorAll('[data-sess]'), function (el) { el.onclick = function () { openSession(el.getAttribute('data-sess')); }; });
+  }
+  window.renderSovereign = function () { return '<div id="sovRoot" class="sov-root">' + chatHtml() + '</div>'; };
+
+  /* ---------------- styles ---------------- */
+  function css() {
+    if ($('sovStyles')) return;
+    var s = document.createElement('style'); s.id = 'sovStyles';
+    s.textContent =
+      '.sov-card{padding:20px;margin-bottom:18px}.sov-desc{font-size:12.5px;color:var(--muted);line-height:1.5}.sov-toggle{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:14px;cursor:pointer}' +
+      '.sov-rows{display:flex;flex-direction:column;gap:10px}.sov-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid var(--line);border-radius:10px}' +
+      '.sov-row-main{min-width:0}.sov-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}.sov-detail{font-size:12px;color:var(--muted);margin-top:4px}.sov-warn{color:#f59e0b}' +
+      '.sov-chip{font-size:10.5px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--muted)}.sov-good{color:#34d399;border-color:#34d399}.sov-bad{color:#f87171;border-color:#f87171}' +
+      '.sov-note{margin-top:14px;font-size:12px;color:var(--muted);border-left:2px solid #f59e0b;padding:8px 12px;background:rgba(245,158,11,.06);border-radius:0 8px 8px 0;line-height:1.5}' +
+      '.sov-root{height:100%;min-height:0}.sov-wrap{height:100%;display:flex;flex-direction:column;min-height:0}.sov-head{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}' +
+      '.sov-title{font-size:16px;font-weight:700;display:flex;align-items:center;gap:10px}.sov-sub{font-size:12px;color:var(--muted);margin-top:3px}.sov-body{flex:1;display:flex;min-height:0}' +
+      '.sov-side{width:240px;flex:none;border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto}.sov-sess{padding:8px 10px;border-radius:8px;font-size:12.5px;cursor:pointer;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sov-sess:hover{background:rgba(255,255,255,.04)}.sov-sess.active{background:rgba(124,92,255,.14);color:var(--text,#e6e9f2)}' +
+      '.sov-muted{font-size:12px;color:var(--muted);padding:6px 4px}.sov-main{flex:1;min-width:0;display:flex;flex-direction:column}.sov-scroll{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column;gap:18px}' +
+      '.sov-msg{max-width:760px;display:flex;flex-direction:column;gap:8px}.sov-user{align-self:flex-end}.sov-who{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}' +
+      '.sov-bubble{white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.55;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05)}.sov-user .sov-bubble{background:rgba(124,92,255,.2)}.sov-typing{color:var(--muted)}' +
+      '.sov-notes{border:1px solid #2dd4bf;background:rgba(45,212,191,.07);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}.sov-notes-h{font-weight:700;color:#2dd4bf;margin-bottom:6px}.sov-notes-sub{font-weight:400;color:var(--muted);margin-left:6px}.sov-note-item+.sov-note-item{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(45,212,191,.3)}' +
+      '.sov-event{align-self:center;font-size:11.5px;color:var(--muted)}.sov-error{margin:0 28px 8px;padding:9px 12px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid #f87171;font-size:12.5px;color:#fca5a5}' +
+      '.sov-comp{display:flex;gap:10px;padding:14px 28px 20px;border-top:1px solid var(--line)}.sov-comp textarea{flex:1;resize:none;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:inherit;padding:10px 12px;font:inherit;font-size:13.5px}' +
+      '.sov-empty{margin:auto;text-align:center;color:var(--muted);padding:40px}.sov-empty h2{color:var(--text,#e6e9f2)}.sov-btn[disabled]{opacity:.5;cursor:not-allowed}';
+    document.head.appendChild(s);
+  }
+
+  /* ---------------- install ---------------- */
+  function install() {
+    if (!window.renderSettings || !window.renderAll || !window.renderRail) { setTimeout(install, 50); return; }
+    css();
+    if (!renderSettings.__sov) {
+      var rs = window.renderSettings;
+      window.renderSettings = function () {
+        var out = rs.apply(this, arguments);
+        var at = out.indexOf('Integrations</h3>');
+        var cardStart = at >= 0 ? out.lastIndexOf('<div class="card"', at) : -1;
+        return cardStart >= 0 ? out.slice(0, cardStart) + settingsHtml() + '\n' + out.slice(cardStart) : out.slice(0, out.lastIndexOf('</div>')) + settingsHtml() + '</div>';
+      };
+      window.renderSettings.__sov = true;
+    }
+    if (!renderRail.__sov) {
+      var rr = window.renderRail;
+      window.renderRail = function () {
+        var out = rr.apply(this, arguments);
+        if (!api() || !st.enabled) return out;
+        var active = window.S && S.screen === 'sovereign';
+        var btn = '<button data-screen="sovereign" title="Sovereign agents" aria-label="Sovereign" class="' + (active ? 'active' : '') + '"><span style="display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3z"/><path d="M9.5 12l2 2 3.5-4"/></svg></span></button>';
+        var i = out.indexOf('<div style="flex:1"></div>');
+        return i >= 0 ? out.slice(0, i) + btn + out.slice(i) : out;
+      };
+      window.renderRail.__sov = true;
+    }
+    if (!renderAll.__sov) {
+      var ra = window.renderAll;
+      window.renderAll = function () {
+        var r = ra.apply(this, arguments);
+        try {
+          if (window.S && S.screen === 'settings') { var h = $('sovAgentsHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
+          if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(paintChat); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
+        } catch (_) { /* best effort */ }
+        return r;
+      };
+      window.renderAll.__sov = true;
+    }
+    refresh().then(function () { if (st.enabled && window.renderAll) renderAll(); });
+  }
+  if (window.__SOV_TEST) window.__sovTest = { st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
+  install();
+})();

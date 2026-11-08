@@ -35,7 +35,7 @@
   var MAP = {
     'workspace': 'project', 'artifacts': 'project',
     'ai provider': 'ai', 'local ai': 'ai', 'codesovereign router': 'ai', 'manual endpoint': 'ai', 'ai wiring': 'ai',
-    'agents': 'agents', 'autonomy & deployment': 'agents',
+    'agents': 'agents', 'sovereign agents': 'agents', 'autonomy & deployment': 'agents',
     'integrations': 'integrations',
     'cost sovereignty': 'advanced',
     'about': 'about'

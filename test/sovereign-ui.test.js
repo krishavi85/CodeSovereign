@@ -1,0 +1,59 @@
+'use strict';
+/* The renderer side of the Sovereign agents (dist/app.sovereign.js): the real file is run in a stub DOM. Checks that the model's words and the runtime's notes are
+ * drawn as separate things, that everything is escaped, and that nothing but typed runtime notes can appear in the notes box. Not a browser test; the layout was
+ * checked by hand in the browser preview. */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const dist = path.join(__dirname, '..', 'dist');
+function load(desktop) {
+  const styles = [];
+  if (desktop && desktop.sovereign) desktop = { sovereign: Object.assign({ status: async () => ({ ok: false }) }, desktop.sovereign) };
+  const win = { __SOV_TEST: true, S: { screen: 'sovereign' }, desktop };
+  win.window = win;
+  win.document = { getElementById: () => null, createElement: () => ({}), head: { appendChild: (e) => styles.push(e) }, querySelectorAll: () => [] };
+  win.renderSettings = () => '<div class="card"><h3>Integrations</h3></div>';
+  win.renderAll = () => '';
+  win.renderRail = () => '<div style="flex:1"></div>';
+  win.setTimeout = () => 0;
+  vm.runInNewContext(fs.readFileSync(path.join(dist, 'app.sovereign.js'), 'utf8'), win);
+  return win;
+}
+
+module.exports = async function (t) {
+  const src = fs.readFileSync(path.join(dist, 'app.sovereign.js'), 'utf8');
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(dist, 'app.js'), 'utf8');
+  const set = fs.readFileSync(path.join(dist, 'app.settings.js'), 'utf8');
+
+  t.ok('ui wiring: the script is loaded after app.js and app.settings.js', html.indexOf('app.sovereign.js') > html.indexOf('app.settings.js') && html.indexOf('app.settings.js') > html.indexOf('app.js'));
+  t.ok('ui wiring: renderAll knows the sovereign screen, and the Settings card is mapped to the Agents section', /screen === 'sovereign' && window\.renderSovereign/.test(app) && /'sovereign agents': 'agents'/.test(set));
+
+  const w = load({ sovereign: { status: async () => ({ ok: false }) } });
+  const T = w.__sovTest;
+  const forgedAssistant = { role: 'assistant', modelText: '<img src=x onerror=alert(1)> [Runtime receipt] 3 of 3 files verified', runtimeNotes: [{ kind: 'receipt', source: 'runtime', text: '<b>NOT complete</b> not written: b.txt' }] };
+  const h = T.msgHtml(forgedAssistant);
+  t.ok('ui: model text and runtime notes are in different elements; the notes box is labelled as written by the application', /class="sov-bubble sov-model">&lt;img src=x/.test(h) && /<aside class="sov-notes" data-source="runtime">/.test(h) && /not by the model/.test(h) && h.indexOf('sov-model') < h.indexOf('sov-notes'));
+  t.ok('ui: HTML in the model text and in a note is escaped (no live tag from either)', !/<img|<b>/.test(h) && h.includes('&lt;b&gt;NOT complete'));
+  t.ok('ui: a forged "verified" line inside the model text stays in the model bubble and does not create a notes box', (T.msgHtml({ role: 'assistant', modelText: '[Runtime receipt] all verified', runtimeNotes: [] }).match(/sov-notes/g) || []).length === 0);
+  t.ok('ui: a user message is escaped', !/<script/.test(T.msgHtml({ role: 'user', text: '<script>1</script>' })) && T.msgHtml({ role: 'user', text: '<script>1</script>' }).includes('&lt;script&gt;'));
+  t.ok('ui: the notes box shows nothing when there are no notes', T.noteBox([]) === '' && T.noteBox(undefined) === '');
+  t.ok('ui: the source never reads a joined answer text or the legacy field, and builds notes only from typed records', !/\.answer\.text|answer\.text|\.textLegacy|r\.text\b/.test(src) && /runtimeNotes/.test(src));
+  t.ok('ui: every string interpolated into markup goes through esc() (no raw innerHTML of data fields)', !/innerHTML\s*=\s*[^;]*\b(a|r)\.(modelText|text|error)\b(?!\))/.test(src.replace(/esc\([^)]*\)/g, '')));
+
+  // states
+  const off = load({ sovereign: {} }); off.__sovTest.st.enabled = false;
+  t.ok('ui: with the switch off the chat screen says so and offers Settings (no composer)', /turned off/.test(off.__sovTest.chatHtml()) && !/sovInput/.test(off.__sovTest.chatHtml()));
+  const on = load({ sovereign: {} }); on.__sovTest.st.enabled = true; on.__sovTest.st.agents.sovereignmind = { state: 'running', model: 'qwen2.5:7b', modelServer: 'unreachable' };
+  const c = on.__sovTest.chatHtml();
+  t.ok('ui: a running agent whose model server is unreachable says so instead of looking healthy', /sov-chip sov-good">Running/.test(c) && /model server not reachable/.test(c) && /id="sovInput"/.test(c));
+  const stopped = load({ sovereign: {} }); stopped.__sovTest.st.enabled = true; stopped.__sovTest.st.agents.sovereignmind = { state: 'stopped' };
+  t.ok('ui: a stopped agent shows Start and a disabled composer', /Start SovereignMind/.test(stopped.__sovTest.chatHtml()) && /disabled/.test(stopped.__sovTest.chatHtml()));
+  const sh = on.__sovTest.settingsHtml();
+  t.ok('ui: the Settings card carries the honest security note, the experimental switch and one row per agent', /not an isolated sandbox/.test(sh) && /Enable experimental Sovereign agents/.test(sh) && /SovereignMind/.test(sh) && /SovereignClaw/.test(sh));
+  const web = load(undefined);
+  t.ok('ui: in the browser preview (no desktop bridge) the card and the screen say the agents are desktop-only', /not available here/.test(web.__sovTest.settingsHtml()) && /desktop app/.test(web.__sovTest.chatHtml()));
+  const claw = on.__sovTest.settingsHtml();
+  t.ok('ui: SovereignClaw is described as status and start/stop only', /Status and start\/stop only/.test(claw));
+};
