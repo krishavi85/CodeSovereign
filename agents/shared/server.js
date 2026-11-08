@@ -13,6 +13,14 @@ function tokenOk(header, token) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function readRaw(req) {
+  return new Promise((resolve, reject) => {
+    let n = 0; const parts = [];
+    req.on('data', (c) => { n += c.length; if (n > MAX_BODY) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else parts.push(c); });
+    req.on('end', () => { const raw = Buffer.concat(parts); req.rawBody = raw; resolve(raw); });
+    req.on('error', reject);
+  });
+}
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let n = 0; const parts = [];
@@ -40,7 +48,8 @@ function createApiServer(o) {
   const srv = http.createServer(async (req, res) => {
     let sigNonce = null; // M3.15: set when the request carried a valid approver signature; the response is then signed so the caller can verify who answered
     const send = (status, obj) => { const b = JSON.stringify(obj); const hd = { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(b) }; if (sigNonce) hd['x-approver-rmac'] = signed.signResponse({ secret: o.approverSecret, audience: o.audience, nonce: sigNonce, status, body: b }); res.writeHead(status, hd); res.end(b); };
-    let bodyOnce = null; const getBody = () => bodyOnce || (bodyOnce = readBody(req));
+    let rawOnce = null; const getRaw = () => rawOnce || (rawOnce = readRaw(req));
+    const getBody = async () => { const raw = await getRaw(); if (!raw.length) return {}; try { return JSON.parse(raw.toString('utf8')); } catch (_) { throw Object.assign(new Error('body is not valid JSON'), { status: 400 }); } };
     try {
       const host = String(req.headers.host || '');
       if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return send(403, { error: 'host not allowed' });
@@ -62,7 +71,7 @@ function createApiServer(o) {
         // M3.15: the approval panel proves possession of a narrow approver secret per request (see signed-request.js) instead of sending a bearer token. That credential opens only routes marked approver:true.
         if (req.headers['x-approver-mac'] !== undefined) {
           if (hit.approver !== true || typeof o.approverSecret !== 'string' || !o.approverSecret) return send(403, { error: 'the approver credential does not open this route' });
-          const parsed = (req.method === 'POST' || req.method === 'PUT') ? await getBody() : {}; void parsed;
+          if (req.method === 'POST' || req.method === 'PUT') await getRaw(); // raw bytes only: the signature is checked before anything is parsed
           const v = signed.verify({ secret: o.approverSecret, audience: o.audience, method: req.method, path: req.url, rawBody: req.rawBody || '', headers: req.headers, replay });
           if (!v.ok) return send(401, { error: v.reason });
           sigNonce = v.nonce;

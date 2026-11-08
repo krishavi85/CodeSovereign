@@ -66,6 +66,7 @@ function checkComponent(name) {
   if (BAD_CHARS.test(name)) return 'name contains a character that is not allowed (including ":" and control characters)';
   if (/[. ]$/.test(name)) return 'name ends with a dot or space';
   if (RESERVED.test(name.normalize('NFKC'))) return 'name is a reserved device name';
+  if (/~\d/.test(name)) return 'name looks like a short (8.3) alias and is not accepted';
   if (BIDI.test(name)) return 'name contains an invisible or direction-changing character';
   return null;
 }
@@ -141,11 +142,16 @@ function safeWrite(o) {
     fd = fs.openSync(tmp, 'wx', 0o600); // exclusive: never opens an existing file or a link
     fs.writeSync(fd, buf, 0, buf.length);
     if (!o.noFsync) fs.fsyncSync(fd); // the Node permission model disables fsync, so the broker runs with noFsync: after a power loss the new file may be missing or empty (see the report)
+    const id0 = fs.fstatSync(fd, { bigint: true }); // identity of the file we wrote; checked again right before it is published
     fs.closeSync(fd); fd = null;
     tick('write');
     if (o.hooks && o.hooks.beforeCommit) o.hooks.beforeCommit(tmp, target);
     tick('commit');
     if (!parentOk()) throw fail('PATH_DENIED', 'the target folder changed while writing; nothing was published', 'commit');
+    { // the temp name must still be the very file we wrote: a regular file, one name, same identity and size (someone with write access to the folder could have replaced it)
+      let id1; try { id1 = fs.lstatSync(tmp, { bigint: true }); } catch (_) { throw fail('TEMP_LOST', 'the temporary file was removed by someone else while writing; nothing was published', 'commit'); }
+      if (id1.isSymbolicLink() || !id1.isFile() || id1.nlink !== 1n || id1.ino !== id0.ino || id1.size !== id0.size) throw fail('TEMP_SWAPPED', 'the temporary file was replaced by someone else while writing; nothing was published', 'commit');
+    }
     if (o.mode === 'create') {
       try { fs.linkSync(tmp, target); } catch (e) { throw fail(e.code === 'EEXIST' ? 'EXISTS' : e.code === 'ENOENT' ? 'TEMP_LOST' : 'FS_UNSUPPORTED', e.code === 'EEXIST' ? 'the file appeared while writing; nothing was replaced' : e.code === 'ENOENT' ? 'the temporary file was removed by someone else while writing; nothing was published' : 'the filesystem refused a safe create (' + e.code + ')', 'commit'); }
       published = true; try { fs.unlinkSync(tmp); } catch (_) { /* leftover temp name only */ }
@@ -166,7 +172,11 @@ function safeWrite(o) {
     back = fs.readFileSync(target);
   } catch (e) { releasePin(); if (e.code === 'VERIFY_FAILED') throw e; throw fail('VERIFY_FAILED', 'the published file could not be read back', 'verify'); }
   releasePin();
-  if (sha(back) !== sha(buf)) throw fail('VERIFY_FAILED', 'the file on disk does not match the approved content', 'verify');
+  if (sha(back) !== sha(buf)) {
+    // create mode: the name was made by this call, so a name that does not hold the approved content is removed rather than left published
+    if (o.mode === 'create') { try { fs.unlinkSync(target); } catch (_) { /* reported below either way */ } }
+    throw fail('VERIFY_FAILED', 'the file on disk does not match the approved content' + (o.mode === 'create' ? '; the unverified file was removed' : ''), 'verify');
+  }
   return { path: realTarget, sha256: sha(buf), bytes: buf.length, mode: o.mode, pinned: wantPin };
 }
 

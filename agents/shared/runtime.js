@@ -59,6 +59,7 @@ async function createRuntime(spec, overrides) {
   if (!cfg.ownerToken && !fs.existsSync(ownerFile)) atomicWrite(ownerFile, crypto.randomBytes(32).toString('hex'), 0o600);
   const ownerToken = typeof cfg.ownerToken === 'string' && cfg.ownerToken ? cfg.ownerToken : fs.readFileSync(ownerFile, 'utf8').trim();
   if (ownerToken.length < 16 || ownerToken === token) throw new Error('the owner token must be at least 16 characters and different from the API token');
+  for (const c of (Array.isArray(cfg.channels) ? cfg.channels : [])) if (c && /^(owner|approver|api|direct)$/i.test(String(c.id))) throw new Error('a channel id may not be "owner", "approver", "api" or "direct" (reserved credential names)');
   for (const c of (Array.isArray(cfg.channels) ? cfg.channels : [])) if (c && c.token === ownerToken) throw new Error('a channel token must differ from the owner token');
 
   // M3.15: a third, narrow credential for the approval panel. It is never sent over HTTP (requests are signed with it) and opens only the two approval routes.

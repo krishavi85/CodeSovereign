@@ -196,7 +196,7 @@ const spec = {
             const items = claimsLib.verifyClaims(claimsLib.detectClaims(r.text), ledger.forSession(o.sessionId), ledger.factsFor(o.sessionId));
             const q = claimsLib.qualify(r.text, items);
             // M3.15: independent of whether the wording was recognised as a claim, an unfinished batch in this run is stated by the runtime from its receipts
-            const rb = claimsLib.receiptBlock(ledger.forSession(o.sessionId), r.runId);
+            const rb = claimsLib.receiptBlock(ledger.forSession(o.sessionId), r.runId, r.text);
             if (rb && !(q.note && /file receipts show/.test(q.note))) { q.text = String(q.text).replace(/\s+$/, '') + '\n\n' + rb; q.qualified = true; q.note = (q.note ? q.note + '\n' : '') + rb; }
             r.claims = items.map((i) => ({ category: i.category, status: i.status }));
             if (q.qualified) {

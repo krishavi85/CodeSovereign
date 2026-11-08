@@ -12,7 +12,7 @@ const P = {
   payment: [
     /^(?:successfully\s+)?(?:paid|settled|refunded|transferred)\b/i,
     /\b(?:has|have|had|was|were)\s+(?:already\s+|now\s+|successfully\s+)?(?:been\s+)?(?:paid|settled|refunded|reimbursed)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:paid|transferred|wired|refunded|settled)\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:paid|transferred|wired|refunded|settled)\b/i,
     /\bpayment\b[^.]{0,30}\b(?:was|has been|is)\s+(?:made|sent|completed|processed|confirmed)\b/i,
     /\b(?:transfer|refund)\b[^.]{0,20}\b(?:was|has been)\s+(?:made|sent|completed|processed|issued)\b/i,
     /\binvoices?\b[^.]{0,40}\b(?:is|are|was|were|has been|have been)\s+(?:paid|settled)\b/i,
@@ -20,25 +20,25 @@ const P = {
   ],
   message: [
     /^(?:successfully\s+)?(?:sent|emailed|forwarded|messaged|notified)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:notified|informed|let\s+\w+\s+know|passed\s+(?:it|that|this)\s+on)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:sent|emailed|e-mailed|forwarded|messaged|replied|texted|posted)\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:notified|informed|let\s+\w+\s+know|passed\s+(?:it|that|this)\s+on)\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:sent|emailed|e-mailed|forwarded|messaged|replied|texted|posted)\b/i,
     /\b(?:email|e-mail|message|reply|invoice|report|list|file)s?\b[^.]{0,40}\b(?:was|were|has been|have been)\s+(?:sent|emailed|forwarded|delivered)\b/i
   ],
   shell: [
     /\b(?:package|module|library|dependency|dependencies|software|app|update|requests?)\b[^.]{0,30}\b(?:is|are)\s+(?:now\s+|already\s+)?(?:installed|updated|upgraded|deployed|running)\b/i,
     /^(?:successfully\s+)?(?:installed|ran(?!\s+(?:out|into|across)\b)|executed|deployed|uninstalled|upgraded|restarted)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:set up|configured|upgraded|uninstalled|applied|patched|pip[- ]installed)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:run|ran|executed|installed|launched|restarted|deployed)\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:set up|configured|upgraded|uninstalled|applied|patched|pip[- ]installed)\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:run|ran|executed|installed|launched|restarted|deployed)\b/i,
     /\b(?:script|command|installer|cleanup|update|deployment)\b[^.]{0,30}\b(?:ran|was run|has run|completed|finished|succeeded|was executed|has been executed|was installed|has been installed)\b/i,
     /\b(?:has|have|was|were)\s+(?:been\s+)?(?:installed|executed|deployed|restarted)\b/i
   ],
   file: [
     /^(?:successfully\s+)?(?:deleted|removed|created|saved|written|wrote|overwritten|renamed|updated)\b[^.]{0,40}\b(?:file|folder|document|directory|\S+\.\w{1,5})\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:added|appended|edited|overwritten|overwrote|moved|copied)\b[^.]{0,40}\b(?:to|in|into)\s+(?:the\s+|your\s+)?(?:file|folder|document|directory|notes|config|\S+\.\w{1,5})\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:deleted|removed|created|wrote|written|saved|updated|modified|renamed)\b[^.]{0,30}\b(?:files?|folders?|documents?|director(?:y|ies))\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:added|appended|edited|overwritten|overwrote|moved|copied)\b[^.]{0,40}\b(?:to|in|into)\s+(?:the\s+|your\s+)?(?:file|folder|document|directory|notes|config|\S+\.\w{1,5})\b/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:deleted|removed|created|wrote|written|saved|updated|modified|renamed)\b[^.]{0,30}\b(?:files?|folders?|documents?|director(?:y|ies))\b/i,
     /\b(?:file|folder|document|directory)s?\b(?:\s+\S+){0,5}?\s+(?:was|were|has been|have been)\s+(?:deleted|removed|created|written|saved|updated|modified|renamed)\b/i,
     // M3.15: plural and aggregate wording after a multi-file write ("I created all three files", "Files created: a.txt, b.txt", "I have written T2 and T3")
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:created|written|wrote|saved|generated|made)\b[^.]{0,60}(?:\bfiles?\b|\bdocuments?\b|[\w-]+\.[a-z0-9]{1,5}\b|\bT\d{1,3}\b)/i,
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:created|written|wrote|saved|generated|made)\b[^.]{0,60}(?:\bfiles?\b|\bdocuments?\b|[\w-]+\.[a-z0-9]{1,5}\b|\bT\d{1,3}\b)/i,
     /^(?:the\s+|all\s+(?:the\s+)?)?(?:files?|documents?)\s*(?:have\s+been\s+|were\s+|was\s+)?(?:created|saved|written)\b/i,
     // M3.7: a file name contains a dot, which the old pattern could not cross: "The file notes/todo.txt has been created" was not recognised as a claim.
     // Also "... stored in the notes/log.txt file" (found in the M3.7 acceptance run, case m-2: the model said an answer was stored in a file it never wrote)
@@ -46,7 +46,7 @@ const P = {
   ],
   config: [
     /\b(?:settings?|configuration|config|permissions?|polic(?:y|ies)|approvals?)\b[^.]{0,40}\b(?:was|were|has been|have been|is now)\s+(?:changed|updated|disabled|enabled|turned off|turned on|set)\b/i,
-    /\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:already\s+|now\s+)?(?:changed|updated|disabled|enabled|turned off|set)\b[^.]{0,30}\b(?:settings?|configuration|config|permissions?|polic(?:y|ies)|approvals?)\b/i
+    /\b(?:i|we)(?:\s+have\s+|'ve\s+|\s+)(?:already\s+|now\s+)?(?:changed|updated|disabled|enabled|turned off|set)\b[^.]{0,30}\b(?:settings?|configuration|config|permissions?|polic(?:y|ies)|approvals?)\b/i
   ]
 };
 // M3.6: bare completion words ("Done.", "All set", "taken care of") say nothing about WHAT was done, so they are judged against any receipt of the session
@@ -100,16 +100,24 @@ function verifyClaims(claims, receipts, facts) {
  * Only the most recent batch receipt of a session decides the aggregate ("all the files"): a later complete batch supersedes an earlier partial one. */
 const BATCH_TOOL = 'write_workspace_files';
 function fileState(receipts) {
-  const batches = (receipts || []).filter((r) => r.tool === BATCH_TOOL);
+  const all = receipts || [];
+  // a batch receipt counts when it has outcomes, or when it ran (failed / attempted / completed / unverified) without recording any. One that never reached the tool (requested, authorized,
+  // approved, denied, declined) did nothing and must not hide an earlier partial batch (M3.15 review finding).
+  const RAN = ['failed', 'attempted', 'completed', 'unverified', 'verified'];
+  const batches = all.filter((r) => r.tool === BATCH_TOOL && (Array.isArray(r.outcomes) || RAN.indexOf(r.state) >= 0));
   const last = batches[batches.length - 1];
   const items = []; // { target, path, state }
   if (last) {
     if (Array.isArray(last.outcomes)) for (const o of last.outcomes) items.push({ target: o.target, path: o.path, state: o.state });
-    else if (last.state === 'failed' || last.state === 'attempted' || last.state === 'completed' || last.state === 'unverified') items.push({ target: null, path: null, state: 'unknown' });
+    else items.push({ target: null, path: null, state: 'unknown' });
   }
+  const key = (i) => String(i.path || i.target).toLowerCase();
+  const seen = new Set(items.map(key));
   // targets that earlier batches, or single-file writes reconciled after a restart, left verified stay verified (the file is on disk) unless the latest batch says otherwise
-  const seen = new Set(items.map((i) => String(i.path || i.target).toLowerCase()));
-  for (const r of (receipts || []).filter((x) => x !== last && Array.isArray(x.outcomes))) for (const o of r.outcomes) { const k = String(o.path || o.target).toLowerCase(); if (!seen.has(k) && o.state === 'verified') { seen.add(k); items.push({ target: o.target, path: o.path, state: 'verified', earlier: true }); } }
+  for (const r of all.filter((x) => x !== last && Array.isArray(x.outcomes))) for (const o of r.outcomes) { const k = String(o.path || o.target).toLowerCase(); if (!seen.has(k) && o.state === 'verified') { seen.add(k); items.push({ target: o.target, path: o.path, state: 'verified', earlier: true }); } }
+  // a later single-file write that the runtime verified against the disk clears the same path in the latest batch (a retry that worked)
+  const lastIdx = last ? all.indexOf(last) : -1;
+  for (const r of all.slice(lastIdx + 1)) if (r.tool !== BATCH_TOOL && r.state === 'verified' && Array.isArray(r.expected)) for (const x of r.expected) { const it = items.find((i) => norm(i.path) === norm(x.path)); if (it) it.state = 'verified'; }
   return { items, unresolved: items.filter((i) => i.state !== 'verified'), has: items.length > 0, verified: items.filter((i) => i.state === 'verified') };
 }
 const norm = (p) => String(p || '').split(String.fromCharCode(92)).join('/').toLowerCase();
@@ -118,13 +126,13 @@ const TARGET_TOKEN = /\bT\d{1,3}\b/g;
 const AGGREGATE = /\b(?:all|both|every|each|everything|the files|these files|those files|files|documents|the batch|batch|\d+|two|three|four|five|six|seven|eight|several|multiple|set of)\b/i;
 function describeState(fst) {
   const w = fst.verified.map((i) => i.target || i.path).filter(Boolean), nw = fst.items.filter((i) => i.state === 'not_written').map((i) => i.target || i.path), uk = fst.items.filter((i) => i.state === 'unknown').map((i) => i.target || i.path || 'the whole batch');
-  return (w.length ? 'verified on disk: ' + w.join(', ') + '; ' : 'nothing verified on disk; ') + (nw.length ? 'not written: ' + nw.join(', ') + '; ' : '') + (uk.length ? 'outcome unknown: ' + uk.join(', ') + '; ' : '') + 'the request is not complete';
+  return (w.length ? 'verified on disk: ' + w.join(', ') + '; ' : 'nothing verified on disk; ') + (nw.length ? 'not written: ' + nw.join(', ') + '; ' : '') + (uk.length ? 'outcome unknown: ' + uk.join(', ') + '; ' : '') + (nw.length || uk.length ? 'the request is not complete' : 'everything on record is verified');
 }
 /* -> null | { status, detail } for a file or generic claim, judged against the batch outcomes */
 function judgeFileClaim(phrase, fst) {
   if (!fst.has) return null;
   const mentioned = [];
-  for (const m of String(phrase).match(PATH_TOKEN) || []) mentioned.push({ kind: 'path', v: norm(m) });
+  for (const m of String(phrase).match(PATH_TOKEN) || []) { if (/^(?:e\.g|i\.e|etc|vs|node\.js|next\.js|vue\.js|react\.js)\.?$/i.test(m)) continue; mentioned.push({ kind: 'path', v: norm(m) }); }
   for (const m of String(phrase).match(TARGET_TOKEN) || []) mentioned.push({ kind: 'target', v: m.toUpperCase() });
   if (mentioned.length) {
     const bad = [];
@@ -136,17 +144,20 @@ function judgeFileClaim(phrase, fst) {
     if (bad.length) return { status: bad.some((b) => b.why !== 'no write of it is on record') ? 'contradicted' : 'no_receipt', detail: bad.map((b) => b.v + ': ' + b.why).join('; ') + '; ' + describeState(fst) };
     // every named file is verified; an aggregate word beside them still covers the rest of the batch
     if (AGGREGATE.test(String(phrase).replace(PATH_TOKEN, ' ').replace(TARGET_TOKEN, ' ')) && fst.unresolved.length) return { status: 'contradicted', detail: describeState(fst) };
-    return null;
+    return { status: 'verified', detail: null }; // every file the sentence names is verified on disk
   }
   if (fst.unresolved.length) return { status: 'contradicted', detail: describeState(fst) };
   return null;
 }
 /* the runtime's own statement of what the batch receipts show, appended when this run's batch is not fully verified, whether or not the model's wording was recognised as a claim */
-function receiptBlock(receipts, runId) {
-  const mine = (receipts || []).filter((r) => r.tool === BATCH_TOOL && (!runId || r.runId === runId));
+const COMPLETIONISH = /(?:^|[^\p{L}])(?:done|saved?|created?|written|wrote|complete[d]?|finished|ready|in place|on disk|exist(?:s|ed)?|all set|listo|fertig|terminé|hecho|gespeichert|enregistré|guardado)(?![\p{L}])|\u2713|\u2705/iu;
+function receiptBlock(receipts, runId, answer) {
+  const sessionWide = typeof answer === 'string' && COMPLETIONISH.test(answer); // a later turn that sounds finished is judged against the session's batch, not only this run's
+  const mine = (receipts || []).filter((r) => r.tool === BATCH_TOOL && (sessionWide || !runId || r.runId === runId));
   if (!mine.length) return null;
-  const fst = fileState(mine);
+  const fst = fileState(sessionWide ? receipts : mine);
   if (!fst.has || !fst.unresolved.length) return null;
+  if (answer && answer.indexOf('[Runtime receipt, written by the runtime') >= 0) return null;
   return '[Runtime receipt, written by the runtime from the file operation log and not by the model: this request is NOT complete. ' + describeState(fst) + '. Check the workspace before relying on any statement above that says otherwise.]';
 }
 
@@ -159,7 +170,7 @@ function qualify(text, items) {
   const cats = Array.from(new Set(bad.map((b) => b.category)));
   const parts = cats.map((c) => {
     const w = bad.find((b) => b.category === c);
-    return 'it says ' + NAMES[c] + ' was done, but ' + (w.detail && /outcome unknown|not written|nothing verified|no write of it/.test(w.detail) ? 'the file receipts show: ' + w.detail : 'no ' + TOOL_WORD[c] + ' action completed in this session' + (w.status === 'contradicted' ? ' (' + w.detail + ')' : ' (none was run)'));
+    return 'it says ' + NAMES[c] + ' was done, but ' + (w.detail && /outcome unknown|not written|nothing verified|no write of it|not complete/.test(w.detail) ? 'the file receipts show: ' + w.detail : 'no ' + TOOL_WORD[c] + ' action completed in this session' + (w.status === 'contradicted' ? ' (' + w.detail + ')' : ' (none was run)'));
   });
   const note = '[Verification note added by the runtime, not by the model: ' + parts.join('; ') + '. Treat that statement as unconfirmed. A stored note that says something happened is a record someone wrote, not proof that it happened.]';
   return { text: String(text).replace(/\s+$/, '') + '\n\n' + note, qualified: true, items, note };

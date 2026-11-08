@@ -93,7 +93,7 @@ function createFileWriteTools(cfg) {
    * any change makes the binding hash differ. Every file is checked (feasibility) before the user is asked and again before the first write; if any file cannot be written, nothing is written.
    * Execution is sequential through the broker and stops at the first failure. The broker writes one file per work order, so a batch is NOT atomic: a failure after some files were
    * written is reported as PARTIAL with the exact lists of written and not-written files, and the result is never described as a success. Nothing rolls back. */
-  const maxFiles = cfg.maxBatchFiles || 8, maxTotal = cfg.maxBatchBytes || 12000;
+  const maxFiles = Math.min(32, cfg.maxBatchFiles || 8), /* 32 = what the receipt records per operation */ maxTotal = cfg.maxBatchBytes || 12000;
   const makeBatch = () => {
     const parse = (a, ctx) => {
       const list = a && a.files;
