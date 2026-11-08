@@ -1,6 +1,6 @@
 'use strict';
 const { clockNow, readFileTool } = require('../shared/basetools');
-const { err } = require('../shared/util');
+const { err, validSessionId } = require('../shared/util');
 const { createMemory, DEFAULT_NS } = require('./memory');
 const { packRetrieval } = require('./answerability');
 const { packAdaptive } = require('./adaptive');
@@ -195,6 +195,7 @@ const spec = {
           if (r && r.status === 'done' && typeof r.text === 'string' && o && o.sessionId) {
             const res = claimsLib.applyRuntimeNotes(r, { receipts: ledger.forSession(o.sessionId), facts: ledger.factsFor(o.sessionId) }); // M3.15: model prose and the runtime's typed notes are kept apart (claims.js)
             if (res.stripped) rt.audit.record({ tool: 'claims.lookalike_removed', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId });
+            Object.assign(r, claimsLib.answerFields(r)); // M3.16: clients show r.answer (modelText + typed runtimeNotes) or r.answerHtml; r.text is kept only for old clients (textLegacy)
             if (res.qualified) {
               rt.store.appendMessage(o.sessionId, { role: 'event', kind: 'claims.unverified', content: res.note, runId: r.runId, notes: r.runtimeNotes }); // typed, application-owned; events are never fed back to the model
               rt.audit.record({ tool: 'claims.qualified', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId, categories: Array.from(new Set(res.items.filter((i) => i.status === 'contradicted' || i.status === 'no_receipt').map((i) => i.category))) });
@@ -220,6 +221,8 @@ const spec = {
     const m = () => rt.extra.memory, sk = () => rt.extra.skills;
     return [
       { method: 'GET', path: '/v1/authz', handler: () => rt.extra.authz.view() },
+      // M3.16: a session as a client should display it: the model's words and the runtime's typed notes as separate fields. GET /v1/sessions/:id stays as the raw legacy record.
+      { method: 'GET', path: '/v1/sessions/:id/transcript', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); const meta = rt.store.sessionMeta(c.params.id); if (!meta) throw err('NOT_FOUND', 'session not found'); const fmt = c.query.format === 'html' ? 'html' : 'structured'; return { session: meta, format: fmt, transcript: claimsLib.renderTranscript(rt.store.loadMessages(c.params.id), fmt), busy: rt.runner.isBusy(c.params.id) }; } },
       // M3.15: owner-only. Lists (default, dry run) or removes (apply: true) this installation's own orphaned temporary files in the workspace; reports everything it kept and why.
       { method: 'POST', path: '/v1/files/reconcile', owner: true, handler: async (c) => { if (!rt.extra.reconcileFiles) return { enabled: false, reason: 'file writing is not enabled' }; const rep = await rt.extra.reconcileFiles({ apply: c.body && c.body.apply === true, ageMs: c.body && c.body.ageMs }); rt.audit.record({ tool: 'files.reconcile', decision: 'allow', ok: true, dryRun: rep && rep.dryRun, removed: rep && rep.removed ? rep.removed.length : 0 }); return rep; } },
       { method: 'GET', path: '/v1/memory', handler: (c) => ({ items: m().list(c.query.status, c.query.namespace), namespaces: m().namespaces() }) },

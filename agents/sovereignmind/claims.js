@@ -234,4 +234,33 @@ function renderAnswer(r, format) {
   throw new Error('unknown format: ' + format);
 }
 
-module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, applyRuntimeNotes, renderAnswer, DIVIDER, EFFECTS };
+/* M3.16 client adoption: a stored session as a client should show it. Assistant messages hold only the model's words (the runtime's notes are separate 'claims.unverified'
+ * event records written after the run), so each final assistant message is paired with the typed notes of the event(s) that directly follow it. The model's stored words are
+ * passed through stripRuntimeNotes (look-alike lines) and renderAnswer (forged dividers) again, because they were stored before any removal. Nothing is parsed from text.
+ * -> [{ role: 'user'|'assistant'|'event', ...}]; assistant entries carry { modelText, runtimeNotes }; tool messages and tool-call-only turns are left out. */
+function renderTranscript(messages, format) {
+  const out = [];
+  let last = null;
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || typeof m !== 'object') continue;
+    if (m.role === 'event' && m.kind === 'claims.unverified') {
+      if (last && Array.isArray(m.notes)) last.runtimeNotes = last.runtimeNotes.concat(renderAnswer({ modelText: '', runtimeNotes: m.notes }, 'structured').runtimeNotes);
+      continue;
+    }
+    if (m.role === 'user') { last = null; if (!m.runtime) out.push({ role: 'user', text: String(m.content == null ? '' : m.content) }); continue; }
+    if (m.role === 'event') { last = null; out.push({ role: 'event', kind: String(m.kind || ''), text: String(m.content == null ? '' : m.content) }); continue; }
+    if (m.role === 'assistant') {
+      if (Array.isArray(m.tool_calls) && m.tool_calls.length) { last = null; continue; }
+      const e = { role: 'assistant', modelText: renderAnswer({ modelText: stripRuntimeNotes(String(m.content == null ? '' : m.content)), runtimeNotes: [] }, 'structured').modelText, runtimeNotes: [] };
+      out.push(e); last = e; continue;
+    }
+    last = null; // tool results and anything else are not shown
+  }
+  if (format === 'html') for (const e of out) if (e.role === 'assistant') e.html = renderAnswer(e, 'html');
+  return out;
+}
+
+/* the fields added to every finished run result: structured answer, escaped HTML, and a flag marking r.text as compatibility-only */
+function answerFields(r) { return { answer: Object.freeze(renderAnswer(r, 'structured')), answerHtml: renderAnswer(r, 'html'), textLegacy: true }; }
+
+module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, applyRuntimeNotes, renderAnswer, renderTranscript, answerFields, DIVIDER, EFFECTS };

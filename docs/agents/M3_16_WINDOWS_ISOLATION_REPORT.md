@@ -1,6 +1,6 @@
 # M3.16 — Windows broker isolation report
 
-**Status: NOT EXECUTED. Verdict: BLOCKED (no rehearsal has been run).**
+**Status: NOT EXECUTED. Verdict: BLOCKED (no rehearsal has been run). The development milestone was renamed "M3.16 — Trusted Answer Rendering and Client Adoption" (see M3_16_TRUSTED_ANSWER_RENDERING_REPORT.md); no Windows isolation rehearsal occurred.**
 
 This is a placeholder so the evidence has a fixed home. Only Phase 1 (design and tooling) was done; see `M3_16_VM_REHEARSAL_PLAN.md`. No disposable VM exists yet, no account was provisioned, and no measurement of what Windows enforces has been made. Nothing in this file is a result.
 
