@@ -82,7 +82,7 @@ module.exports = async function (t) {
       const rt = await createRuntime(spec, { home, provider, config: Object.assign({ port: 0, numCtx: 8192, capabilities: false }, extra) });
       let ran = 0; rt.registry.define({ name: 'approval_probe', perm: 'own', description: 'test tool that needs approval', parameters: { type: 'object', properties: { n: { type: 'number' } } }, run() { ran++; return 'ran'; } });
       await rt.start();
-      const url = 'http://127.0.0.1:' + rt.api.port, hdr = { authorization: 'Bearer ' + rt.token, 'content-type': 'application/json' };
+      const url = 'http://127.0.0.1:' + rt.api.port, hdr = { authorization: 'Bearer ' + rt.ownerToken, 'content-type': 'application/json' }; // M3.14: approval routes need the owner credential
       const post = (id, body) => fetch(url + '/v1/approvals/' + id, { method: 'POST', headers: hdr, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json() }));
       const get = () => fetch(url + '/v1/approvals', { headers: hdr }).then((r) => r.json());
       const ctx = (sid) => ({ agent: label, sessionId: sid, runId: 'r-' + sid, permissions: rt.permissions, approvals: rt.approvals, audit: rt.audit, emit() {} });

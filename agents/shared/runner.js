@@ -135,7 +135,7 @@ class Runner extends EventEmitter {
       if (!last) action = 'closed';
       else if (last.role === 'assistant' && !(last.tool_calls && last.tool_calls.length)) action = 'closed';
       else if (last.role === 'assistant') {
-        for (const c of last.tool_calls) this.store.appendMessage(r.sessionId, { role: 'tool', tool_call_id: c.id, name: c.name, content: 'Interrupted by a restart; this tool call was not run.', ok: false, interrupted: true });
+        for (const c of last.tool_calls) this.store.appendMessage(r.sessionId, { role: 'tool', tool_call_id: c.id, name: c.name, content: 'Interrupted by a restart; whether this tool call ran is unknown (it may have completed before the restart). For a file operation, check the workspace before repeating it.', ok: false, interrupted: true });
         note = RUNTIME_NOTE;
       } else if (last.role === 'tool') note = RUNTIME_NOTE;
       r.status = 'interrupted'; r.finishedAt = now(); r.recovery = { action, at: now() };

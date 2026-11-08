@@ -25,9 +25,14 @@ function buildDisplay(binding, fullArgs) {
   return { v: 1, request: b.requestId, user: b.user, agent: b.agent, route: b.via, session: b.sessionId, run: b.runId, operation: b.operation, tool: b.tool, targets: (b.resources || []).slice(), details: String(fullArgs), argsHash: b.argsHash, expiresAt: b.expiresAt };
 }
 
+/* M3.14: characters that change how text LOOKS without changing its bytes (bidi overrides and isolates, zero-width and joiner characters, line and paragraph separators, other
+ * format and control characters except newline and tab) are shown as visible \uXXXX escapes, so what the person reads is the code points that will be written. */
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]/g;
+const visible = (s) => String(s).replace(INVISIBLE, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
 function render(display) {
   let args = display.details; try { args = JSON.stringify(JSON.parse(display.details), null, 2); } catch (_) { /* shown as is */ }
-  return [
+  return visible([
     'APPROVAL REQUEST ' + display.request,
     'Operation: ' + display.operation + ' (' + display.tool + ')',
     'Target: ' + display.targets.join(', '),
@@ -36,7 +41,7 @@ function render(display) {
     'Expires: ' + new Date(display.expiresAt).toISOString(),
     'Exact arguments (' + display.details.length + ' characters, sha256 ' + display.argsHash.slice(0, 16) + '):',
     args
-  ].join('\n');
+  ].join('\n'));
 }
 
 /* Presenter attestation (M3.12 remediation). A trusted presenter is a client the owner registered (id + secret key in the agent configuration). When it releases an

@@ -30,7 +30,7 @@ module.exports = async function (t) {
 
   const procs = {};
   const info = (home) => { try { return JSON.parse(fs.readFileSync(path.join(home, 'runtime.json'), 'utf8')); } catch (_) { return null; } };
-  const tokenOf = (home) => fs.readFileSync(path.join(home, 'api-token'), 'utf8').trim();
+  const tokenOf = (home) => { try { return fs.readFileSync(path.join(home, 'owner-token'), 'utf8').trim(); } catch (_) { return fs.readFileSync(path.join(home, 'api-token'), 'utf8').trim(); } }; // M3.14: memory, skill and approval routes need the owner credential (a superset of the API token for every other route)
   async function boot(name, bin, home) {
     try { fs.unlinkSync(path.join(home, 'runtime.json')); } catch (_) { /* none */ }
     const c = spawn(process.execPath, [bin, 'start', '--home', home], { stdio: 'ignore', windowsHide: true });

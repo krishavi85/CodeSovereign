@@ -250,11 +250,11 @@ module.exports = async function (t) {
       const urlC = 'http://127.0.0.1:' + rtC.api.port, urlM = 'http://127.0.0.1:' + M.rt.api.port;
       const post = (url, token, id, body) => fetch(url + '/v1/approvals/' + id, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
       const cidC = rtC.approvals.list()[0].id;
-      const claw2mind = await post(urlM, M.rt.token, cidC, { decision: 'allow' });                       // Claw's approval id on Mind's queue
-      const mind2claw = await post(urlC, rtC.token, pendM[0].id, { decision: 'allow', bind: pendM[0].info.bind }); // Mind's id and hash on Claw's queue
+      const claw2mind = await post(urlM, M.rt.ownerToken, cidC, { decision: 'allow' });                       // Claw's approval id on Mind's queue
+      const mind2claw = await post(urlC, rtC.ownerToken, pendM[0].id, { decision: 'allow', bind: pendM[0].info.bind }); // Mind's id and hash on Claw's queue
       const wrongToken = await post(urlC, M.rt.token, cidC, { decision: 'allow' });                       // Mind's token on Claw's API
       const mStill = M.rt.approvals.list().length, cStill = rtC.approvals.list().length;
-      const okC = await post(urlC, rtC.token, cidC, { decision: 'allow' });
+      const okC = await post(urlC, rtC.ownerToken, cidC, { decision: 'allow' });
       const prM = require('../agents/sovereignmind/approval-display').presentApproval(M.rt.approvals.list().find((x) => x.id === pendM[0].id), { presenter: OWN.PRESENTER });
       const okM = await post(urlM, M.rt.ownerToken, pendM[0].id, { decision: 'allow', bind: pendM[0].info.bind, attest: prM.attest });
       const [rM, rC] = await Promise.all([cM, cC]);

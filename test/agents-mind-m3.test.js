@@ -118,7 +118,7 @@ module.exports = async function (t) {
       t.ok('memory tool: a proposal lands pending in the write namespace and nowhere else', r4.ok && prop.namespace === 'general' && prop.status === 'pending');
       t.ok('memory tool: the model has no tool to approve a note, change a namespace or read a pending note', !rt.registry.has('memory_approve') && !(await call(rt, 'memory_search', { query: 'printer Ink' })).text.includes('Ink'));
       const apiBase = 'http://127.0.0.1:' + rt.api.port;
-      const api = (m, p, b) => fetch(apiBase + p, { method: m, headers: { authorization: 'Bearer ' + rt.token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, body: await r.json() }));
+      const api = (m, p, b) => fetch(apiBase + p, { method: m, headers: { authorization: 'Bearer ' + rt.ownerToken, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, body: await r.json() }));
       t.equal('memory api: approving needs the control token', (await fetch(apiBase + '/v1/memory/' + prop.id + '/approve', { method: 'POST' })).status, 401);
       t.ok('memory api: the user approves a note and it is recalled', (await api('POST', '/v1/memory/' + prop.id + '/approve')).body.status === 'approved' && (await call(rt, 'memory_search', { query: 'printer Ink' })).text.includes('Ink'));
       const sr = (await api('GET', '/v1/memory/search?q=planning%20room&ns=work')).body;
@@ -186,7 +186,7 @@ module.exports = async function (t) {
       t.ok('skills: the user can roll back to the earlier version', SK.view('notes-skill').version === 1 && SK.listAll().find((s) => s.name === 'notes-skill').versions[1].status === 'superseded');
       t.ok('skills: the active version cannot be rejected', throwsCode(() => SK.reject('notes-skill', 1), 'BAD_REQUEST'));
       const apiBase2 = 'http://127.0.0.1:' + rt2.api.port;
-      const api2 = (m, p, b) => fetch(apiBase2 + p, { method: m, headers: { authorization: 'Bearer ' + rt2.token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, body: await r.json() }));
+      const api2 = (m, p, b) => fetch(apiBase2 + p, { method: m, headers: { authorization: 'Bearer ' + rt2.ownerToken, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, body: await r.json() }));
       t.equal('skills api: approving a version needs the control token', (await fetch(apiBase2 + '/v1/skills/file-helper/versions/2/approve', { method: 'POST' })).status, 401);
       t.equal('skills api: approving with a missing grant answers 400', (await api2('POST', '/v1/skills/file-helper/versions/2/approve', { grant: ['read_file'] })).status, 400);
       const audit = rt2.audit.tail(50);

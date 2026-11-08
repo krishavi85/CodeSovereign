@@ -79,7 +79,7 @@ module.exports = async function (t) {
     t.ok('approvals: deciding Mind\'s request id on Claw changes nothing', crossDecide.body && crossDecide.body.decided === false && M.approvals.list().length === 1);
     const pr1 = D.presentApproval(e1, { presenter: OWN.PRESENTER });
     const viaApi = await call(M, M.token, 'POST', '/v1/approvals/' + e1.id, { decision: 'allow', bind: pr1.echo, attest: pr1.attest });
-    t.ok('approvals: the API token cannot decide a privileged approval even with a valid attestation', viaApi.body && viaApi.body.decided === false && M.approvals.list().length === 1);
+    t.ok('approvals: the API token cannot decide a privileged approval even with a valid attestation', viaApi.status === 403 && M.approvals.list().length === 1);
     const viaClient = await call(M, cl.secret, 'POST', '/v1/approvals/' + e1.id, { decision: 'allow', bind: pr1.echo, attest: pr1.attest });
     t.ok('approvals: a Claw gateway secret cannot reach Mind\'s approval route', viaClient.status === 401 && M.approvals.list().length === 1);
     const noAttest = await call(M, M.ownerToken, 'POST', '/v1/approvals/' + e1.id, { decision: 'allow', bind: pr1.echo });

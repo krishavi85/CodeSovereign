@@ -128,7 +128,9 @@ function createFileWriteTools(cfg) {
         if (!ap || ap.by !== 'user') { setDetail({ stage: 'approval' }); throw fail('UNATTENDED', 'a file write runs only after the user approves this exact operation; unattended or pre-approved execution is refused', 'approval'); }
         const f = await feasible(a, ctx);
         if (!f.ok) { setDetail({ stage: 'validate', error: 'PATH_DENIED' }); throw Object.assign(new Error('nothing was written: ' + f.reason), { code: 'PATH_DENIED' }); }
-        const done = [], todo = f.files.map((x) => x.target); let stopped = null;
+        const done = [], unknown = [], todo = f.files.map((x) => x.target); let stopped = null;
+        // M3.14: what is on disk now for a file whose write did not return normally. A broker that dies or is aborted after publishing but before it answers must not be reported as "not written".
+        const observe = (file) => { try { const b = fs.readFileSync(file.abs); return sha(b) === sha(Buffer.from(file.content, 'utf8')) ? 'matches' : 'other'; } catch (e) { return e && e.code === 'ENOENT' ? 'absent' : 'unreadable'; } };
         for (const file of f.files) {
           try {
             if (ctx && ctx.signal && ctx.signal.aborted) throw fail('CANCELLED', 'the run was cancelled', 'cancel');
@@ -142,13 +144,21 @@ function createFileWriteTools(cfg) {
               out = { path: res.path, sha256: res.sha256, bytes: res.bytes };
             } else out = ops.safeWrite({ workspace: cfg.workspace, path: file.abs, content: file.content, mode: 'create', maxBytes, extensions, signal: ctx && ctx.signal, deadlineMs: cfg.deadlineMs, hooks: cfg.hooks });
             done.push({ target: file.target, path: out.path, sha256: out.sha256, bytes: out.bytes }); todo.shift();
-          } catch (e) { stopped = { target: file.target, code: String(e.code || 'ERROR'), message: String(e.message || e).slice(0, 200), unknown: !!e.outcomeUnknown }; break; }
+          } catch (e) {
+            const seen = e && e.code === 'PATH_DENIED' && !e.outcomeUnknown ? 'absent' : observe(file);
+            stopped = { target: file.target, code: String(e.code || 'ERROR'), message: String(e.message || e).slice(0, 200), unknown: !!e.outcomeUnknown, seen };
+            if (seen === 'matches') { done.push({ target: file.target, path: file.abs, sha256: sha(Buffer.from(file.content, 'utf8')), bytes: Buffer.byteLength(file.content, 'utf8'), afterFailure: true }); todo.shift(); }
+            else if (seen !== 'absent') { unknown.push(file.target); todo.shift(); }
+            break;
+          }
         }
-        setDetail({ stage: stopped ? 'batch' : 'done', files: done.map((d) => ({ targetId: d.target, path: d.path, sha256: d.sha256 })), notWritten: todo.slice(), error: stopped ? stopped.code : undefined });
+        setDetail({ stage: stopped ? 'batch' : 'done', files: done.map((d) => ({ targetId: d.target, path: d.path, sha256: d.sha256, confirmedAfterFailure: d.afterFailure === true })), unknown: unknown.slice(), notWritten: todo.slice(), error: stopped ? stopped.code : undefined });
         if (!stopped) return 'Created ' + done.length + ' of ' + done.length + ' files, each read back and matching: ' + done.map((d) => d.target + ' ' + d.path + ' (' + d.bytes + ' bytes, sha256 ' + d.sha256.slice(0, 16) + ')').join('; ') + '.';
-        const head = done.length ? 'PARTIAL: ' + done.length + ' of ' + f.files.length + ' files were written and the batch stopped at ' + stopped.target + ' (' + stopped.code + (stopped.unknown ? ', outcome of that file unknown' : '') + ': ' + stopped.message + '). Written and read back: ' + done.map((d) => d.target + ' ' + d.path).join('; ') + '. Not written: ' + todo.join(', ') + '. Nothing was rolled back; this request is NOT complete.'
-          : 'nothing was written: ' + stopped.target + ' failed (' + stopped.code + ': ' + stopped.message + ').';
-        throw Object.assign(new Error(head), { code: done.length ? 'PARTIAL' : stopped.code, partial: done.length > 0 });
+        const why = stopped.target + ' (' + stopped.code + (stopped.unknown ? ', the outcome was not reported back' : '') + ': ' + stopped.message + ')';
+        const lists = (done.length ? ' Written and verified on disk: ' + done.map((d) => d.target + ' ' + d.path + (d.afterFailure ? ' (found complete after the failure)' : '')).join('; ') + '.' : '') + (unknown.length ? ' OUTCOME UNKNOWN, a different file is present, check it yourself: ' + unknown.join(', ') + '.' : '') + (todo.length ? ' Not written (checked on disk, absent where it was attempted): ' + todo.join(', ') + '.' : '');
+        const head = done.length || unknown.length ? (unknown.length && !done.length ? 'UNCERTAIN: the batch stopped at ' : 'PARTIAL: ' + done.length + ' of ' + f.files.length + ' files were written and the batch stopped at ') + why + '.' + lists + ' Nothing was rolled back; this request is NOT complete.'
+          : 'nothing was written: ' + why + '. Checked on disk: ' + stopped.target + ' is absent.';
+        throw Object.assign(new Error(head), { code: done.length || unknown.length ? 'PARTIAL' : stopped.code, partial: done.length > 0 || unknown.length > 0 });
       },
       verify(a, _t, ctx) { try { const files = parse(a, ctx); return { verified: files.every((f) => { try { return sha(fs.readFileSync(f.abs)) === sha(Buffer.from(f.content, 'utf8')); } catch (_) { return false; } }), source: 'filesystem read-back of every file' }; } catch (_) { return { verified: false, source: 'filesystem read-back' }; } },
       facts(a, _t, ctx) { try { return parse(a, ctx).map((f) => ({ effect: 'file', holds: true, subject: f.abs })); } catch (_) { return []; } }

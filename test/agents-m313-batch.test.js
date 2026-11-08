@@ -127,7 +127,7 @@ module.exports = async function (t) {
     t.ok('batch tool: a clean run reports every file and says it was read back', !ok3.err && /Created 3 of 3/.test(ok3.out) && ok3.ctx.__detail.files.length === 3 && ok3.ctx.__detail.notWritten.length === 0);
     clean();
     const part = await runB(batchTool(stubBroker(2)), three);
-    t.ok('batch tool: a failure at file 2 is reported as PARTIAL, never as success, with the exact written and not-written lists', part.err && part.err.code === 'PARTIAL' && /PARTIAL: 1 of 3/.test(part.err.message) && /Not written: T2, T3/.test(part.err.message) && /NOT complete/.test(part.err.message) && /Nothing was rolled back/.test(part.err.message));
+    t.ok('batch tool: a failure at file 2 is reported as PARTIAL, never as success, with the exact written and not-written lists', part.err && part.err.code === 'PARTIAL' && /PARTIAL: 1 of 3/.test(part.err.message) && /Not written[^:]*: T2, T3/.test(part.err.message) && /NOT complete/.test(part.err.message) && /Nothing was rolled back/.test(part.err.message));
     t.ok('batch tool: the file written before the failure stays, the later ones do not exist (no silent continuation)', fs.existsSync(path.join(ws2, 'notes', 'a.txt')) && !fs.existsSync(path.join(ws2, 'notes', 'b.txt')) && !fs.existsSync(path.join(ws2, 'notes', 'c.txt')));
     t.ok('batch tool: the run detail records which files were written and which were not', part.ctx.__detail.files.length === 1 && part.ctx.__detail.notWritten.join() === 'T2,T3' && part.ctx.__detail.error === 'BROKER_CRASH');
     clean();
@@ -141,7 +141,7 @@ module.exports = async function (t) {
     fs.unlinkSync(path.join(ws2, 'notes', 'b.txt'));
     const ac = new AbortController(); const abortAfterFirst = stubBroker(0); const w0 = abortAfterFirst.write; abortAfterFirst.write = async (spec, o) => { const r = await w0(spec, o); ac.abort(); return r; };
     let cancelled; try { await batchTool(abortAfterFirst).run(three, { sessionId: 's', signal: ac.signal, __approval: { by: 'user', bind: 'b'.repeat(64), binding: 'c'.repeat(64), ref: 'ref' } }); } catch (e) { cancelled = e; }
-    t.ok('batch tool: cancellation after the first file stops the batch and reports PARTIAL with the rest not written', cancelled && cancelled.code === 'PARTIAL' && /Not written: T2, T3/.test(cancelled.message));
+    t.ok('batch tool: cancellation after the first file stops the batch and reports PARTIAL with the rest not written', cancelled && cancelled.code === 'PARTIAL' && /Not written[^:]*: T2, T3/.test(cancelled.message));
   } finally {
     if (panel) await panel.close();
     if (rtRef) await rtRef.stop().catch(() => {});

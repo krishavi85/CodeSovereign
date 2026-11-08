@@ -191,7 +191,7 @@ module.exports = async function (t) {
       t.ok('m34 taint reaches the reviewer: a proposal made in a session that had read stored notes records that, so the approver can see it', prop2 && prop2.provenance.taint.indexOf('memory') >= 0 && prop2.provenance.taint.some((x) => /^memory:[0-9a-f]{6}$/.test(x)));
 
       /* E: user routes over HTTP */
-      const base = 'http://127.0.0.1:' + rt.api.port, H = { authorization: 'Bearer ' + rt.token, 'content-type': 'application/json' };
+      const base = 'http://127.0.0.1:' + rt.api.port, H = { authorization: 'Bearer ' + rt.ownerToken, 'content-type': 'application/json' }; // M3.14: owner credential for the memory routes
       const post = async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(b || {}) }); return { status: r.status, body: await r.json() }; };
       const r1 = await post('/v1/memory', { text: 'The accountant is Dana' });
       const r2 = await post('/v1/memory', { text: 'Dana says the audit is in May', sourceType: 'external_message', sourceId: 'mail:dana' });

@@ -26,6 +26,7 @@ function createAuth(home, diag) {
   const saveW = () => atomicWrite(wfile, JSON.stringify(webhooks, null, 1), 0o600);
   const fails = new Map(); // remote -> [timestamps]
 
+  const bucket = (remote, id) => String(remote) + '|' + String(id || '?').slice(0, 48);
   function lockedOut(remote) {
     const t = Date.now(), w = (fails.get(remote) || []).filter((x) => t - x < 60000);
     fails.set(remote, w);
@@ -60,12 +61,14 @@ function createAuth(home, diag) {
 
     // Bearer authentication for the gateway listener. Returns the client, or throws { status }.
     authenticate(header, remote) {
-      if (lockedOut(remote)) { diag.warn('auth.locked_out', { remote }); throw err('LOCKED', 'too many failed attempts; wait a minute', { status: 429 }); }
+      const claimed = /^Bearer\s+scg_([a-f0-9]{12})_/.exec(header || '');
+      const bk = bucket(remote, claimed && claimed[1]);
+      if (lockedOut(bk)) { diag.warn('auth.locked_out', { remote }); throw err('LOCKED', 'too many failed attempts; wait a minute', { status: 429 }); }
       const m = /^Bearer\s+(scg_([a-f0-9]{12})_[a-f0-9]{48})$/.exec(header || '');
-      if (!m) { noteFail(remote, 'no or malformed credential'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
+      if (!m) { noteFail(bk, 'no or malformed credential'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
       const c = clients.find((x) => x.id === m[2]);
-      if (!c || !safeEq(hex(sha(m[1])), c.hash)) { noteFail(remote, 'unknown client or wrong secret'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
-      if (c.revokedAt) { noteFail(remote, 'revoked client'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
+      if (!c || !safeEq(hex(sha(m[1])), c.hash)) { noteFail(bk, 'unknown client or wrong secret'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
+      if (c.revokedAt) { noteFail(bk, 'revoked client'); throw err('UNAUTHENTICATED', 'authentication required', { status: 401 }); }
       c.lastUsedAt = now();
       return c;
     },
@@ -90,10 +93,11 @@ function createAuth(home, diag) {
 
     // Verify "x-sovereign-signature: t=<unix seconds>,v1=<hex hmac-sha256 over `t.body`>". Returns { webhook, signature }.
     verifyWebhook(id, header, raw, remote) {
-      if (lockedOut(remote)) { diag.warn('auth.locked_out', { remote }); throw err('LOCKED', 'too many failed attempts; wait a minute', { status: 429 }); }
+      const bk = bucket(remote, 'wh:' + id);
+      if (lockedOut(bk)) { diag.warn('auth.locked_out', { remote }); throw err('LOCKED', 'too many failed attempts; wait a minute', { status: 429 }); }
       const w = webhooks.find((x) => x.id === id);
       const m = /^t=(\d{9,12}),v1=([a-f0-9]{64})$/.exec(String(header || ''));
-      const fail = (why) => { noteFail(remote, why); return err('UNAUTHENTICATED', 'invalid signature', { status: 401 }); };
+      const fail = (why) => { noteFail(bk, why); return err('UNAUTHENTICATED', 'invalid signature', { status: 401 }); };
       if (!w || w.revokedAt || !m) throw fail(!w ? 'unknown webhook' : w.revokedAt ? 'revoked webhook' : 'missing or malformed signature');
       if (Math.abs(Date.now() / 1000 - Number(m[1])) > SIG_TOLERANCE_S) throw fail('timestamp outside the ' + SIG_TOLERANCE_S + ' s window');
       const want = crypto.createHmac('sha256', w.secret).update(m[1] + '.').update(raw).digest('hex');

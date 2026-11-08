@@ -73,7 +73,10 @@ module.exports = async function (t) {
     t.equal('gateway: a revoked client is refused', (await gw('POST', '/gw/v1/messages', { text: 'hi' }, { authorization: 'Bearer ' + cl2.secret })).status, 401);
     let locked = 0; for (let i = 0; i < 14; i++) { const r = await gw('POST', '/gw/v1/messages', { text: 'x' }, { authorization: 'Bearer scg_deadbeef0000_' + 'b'.repeat(48) }); if (r.status === 429) locked++; }
     t.ok('gateway: repeated failed attempts are locked out for a minute', locked >= 1);
-    t.equal('gateway: lockout covers valid credentials from the same address too', (await gw('POST', '/gw/v1/messages', { text: 'hi' }, H)).status, 429);
+    // M3.14: the lockout is per (address, claimed credential id), so guessing against one id no longer blocks every other client on the same (loopback) address
+    t.equal('gateway: a lockout against one credential id does not block a different, valid client on the same address (M3.14; was: it did)', (await gw('POST', '/gw/v1/messages', { text: 'hi' }, H)).status, 200);
+    let lockedReal = 0; for (let i = 0; i < 14; i++) { const r = await gw('POST', '/gw/v1/messages', { text: 'x' }, { authorization: 'Bearer scg_' + cl.id + '_' + 'c'.repeat(48) }); if (r.status === 429) lockedReal++; }
+    t.ok('gateway: repeated wrong secrets for one real client id lock that id (and only it) for a minute', lockedReal >= 1 && (await gw('POST', '/gw/v1/messages', { text: 'hi' }, H)).status === 429);
     await rt.stop();
     rt = await boot(claw, fake, home, root, cfgBase); // restart clears the in-memory lockout, keeps everything else
     const r5 = await (await gw('POST', '/gw/v1/messages', { conversation: 'a', text: 'after restart' }, H)).json();

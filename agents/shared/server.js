@@ -59,6 +59,8 @@ function createApiServer(o) {
         else if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'api', origin: 'unscoped', owner: false };
         else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
         if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
+        // M3.14: a route marked owner:true is for the owner's own credential only; the general API token (held by gateways and relays) and scoped channel tokens are refused
+        if (hit.owner === true && channel.owner !== true) return send(403, { error: 'this operation needs the owner credential' });
       }
       const body = (req.method === 'POST' || req.method === 'PUT') ? await readBody(req) : {};
       const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send, channel };

@@ -41,7 +41,7 @@ const spec = {
         // an event handled from an event is one level deeper; the queue refuses chains deeper than its limit
         const meta = rt.store.sessionMeta(ctx.sessionId) || {};
         const parent = meta.event ? rt.extra.events.get(meta.event) : null;
-        const e = rt.extra.events.enqueue(a.type, { note: a.note || '' }, 'Acknowledge this internally recorded event in one sentence.', 'agent', { depth: parent ? (parent.depth || 0) + 1 : 0 });
+        const e = rt.extra.events.enqueue(a.type, { note: a.note || '' }, 'Acknowledge this internally recorded event in one sentence.', 'agent', { depth: parent ? (parent.depth || 0) + 1 : 0, tools: ctx.registry && typeof ctx.registry.names === 'function' ? ctx.registry.names() : ['clock_now'] }); // M3.14: never wider than the emitting run's own tool list
         return 'recorded event ' + e.id;
       }
     });

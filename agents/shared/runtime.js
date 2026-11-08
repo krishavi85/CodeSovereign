@@ -50,7 +50,7 @@ async function createRuntime(spec, overrides) {
   const audit = createAudit(path.join(home, 'logs', 'audit.jsonl'), spec.name);
   const provider = ov.provider || createOllamaProvider(Object.assign({ baseUrl: cfg.ollamaUrl, model: cfg.model, numCtx: cfg.numCtx, toolCallMode: cfg.toolCallMode || 'native' }, cfg.provider || {}));
   const registry = new ToolRegistry();
-  const approvals = new ApprovalQueue({ timeoutMs: permissions.policy.askTimeoutMs, onChange: (k, d) => logger.info('approval ' + k, d) });
+  const approvals = new ApprovalQueue({ timeoutMs: permissions.policy.askTimeoutMs, onChange: (k, d) => logger.info('approval ' + k, { id: d && d.id, tool: d && d.info && d.info.tool, agent: d && d.info && d.info.agent, decision: d && d.decision }) }); // M3.14: the log never carries the request's arguments or binding
   const tokenFile = path.join(home, 'api-token');
   if (!fs.existsSync(tokenFile)) atomicWrite(tokenFile, crypto.randomBytes(32).toString('hex'), 0o600);
   const token = fs.readFileSync(tokenFile, 'utf8').trim();
@@ -141,8 +141,8 @@ async function createRuntime(spec, overrides) {
     { method: 'GET', path: '/v1/capabilities', handler: async () => { await rt.refreshCapabilities(); const lk = capView.lookup; return { enabled: capView.enabled, policy: capPolicy, model: cfg.model, numCtx: cfg.numCtx, identity: capView.identity, decision: capView.decision, error: capView.error, entry: lk && lk.entry ? { key: lk.entry.key, capabilities: lk.entry.capabilities, perf: lk.entry.perf, resources: lk.entry.resources } : null, relatedBuilds: lk ? lk.related.map((e) => ({ key: e.key, digest: e.identity.digest, runtimeVersion: e.identity.runtimeVersion, numCtx: e.identity.config.numCtx })) : [] }; } },
     { method: 'GET', path: '/v1/tools', handler: () => ({ tools: registry.describe() }) },
     { method: 'GET', path: '/v1/audit', handler: (c) => ({ entries: audit.tail(Math.min(Number(c.query.limit) || 100, 500)) }) },
-    { method: 'GET', path: '/v1/approvals', handler: () => ({ pending: approvals.list() }) },
-    { method: 'POST', path: '/v1/approvals/:id', handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel ? c.channel.id : null), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
+    { method: 'GET', path: '/v1/approvals', owner: true, handler: () => ({ pending: approvals.list() }) },
+    { method: 'POST', path: '/v1/approvals/:id', owner: true, handler: (c) => { need(c.body.decision === 'allow' || c.body.decision === 'deny', 'decision must be allow or deny'); need(c.body.bind === undefined || typeof c.body.bind === 'string', 'bind must be a string'); need(c.body.attest === undefined || (c.body.attest && typeof c.body.attest === 'object' && typeof c.body.attest.presenter === 'string' && typeof c.body.attest.mac === 'string'), 'attest must be { presenter, mac }'); const r = approvals.decideDetailed(c.params.id, c.body.decision, c.body.bind, { by: c.channel && c.channel.owner ? 'owner' : (c.channel ? c.channel.id : null), attest: c.body.attest }); return r.decided ? { decided: true, id: c.params.id } : { decided: false, id: c.params.id, reason: r.reason }; } },
     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
   ].concat(spec.routes ? spec.routes(rt, need) : []);
 

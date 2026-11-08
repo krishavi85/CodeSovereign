@@ -22,5 +22,5 @@ const { startPanel } = require('./sovereignmind/approval-panel');
   if (!info.port) { console.error('SovereignMind does not appear to be running (no ' + path.join(home, 'runtime.json') + ').'); process.exit(1); }
   if (!presenters.length) { console.error('No presenter is registered in ' + path.join(home, 'presenters.json') + '; privileged operations stay disabled.'); process.exit(1); }
   const panel = await startPanel({ agentUrl: 'http://127.0.0.1:' + info.port, ownerToken: read('owner-token').trim(), presenter: presenters[0], port: Number(flag('port')) || 0 });
-  console.log('Approval panel: ' + panel.url + '  (local prototype; Ctrl+C to stop)');
+  console.log('Approval panel (local prototype; Ctrl+C to stop). Open this link in your browser; it contains a one-time-per-run secret, do not share it:\n  ' + panel.launchUrl);
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });

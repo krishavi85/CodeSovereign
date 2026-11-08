@@ -59,14 +59,14 @@ function present(entry, presenter, now) {
   return { item, attest: item.ok ? p.attest : null };
 }
 
-const PAGE = (csrf, nonce) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Approval panel</title><meta name="viewport" content="width=device-width,initial-scale=1">' +
+const PAGE = (nonce) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Approval panel</title><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<style nonce="' + nonce + '">body{font:15px system-ui,sans-serif;margin:0;background:#16181c;color:#e8e8e8}header{padding:14px 20px;background:#1f2228;border-bottom:1px solid #333}h1{font-size:18px;margin:0}main{padding:16px 20px;max-width:920px}' +
   '.note{color:#aab;font-size:13px;margin:4px 0 0}.card{border:1px solid #3a3f48;border-radius:8px;margin:14px 0;padding:14px;background:#1b1e23}.card.blocked{border-color:#a33}.bad{color:#ff8a8a}.ok{color:#8fd694}' +
   'dl{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;margin:10px 0}dt{color:#9aa}dd{margin:0;word-break:break-all}pre{background:#0f1114;padding:10px;border-radius:6px;overflow:auto;max-height:340px;white-space:pre-wrap;word-break:break-all}' +
   'button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #556;background:#2a2f38;color:#eee;cursor:pointer;margin-right:8px}button.go{background:#245a30;border-color:#3b8a4b}button:disabled{opacity:.4;cursor:not-allowed}ul{margin:6px 0 10px 18px}</style></head><body>' +
   '<header><h1>Approval panel</h1><p class="note">Local, first-party prototype. It shows exactly what the agent\'s record binds; it does not prove you read it and is not a hardened production interface.</p></header>' +
   '<main id="m"><p id="empty" class="note">Loading…</p></main>' +
-  '<script nonce="' + nonce + '">(function(){var CSRF=' + JSON.stringify(csrf) + ';var main=document.getElementById("m");var shown={};' +
+  '<script nonce="' + nonce + '">(function(){var CSRF=null;var main=document.getElementById("m");var shown={};' +
   'function h(tag,props,kids){var e=document.createElement(tag);if(props)for(var k in props){if(k==="text")e.textContent=props[k];else if(k==="cls")e.className=props[k];else e[k]=props[k];}(kids||[]).forEach(function(c){e.appendChild(c)});return e}' +
   'function call(method,path,body){return fetch(path,{method:method,headers:{"content-type":"application/json","x-panel-token":CSRF},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return {status:r.status,body:j}})})}' +
   'function card(it){var c=h("div",{cls:"card"+(it.ok?"":" blocked")});c.appendChild(h("div",{text:"Request "+it.id,cls:it.ok?"ok":"bad"}));' +
@@ -77,7 +77,7 @@ const PAGE = (csrf, nonce) => '<!doctype html><html lang="en"><head><meta charse
   'var left=f.expiresAt-Date.now();if(left<=0){yes.disabled=true;st.textContent="Expired."}return c}' +
   'function decide(it,d,st){call("POST","/api/decide",{id:it.id,decision:d,bind:it.bind||null,textHash:it.textHash||null}).then(function(r){if(st)st.textContent=r.body.decided?(d==="allow"?"Approved.":"Denied."):("Refused: "+(r.body.reason||r.body.error||r.status));refresh()})}' +
   'function refresh(){call("GET","/api/pending").then(function(r){var items=(r.body&&r.body.items)||[];var sig=JSON.stringify(items.map(function(i){return [i.id,i.ok,i.textHash,i.bind]}));if(shown.sig===sig)return;shown.sig=sig;main.textContent="";if(!items.length)main.appendChild(h("p",{id:"empty",cls:"note",text:"No approvals are waiting."}));items.forEach(function(i){main.appendChild(card(i))})})}' +
-  'refresh();setInterval(refresh,1500)})();</script></body></html>';
+  'function start(){var k=(location.hash||"").slice(1);try{history.replaceState(null,"",location.pathname)}catch(e){}if(!k){main.textContent="Open the launch link that was printed when the panel was started.";return}fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({launch:k})}).then(function(r){return r.json().then(function(j){return {status:r.status,body:j}})}).then(function(r){if(r.status!==200||!r.body.token){main.textContent="The launch link was refused. Start the panel again and use the new link.";return}CSRF=r.body.token;refresh();setInterval(refresh,1500)})}start()})();</script></body></html>';
 
 /* opts: { agentUrl, ownerToken, presenter: {id,key}, port (0 = any), clock } -> { port, url, token, close() } */
 async function startPanel(opts) {
@@ -85,6 +85,8 @@ async function startPanel(opts) {
   if (!opts.presenter || typeof opts.presenter.key !== 'string' || opts.presenter.key.length < 32) throw new Error('a registered presenter (id and a key of at least 32 characters) is required');
   if (typeof opts.ownerToken !== 'string' || opts.ownerToken.length < 16) throw new Error('the owner token is required');
   const csrf = crypto.randomBytes(24).toString('hex');
+  const launch = crypto.randomBytes(24).toString('hex'); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
+  let sessionFails = [];
   let boundPort = 0;
   const agent = async (method, p, body) => {
     const r = await fetch(agentUrl + p, { method, headers: { authorization: 'Bearer ' + opts.ownerToken, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -103,9 +105,16 @@ async function startPanel(opts) {
       const url = new URL(req.url, 'http://x');
       if (req.method === 'GET' && url.pathname === '/') {
         const nonce = crypto.randomBytes(12).toString('base64');
-        return send(res, 200, PAGE(csrf, nonce), 'text/html; charset=utf-8', { 'content-security-policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+        return send(res, 200, PAGE(nonce), 'text/html; charset=utf-8', { 'content-security-policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
       }
       if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+      if (req.method === 'POST' && url.pathname === '/api/session') {
+        const t = clock(); sessionFails = sessionFails.filter((x) => t - x < 60000);
+        if (sessionFails.length >= 10) return send(res, 429, { error: 'too many attempts; wait a minute' });
+        const b = await readBody(req); const g = Buffer.from(String(b && b.launch || '')), w = Buffer.from(launch);
+        if (g.length !== w.length || !crypto.timingSafeEqual(g, w)) { sessionFails.push(t); return send(res, 401, { error: 'launch link refused' }); }
+        return send(res, 200, { token: csrf });
+      }
       const given = Buffer.from(String(req.headers['x-panel-token'] || '')), want = Buffer.from(csrf);
       if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'missing or wrong panel token' });
       if (req.method === 'GET' && url.pathname === '/api/pending') {
@@ -137,7 +146,7 @@ async function startPanel(opts) {
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(opts.port || 0, '127.0.0.1', resolve); });
   boundPort = server.address().port;
-  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', token: csrf, close: () => new Promise((r) => server.close(() => r())) };
+  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', launchUrl: 'http://127.0.0.1:' + boundPort + '/#' + launch, token: csrf, close: () => new Promise((r) => server.close(() => r())) };
 }
 
 module.exports = { startPanel, present, consequences };

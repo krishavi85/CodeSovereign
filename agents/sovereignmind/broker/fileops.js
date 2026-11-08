@@ -21,7 +21,9 @@ const crypto = require('crypto');
  * A failed post-check is reported as a failure, never as success. */
 
 const MAX_NAME = 255;
-const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
+// M3.14: also superscript digits (COM and LPT followed by U+00B9, U+00B2 or U+00B3), CONIN$ and CONOUT$, a device name followed by spaces before the extension, and bidi/format controls that make a name read differently from its bytes
+const RESERVED = new RegExp('^(?:con|prn|aux|nul|conin\\$|conout\\$|com[0-9' + String.fromCharCode(0xb9, 0xb2, 0xb3) + ']|lpt[0-9' + String.fromCharCode(0xb9, 0xb2, 0xb3) + '])[ ]*(?:\\..*)?$', 'i');
+const BIDI = new RegExp('[' + String.fromCharCode(0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0x061c, 0xfeff) + ']');
 const BAD_CHARS = /[<>:"|?*\u0000-\u001f]/;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const ci = process.platform === 'win32' || process.platform === 'darwin';
@@ -50,7 +52,8 @@ function checkComponent(name) {
   if (name.length > MAX_NAME) return 'name too long';
   if (BAD_CHARS.test(name)) return 'name contains a character that is not allowed (including ":" and control characters)';
   if (/[. ]$/.test(name)) return 'name ends with a dot or space';
-  if (RESERVED.test(name)) return 'name is a reserved device name';
+  if (RESERVED.test(name.normalize('NFKC'))) return 'name is a reserved device name';
+  if (BIDI.test(name)) return 'name contains an invisible or direction-changing character';
   return null;
 }
 

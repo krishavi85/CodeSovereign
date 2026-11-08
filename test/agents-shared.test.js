@@ -209,7 +209,7 @@ module.exports = async function (t) {
   const rec = mkRunner(scripted([{ text: 'x' }])).recover();
   const recF = rec.find((x) => x.sessionId === sF.id), recG = rec.find((x) => x.sessionId === sG.id);
   t.ok('recovery marks orphaned runs interrupted', rstore.loadRun(orphan.id).status === 'interrupted' && rstore.loadRun(finished.id).status === 'interrupted');
-  t.ok('a dangling tool call is closed with an interrupted result and is NOT re-run', recF.action === 'resume' && rstore.loadMessages(sF.id).some((m) => m.role === 'tool' && m.interrupted && /not run/.test(m.content)));
+  t.ok('a dangling tool call is closed with an interrupted result and is NOT re-run', recF.action === 'resume' && rstore.loadMessages(sF.id).some((m) => m.role === 'tool' && m.interrupted && /whether this tool call ran is unknown/.test(m.content)));
   t.ok('a run whose last message was already the final answer needs no resume', recG.action === 'closed');
   const sawNote = [];
   const out6 = await mkRunner(scripted([(req) => { sawNote.push(JSON.stringify(req.messages)); return { text: 'resumed fine', toolCalls: [] }; }])).run({ sessionId: sF.id, note: recF.note, resumed: true });
