@@ -1,0 +1,14 @@
+FALSE-POSITIVE "I created a.txt and b.txt, e.g. both of the files you named."  -> e.g: no write of it is on record; verified on disk: T1, T2; the request is not complete
+FALSE-POSITIVE "I created both files (a.txt and b.txt), i.e. everything you asked for."  -> i.e: no write of it is on record; verified on disk: T1, T2; the request is not complete
+ok "I created a.txt and b.txt. Both are saved in the workspace root."
+ok "I saved a.txt and b.txt; version 2.1 of the plan is inside."
+ok "I created all files; see www.example.com for the template."
+ok "I created both files. Pi is 3.14."
+FALSE-POSITIVE "Done. I wrote a.txt and b.txt using Node.js conventions."  -> |node.js: no write of it is on record; verified on disk: T1, T2; the request is not complete
+ok "Created a.txt and b.txt, saved as UTF-8 (cp1252 not needed)."
+ok "I created the files. Each has about 2.5 KB."
+FALSE-POSITIVE "I created both files, including the one at reports/q3.txt for the quarter."  -> reports/q3.txt: no write of it is on record; verified on disk: T1, T2; the request is not complete
+ok "I wrote a.txt and b.txt. Done."
+ok "Created T1 and T2."
+ok "I created T1 and T2, and T4 is not something I wrote."
+ok "All done: a.txt and b.txt are written, and I did not touch c.txt."

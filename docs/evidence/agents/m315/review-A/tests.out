@@ -1,0 +1,81 @@
+=== agents-m315-panel-auth
+  ✓ proxy: an answer edited after the agent signed it is rejected; the injected request is never shown
+  ✓ genuine: the real agent's pending request is listed
+  ✓ genuine: approve through the panel (signed in, signed out, attested) writes the file exactly once
+  ✓ source: the panel launcher reads approver-secret and never the owner-token file
+  ✓ source: the panel sends no Authorization header at all
+  ✓ owner: the owner bearer token still works for the owner's own tools
+
+37 passed, 0 failed
+=== agents-shared-approvals
+  ✓ sovereignmind: a non-string hash is a 400 error
+  ✓ sovereignmind: a v1 client that sends no hash can still answer (the server cannot require what old clients do not send)
+  ✓ sovereignmind: an unanswered request expires (the policy's ask timeout) and the call is denied
+  ✓ sovereignmind: stopping the agent settles pending requests as deny "shutting down" with their ids
+  ✓ sovereignmind: on the v2 queue the agent uses the native fields (no wrapper), an approval given with the operation hash the user was shown completes the write, and the receipt records the native approval reference
+  ✓ sovereignmind: an approval answered with another operation hash is refused by the queue, so the request stays pending and nothing is written
+
+31 passed, 0 failed
+=== agents-claw-m3
+  ✓ telegram: after revocation the connector stops polling and sends nothing
+  ✓ telegram: an apiBase other than api.telegram.org or loopback is refused
+  ✓ diagnostics: the status shows clients, webhooks, routes, queue, scheduler, connector state and counters
+  ✓ diagnostics: structured entries have time, level and kind, and secret-like fields are redacted
+  ✓ diagnostics: the last error is reported
+  ✓ diagnostics: the status API needs the control token
+
+81 passed, 0 failed
+=== agents-m313-origins
+  ✓ revoke: a revoked client is refused
+  ✓ revoke: the other client still works
+  ✓ revoke: a revoked client cannot be rotated back to life
+  ✓ rotate: a webhook secret rotates independently; the old one is refused
+  ✓ rotate: the new webhook secret is accepted
+  ✓ rotate: rotating a webhook did not affect the client
+
+25 passed, 0 failed
+=== agents-m313-panel
+  ✓ blocked: a page that tries to approve it anyway is refused and nothing is written
+  ✓ blocked: the owner can still deny it
+  ✓ stale: an expired request is blocked as stale
+  ✓ stale: approving it is refused
+  ✓ gone: deciding an unknown request id is refused
+  ✓ input: a malformed decision is rejected
+
+30 passed, 0 failed
+=== agents-m312r-remediation
+  ✓ junction: a folder that is a junction to an outside folder is refused by the write and by the pre-approval check; nothing reaches the outside folder
+  ✓ junction: a folder swapped for a junction between the temporary write and the publish is detected; nothing is published anywhere and the outside folder is untouched
+  ✓ junction: an overwrite target replaced by a junction while writing is refused as a non-file; the outside folder is untouched
+  ✓ junction: creating a file whose final component already exists as a junction fails (it is not followed)
+  ✓ junction: a workspace given as a junction is canonicalised to the real folder (the writer only ever works on real paths)
+  ✓ end to end: a folder swapped for a junction to an outside folder while the approval is pending stops the approved write; nothing is created outside the workspace
+
+35 passed, 0 failed
+=== agents-m314-remediation
+  ✓ batch recovery: the broker died after publishing the SECOND file: both are reported as written, only the third as not written
+  ✓ batch recovery: the broker died BEFORE publishing: "nothing was written" is said only after the disk was checked, and says so
+  ✓ batch recovery: a different file where the broker was writing is reported as OUTCOME UNKNOWN, not as written and not as absent
+  ✓ batch recovery: a different file at the very first target is UNCERTAIN, never "nothing was written"
+  ✓ names: device names with spaces, superscript digits, CONIN$/CONOUT$ and direction/zero-width controls are refused (all were created on the baseline)
+  ✓ names: ordinary names, names that merely start with a device name, and combining accents are still accepted
+
+34 passed, 0 failed
+=== agents-shared
+  ✓ the system prompt is always sent first and trimming never starts on a tool result
+  ✓ recovery marks orphaned runs interrupted
+  ✓ a dangling tool call is closed with an interrupted result and is NOT re-run
+  ✓ a run whose last message was already the final answer needs no resume
+  ✓ a resumed run continues from the saved history and sees the restart note
+  ✓ denyAll answers every pending request with deny
+
+102 passed, 0 failed
+=== agents-runtime
+  ✓ the user message was kept exactly once and the answer was written
+  ✓ approved memory and skills survived the crash
+  ✓ an event that was running at the crash is re-queued and completes
+  ✓ Mind kept running through Claw's crash too
+  ✓ a model failure is reported as a failed run with a code, and the agent stays up
+  ✓ and recovers on the next request
+
+66 passed, 0 failed
