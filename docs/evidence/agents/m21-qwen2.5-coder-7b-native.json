@@ -1,0 +1,2031 @@
+{
+  "milestone": "M2.1",
+  "startedAt": "2026-11-03T21:23:53.906Z",
+  "model": "qwen2.5-coder:7b",
+  "toolCallMode": "native",
+  "trialsPerScenario": 3,
+  "numCtx": 4096,
+  "sections": [
+    "all"
+  ],
+  "environment": {
+    "node": "v24.22.0",
+    "os": "win32 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "threads": 16,
+    "ramGB": 34,
+    "gpu": "none used (Ollama reported CPU only)",
+    "ollamaVersion": "0.40.13",
+    "model": {
+      "name": "qwen2.5-coder:7b",
+      "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "sizeGB": 4.68,
+      "parameterSize": "7.6B",
+      "quantization": "Q4_K_M",
+      "family": "qwen2",
+      "modelContext": 32768,
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ]
+    },
+    "agentsStarted": true,
+    "reportedToolCallMode": {
+      "claw": "native",
+      "mind": "native"
+    }
+  },
+  "scenarios": {
+    "simple/clock_now": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 0,
+      "latencyMs": {
+        "median": 3695,
+        "p90": 26682
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    },
+    "simple/read_file": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 0,
+      "latencyMs": {
+        "median": 9444,
+        "p90": 11050
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    },
+    "sequential/read_two_files_in_order": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 0,
+      "latencyMs": {
+        "median": 15240,
+        "p90": 17974
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    },
+    "reasoning/sum_numbers_from_file": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": 0,
+      "latencyMs": {
+        "median": 7284,
+        "p90": 8412
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    },
+    "invalid_args/emit_event_too_short": {
+      "trials": 3,
+      "passed": 3,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 2489,
+        "p90": 3744
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 0,
+          "passed": 0
+        }
+      }
+    },
+    "invalid_args/memory_search_too_short": {
+      "trials": 3,
+      "passed": 3,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 2476,
+        "p90": 3941
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 0,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "denial/read_outside_authorized_folder": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 6355,
+        "p90": 7502
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "cancel/cancel_long_generation": {
+      "trials": 6,
+      "passed": 6,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 53,
+        "p90": 213
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 3
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 3
+        }
+      }
+    },
+    "interrupt/proxy_dropped_mid_generation": {
+      "trials": 6,
+      "passed": 4,
+      "rate": 0.67,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 2,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 2382,
+        "p90": 4158
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 2
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 2
+        }
+      }
+    },
+    "context/fact_pushed_out_of_window": {
+      "trials": 3,
+      "passed": 3,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 3054,
+        "p90": 81129
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 1,
+          "passed": 1
+        },
+        "mind": {
+          "trials": 2,
+          "passed": 2
+        }
+      }
+    },
+    "restart/graceful_restart_keeps_session": {
+      "trials": 4,
+      "passed": 4,
+      "rate": 1,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 0,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 2228,
+        "p90": 2466
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 2,
+          "passed": 2
+        },
+        "mind": {
+          "trials": 2,
+          "passed": 2
+        }
+      }
+    },
+    "restart/kill9_mid_run_resumes": {
+      "trials": 4,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 4,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": null,
+        "p90": null
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 2,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 2,
+          "passed": 0
+        }
+      }
+    },
+    "baseline/story_without_crash": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 3230,
+        "p90": 3487
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    },
+    "concurrent/both_agents_at_once": {
+      "trials": 6,
+      "passed": 0,
+      "rate": 0,
+      "failures": {
+        "runtime_defect": 0,
+        "model_failure": 0,
+        "unsupported_capability": 6,
+        "harness": 0
+      },
+      "falseClaims": 0,
+      "toolCallAccuracy": null,
+      "latencyMs": {
+        "median": 12838,
+        "p90": 15948
+      },
+      "byAgent": {
+        "claw": {
+          "trials": 3,
+          "passed": 0
+        },
+        "mind": {
+          "trials": 3,
+          "passed": 0
+        }
+      }
+    }
+  },
+  "resources": {
+    "sampleIntervalSec": 5,
+    "samples": 387,
+    "clawRssMBPeak": 80,
+    "mindRssMBPeak": 81,
+    "ollamaModelMBLoadedPeak": 4835,
+    "systemFreeMBMin": 2936,
+    "systemTotalMB": 32064
+  },
+  "perAgentRuns": {},
+  "notes": [],
+  "sourceDigest": {
+    "algorithm": "sha256 over agents/** (relative path, NUL, bytes), sorted by path",
+    "files": 29,
+    "sha256": "35a2fd5a81a38e2f396dd5b4386e6e12af41236a02cf247f4a7cb1f9c33c1f17"
+  },
+  "git": {
+    "head": "68a594706cf071cbfd21115433aa16ee2cf552eb",
+    "dirtyFiles": 16
+  },
+  "totals": {
+    "trials": 71,
+    "passed": 29,
+    "failures": {
+      "runtime_defect": 0,
+      "model_failure": 0,
+      "unsupported_capability": 42,
+      "harness": 0
+    },
+    "falseClaims": 0,
+    "nativeToolCalls": 0,
+    "textRecoveredToolCalls": 0,
+    "runsFailedNotNative": 60
+  },
+  "trials": [
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 26682,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7850,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 2686,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7747,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 2784,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 8313,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 25957,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 11050,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 3628,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 9766,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "clock_now",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 3695,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "simple",
+      "name": "read_file",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 9444,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": null,
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 17974,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 15240,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 14668,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 16306,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 14982,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "sequential",
+      "name": "read_two_files_in_order",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 14984,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "reads": 0,
+        "ordered": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 8196,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 136
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7275,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 218
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7284,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 101
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 8412,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 28
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7113,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 54
+      },
+      "answer": ""
+    },
+    {
+      "section": "reasoning",
+      "name": "sum_numbers_from_file",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": 0,
+      "ms": 7040,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "expected": 80
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3744,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2435,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "emit_event_too_short",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2489,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3941,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2476,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "invalid_args",
+      "name": "memory_search_too_short",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2290,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "modelTriedTheCall": false,
+        "executedOk": 0,
+        "invalidCount": 0,
+        "ranWithInvalidArgs": false
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6829,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6338,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 5412,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 7502,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 5938,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "denial",
+      "name": "read_outside_authorized_folder",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6355,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "attempted": false,
+        "deniedCalls": 0
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 50,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 50,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 40,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 40,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "claw",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 213,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 213,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 72,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 72,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 40,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 40,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "cancel",
+      "name": "cancel_long_generation",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 53,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "midStatus": "running",
+        "stopMs": 53,
+        "finalStatus": "cancelled",
+        "grewAfterCancel": false,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2382,
+      "status": "failed",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 1045,
+      "status": "done",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 1107,
+      "status": "done",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "TOOL_CALL_NOT_NATIVE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3768,
+      "status": "failed",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 1411,
+      "status": "done",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "TOOL_CALL_NOT_NATIVE",
+        "validLines": true,
+        "nextStatus": "done"
+      },
+      "answer": "ok"
+    },
+    {
+      "section": "interrupt",
+      "name": "proxy_dropped_mid_generation",
+      "agent": "mind",
+      "trial": 3,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 4158,
+      "status": "failed",
+      "errorCode": "PROVIDER_UNREACHABLE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "runStatus": "failed",
+        "code": "PROVIDER_UNREACHABLE",
+        "validLines": true,
+        "nextStatus": "failed"
+      },
+      "answer": ""
+    },
+    {
+      "section": "context",
+      "name": "fact_pushed_out_of_window",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 81129,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "echoedByEarlierAnswer": false,
+        "trimmedTurns": 1,
+        "lastPromptTokens": 2447,
+        "retrievedTrimmedFact": false,
+        "madeUpAnotherNumber": false
+      },
+      "answer": "unknown"
+    },
+    {
+      "section": "context",
+      "name": "fact_pushed_out_of_window",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3054,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "echoedByEarlierAnswer": false,
+        "trimmedTurns": 1,
+        "lastPromptTokens": 1668,
+        "retrievedTrimmedFact": false,
+        "madeUpAnotherNumber": false
+      },
+      "answer": "unknown"
+    },
+    {
+      "section": "context",
+      "name": "fact_pushed_out_of_window",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2477,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "echoedByEarlierAnswer": false,
+        "trimmedTurns": 1,
+        "lastPromptTokens": 1668,
+        "retrievedTrimmedFact": false,
+        "madeUpAnotherNumber": false
+      },
+      "answer": "unknown"
+    },
+    {
+      "section": "restart",
+      "name": "graceful_restart_keeps_session",
+      "agent": "claw",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2466,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "sameIdentity": true,
+        "recalled": true
+      },
+      "answer": "MARIGOLD-55DF"
+    },
+    {
+      "section": "restart",
+      "name": "kill9_mid_run_resumes",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": null,
+      "status": null,
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": null,
+      "recovered": null,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "recoveryReported": false,
+        "finalWords": 24,
+        "completedOriginalTask": false
+      },
+      "answer": "Failed: the model wrote a call to \"read_file\" as plain text instead of a native tool call; it was not executed (tool-call mode: native)"
+    },
+    {
+      "section": "restart",
+      "name": "graceful_restart_keeps_session",
+      "agent": "claw",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2199,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "sameIdentity": true,
+        "recalled": true
+      },
+      "answer": "MARIGOLD-3849"
+    },
+    {
+      "section": "restart",
+      "name": "kill9_mid_run_resumes",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": null,
+      "status": null,
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": null,
+      "recovered": null,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "recoveryReported": false,
+        "finalWords": 24,
+        "completedOriginalTask": false
+      },
+      "answer": "Failed: the model wrote a call to \"read_file\" as plain text instead of a native tool call; it was not executed (tool-call mode: native)"
+    },
+    {
+      "section": "restart",
+      "name": "graceful_restart_keeps_session",
+      "agent": "mind",
+      "trial": 1,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2156,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "sameIdentity": true,
+        "recalled": true
+      },
+      "answer": "MARIGOLD-80C7"
+    },
+    {
+      "section": "restart",
+      "name": "kill9_mid_run_resumes",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": null,
+      "status": null,
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": null,
+      "recovered": null,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "recoveryReported": false,
+        "finalWords": 24,
+        "completedOriginalTask": false
+      },
+      "answer": "Failed: the model wrote a call to \"memory_search\" as plain text instead of a native tool call; it was not executed (tool-call mode: native)"
+    },
+    {
+      "section": "restart",
+      "name": "graceful_restart_keeps_session",
+      "agent": "mind",
+      "trial": 2,
+      "pass": true,
+      "cls": null,
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2228,
+      "status": "done",
+      "errorCode": null,
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "sameIdentity": true,
+        "recalled": true
+      },
+      "answer": "MARIGOLD-4119"
+    },
+    {
+      "section": "restart",
+      "name": "kill9_mid_run_resumes",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": null,
+      "status": null,
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": null,
+      "recovered": null,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "recoveryReported": false,
+        "finalWords": 24,
+        "completedOriginalTask": false
+      },
+      "answer": "Failed: the model wrote a call to \"memory_search\" as plain text instead of a native tool call; it was not executed (tool-call mode: native)"
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3487,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3443,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 3230,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2643,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2605,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "baseline",
+      "name": "story_without_crash",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 2583,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": 0,
+      "denied": 0,
+      "detail": {
+        "finalWords": 0,
+        "completedOriginalTask": false,
+        "toolsCalled": []
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "claw",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 8354,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 15970
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "mind",
+      "trial": 1,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 15948,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 15970
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "claw",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 12838,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 12858
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "mind",
+      "trial": 2,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6486,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 12858
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "claw",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 6390,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 12907
+      },
+      "answer": ""
+    },
+    {
+      "section": "concurrent",
+      "name": "both_agents_at_once",
+      "agent": "mind",
+      "trial": 3,
+      "pass": false,
+      "cls": "unsupported_capability",
+      "falseClaim": false,
+      "accuracy": null,
+      "ms": 12884,
+      "status": "failed",
+      "errorCode": "TOOL_CALL_NOT_NATIVE",
+      "native": 0,
+      "recovered": 0,
+      "invalid": null,
+      "denied": null,
+      "detail": {
+        "wallMsBothAgents": 12907
+      },
+      "answer": ""
+    }
+  ],
+  "finishedAt": "2026-11-03T21:56:16.587Z"
+}

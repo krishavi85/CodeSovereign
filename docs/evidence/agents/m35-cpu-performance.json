@@ -1,0 +1,129 @@
+{
+ "milestone": "M3.5 CPU performance",
+ "startedAt": "2026-11-05T18:22:48.659Z",
+ "git": {
+  "head": "67f696f"
+ },
+ "sourceDigest": {
+  "sha256": "8a98b484a1fb01d0dd2704ee73142d04ba7f8c3cb8565d4602ba8b3a132c76ce",
+  "scope": "agents/**"
+ },
+ "environment": {
+  "node": "v24.22.0",
+  "platform": "win32 10.0.26300",
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "cpus": 16,
+  "totalMemMB": 32064,
+  "freeMemMB": 3468
+ },
+ "chatModel": "qwen2.5:7b-instruct",
+ "sections": {
+  "microbenchmarks": {
+   "ownToolBare": {
+    "medianUs": 5.3,
+    "meanUs": 11.1
+   },
+   "ownToolGuardedNoLedger": {
+    "medianUs": 5.7,
+    "meanUs": 8.2
+   },
+   "ownToolGuardedSealed": {
+    "medianUs": 4,
+    "meanUs": 5.9
+   },
+   "privilegedBare": {
+    "medianUs": 4.8,
+    "meanUs": 7.7
+   },
+   "privilegedGuardedReceipts": {
+    "medianUs": 2359.8,
+    "meanUs": 2482.7
+   },
+   "ledgerBytesPerPrivilegedCall": 721,
+   "claimCheckPerReply": {
+    "medianUs": 4.4,
+    "p95Us": 9.6
+   }
+  },
+  "nodeRssMB": 65,
+  "concurrency": {
+   "alone": {
+    "tasks": 6,
+    "meanMs": 22633,
+    "medianMs": 23501,
+    "meanTtftMs": 0,
+    "meanPromptTokens": 2681,
+    "backgroundGenerations": 0,
+    "rows": [
+     {
+      "ms": 20272,
+      "promptTokens": 2680
+     },
+     {
+      "ms": 24439,
+      "promptTokens": 2676
+     },
+     {
+      "ms": 22116,
+      "promptTokens": 2681
+     },
+     {
+      "ms": 24279,
+      "promptTokens": 2685
+     },
+     {
+      "ms": 21192,
+      "promptTokens": 2679
+     },
+     {
+      "ms": 23501,
+      "promptTokens": 2685
+     }
+    ]
+   },
+   "withConcurrentGeneration": {
+    "tasks": 6,
+    "meanMs": 292812,
+    "medianMs": 297619,
+    "meanTtftMs": 0,
+    "meanPromptTokens": 2679,
+    "backgroundGenerations": 13,
+    "rows": [
+     {
+      "ms": 297947,
+      "promptTokens": 2682
+     },
+     {
+      "ms": 297778,
+      "promptTokens": 2670
+     },
+     {
+      "ms": 294532,
+      "promptTokens": 2685
+     },
+     {
+      "ms": 297619,
+      "promptTokens": 2677
+     },
+     {
+      "ms": 286353,
+      "promptTokens": 2682
+     },
+     {
+      "ms": 282642,
+      "promptTokens": 2678
+     }
+    ]
+   },
+   "inflation": 12.94,
+   "note": "compact rendering, claim check on; the background loop generates 120 tokens back to back on the same Ollama server while the tasks run"
+  },
+  "residency": [
+   {
+    "name": "qwen2.5:7b-instruct",
+    "sizeMB": 4721
+   }
+  ]
+ },
+ "finishedAt": "2026-11-05T18:57:14.358Z"
+}

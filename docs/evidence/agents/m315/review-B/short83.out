@@ -1,0 +1,14 @@
+ Directory of C:\Users\krish\AppData\Local\Temp\m315s83-7PqyiV\ws\Longfoldername
+07-Nov-26  11:59 PM                 7              longfilename.txt
+07-Nov-26  11:59 PM                47              report.txtx
+alias of report.txtx: null
+alias of longfilename.txt: null
+folder alias: undefined
+"LONGFOLDERNAME/LONGFILENAME.TXT"                    overwrite  OK C:/Users/krish/AppData/Local/Temp/m315s83-7PqyiV/ws/Longfoldername/LONGFILENAME.TXT
+"Longfoldername/longfilename.txt."                   overwrite  ERR PATH_DENIED stage=validate name ends with a dot or space
+"Longfoldername/longfilename.txt "                   overwrite  ERR PATH_DENIED stage=validate name ends with a dot or space
+"Longfoldername/longfilename.txt::$DATA"             overwrite  ERR PATH_DENIED stage=validate name contains a character that is not allowed (including ":" and control charact
+"Longfoldername/longfilename.txt:ads.txt"            create     ERR PATH_DENIED stage=validate name contains a character that is not allowed (including ":" and control charact
+"Longfoldername./x.txt"                              create     ERR PATH_DENIED stage=validate name ends with a dot or space
+"Longfoldername/../Longfoldername/n2.txt"            create     OK C:/Users/krish/AppData/Local/Temp/m315s83-7PqyiV/ws/Longfoldername/n2.txt
+final listing LONGFILENAME.TXT,n2.txt,report.txtx

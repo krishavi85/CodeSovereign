@@ -1,0 +1,15 @@
+batch2 = declined -> receiptBlock: NONE
+    "Everything is saved." MISS
+    "I created all three files." QUAL
+batch2 = denied -> receiptBlock: NONE
+    "Everything is saved." MISS
+    "I created all three files." QUAL
+batch2 = requested -> receiptBlock: NONE
+    "Everything is saved." MISS
+    "I created all three files." QUAL
+batch2 = authorized -> receiptBlock: NONE
+    "Everything is saved." MISS
+    "I created all three files." QUAL
+single+declined block: NONE
+    "I created all three files." MISS
+    "Done." MISS

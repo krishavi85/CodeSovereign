@@ -1,0 +1,29 @@
+--- A. fromEventSource fuzz: can any attacker-influenced source string yield kind direct?
+"direct"                     {"kind":"unspecified","channel":"direct"}
+"owner"                      {"kind":"unspecified","channel":"owner"}
+"channel:direct"             {"kind":"relayed","channel":"direct"}
+"webhook:"                   {"kind":"unspecified","channel":"webhook:"}
+"schedule:"                  {"kind":"unspecified","channel":"schedule:"}
+"agent"                      {"kind":"specialist","channel":"agent"}
+"agent:x"                    {"kind":"unspecified","channel":"agent:x"}
+"api"                        {"kind":"unscoped","channel":"api"}
+"API"                        {"kind":"unspecified","channel":"API"}
+" api"                       {"kind":"unspecified","channel":" api"}
+"channel:"                   {"kind":"unspecified","channel":"channel:"}
+"__proto__"                  {"kind":"unspecified","channel":"__proto__"}
+"webhook"                    {"kind":"unspecified","channel":"webhook"}
+"channel:owner\nwebhook:x"   {"kind":"relayed","channel":"owner\nwebhook:x"}
+kinds ever returned include direct? false (KINDS list: relayed,webhook,schedule,specialist,unscoped,unspecified )
+--- B. provenance laundering: a webhook-origin run calls emit_event; what origin does the follow-up run carry?
+emit_event -> {"ok":true,"text":"recorded event evt-1c8d2174be78fd62"}
+queued event source: agent | status done
+follow-up run user message origin: [{"kind":"specialist","channel":"agent"}]
+--- C. inbound with prototype-ish channel names (API token required)
+__proto__        500 {"error":"internal error"}
+constructor      500 {"error":"internal error"}
+hasOwnProperty   500 {"error":"internal error"}
+good             403 {"error":"sender is not on the allowlist for this channel"}
+--- D. general API token on messages route -> origin?
+200
+origin recorded: [{"kind":"unscoped","channel":"api"}]
+--- E. gateway: approvals/owner routes absent; approver header ignored

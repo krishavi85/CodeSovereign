@@ -1,0 +1,6 @@
+hardlink  create     ERR VERIFY_FAILED stage=verify (the file on disk does not match the approved content) | target now: file nlink=2 content=OUTSIDE-CONTENT | outside intact: OUTSIDE-CONTENT
+hardlink  overwrite  ERR VERIFY_FAILED stage=verify (the file on disk does not match the approved content) | target now: file nlink=2 content=OUTSIDE-CONTENT | outside intact: OUTSIDE-CONTENT
+symlink   create     ERR EPERM stage=undefined (EPERM: operation not permitted, symlink 'C:\Users\krish\AppData\Local\Temp\m315sw-54iLUl\o) | target now: absent | outside intact: OUTSIDE-CONTENT
+symlink   overwrite  ERR EPERM stage=undefined (EPERM: operation not permitted, symlink 'C:\Users\krish\AppData\Local\Temp\m315sw-q8tiqm\o) | target now: file nlink=1 content=old | outside intact: OUTSIDE-CONTENT
+dirlink   create     ERR FS_UNSUPPORTED stage=commit (the filesystem refused a safe create (EPERM)) | target now: absent | outside intact: OUTSIDE-CONTENT
+dirlink   overwrite  ERR VERIFY_FAILED stage=verify (the published target is not a regular file) | target now: SYMLINK | outside intact: OUTSIDE-CONTENT

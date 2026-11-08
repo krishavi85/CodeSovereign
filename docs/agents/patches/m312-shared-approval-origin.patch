@@ -1,0 +1,115 @@
+diff --git a/agents/shared/approvals.js b/agents/shared/approvals.js
+index 28969de..bff17d1 100644
+--- a/agents/shared/approvals.js
++++ b/agents/shared/approvals.js
+@@ -13,14 +13,28 @@ const { uid, now } = require('./util');
+ //   decide(id, decision, bind?) -> boolean       (v1 signature and meaning; the optional third argument is the hash the decider was shown)
+ //       info.requireBind === true (opt-in, needs info.bind): an allow is accepted only if it echoes that hash
+ //   decideDetailed(id, decision, bind?) -> { decided, reason }   same, with the reason an answer was refused
++//   requestBound(build) -> Promise<same answer>   (v3) id and expiry are assigned before the request info is built, so the info (and the hash the decider must echo) can name them
+ //   list() -> [{ id, createdAt, expiresAt, info }]
+ class ApprovalQueue {
+   constructor(opts) { this.pending = new Map(); this.timeoutMs = (opts && opts.timeoutMs) || 120000; this.onChange = (opts && opts.onChange) || function () {}; }
+-  request(info) {
+-    const id = uid('apr');
++  request(info) { return this._open(uid('apr'), info); }
++  /* v3, two-stage (M3.12): the queue assigns the request id and its expiry FIRST and hands them to `build`, which returns the request info. A caller that must bind an
++   * approval cryptographically to this exact request (id and expiry inside the hash it asks the decider to echo) builds its binding there. build({ id, createdAt,
++   * expiresAt, expiresAtMs }) runs synchronously; if it throws, nothing is queued and the promise rejects. If the info carries a binding record, its requestId must be
++   * this id (the queue refuses a record that names another request). */
++  requestBound(build) {
++    const id = uid('apr'), createdAt = now(), expiresAtMs = Date.parse(createdAt) + this.timeoutMs;
++    let info;
++    try {
++      info = build({ id, createdAt, expiresAt: new Date(expiresAtMs).toISOString(), expiresAtMs });
++      if (info && info.binding && (info.binding.requestId !== id || info.binding.expiresAt !== expiresAtMs)) throw new Error('the binding record does not name this request');
++    } catch (e) { return Promise.reject(e); }
++    return this._open(id, info, createdAt);
++  }
++  _open(id, info, createdAt0) {
+     return new Promise((resolve) => {
+       const timer = setTimeout(() => this._settle(id, 'deny', 'timed out'), this.timeoutMs);
+-      const createdAt = now();
++      const createdAt = createdAt0 || now();
+       this.pending.set(id, { id, createdAt, expiresAt: new Date(Date.parse(createdAt) + this.timeoutMs).toISOString(), info, resolve, timer });
+       this.onChange('requested', { id, info });
+     });
+diff --git a/agents/shared/runner.js b/agents/shared/runner.js
+index a0ee05d..065dd0c 100644
+--- a/agents/shared/runner.js
++++ b/agents/shared/runner.js
+@@ -50,7 +50,7 @@ class Runner extends EventEmitter {
+     const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, budget.limits.maxMs);
+     const emit = (type, data) => { try { this.emit('event', Object.assign({ type, runId: run.id, sessionId, ts: now() }, data || {})); } catch (_) { /* listener bugs must not break a run */ } };
+     const ctx = { agent: this.agent, sessionId, runId: run.id, permissions: this.permissions, approvals: this.approvals, audit: this.audit, signal: ctl.signal, emit, runner: this, depth: o.depth || 0, registry };
+-    if (o.userText) this.store.appendMessage(sessionId, { role: 'user', content: o.userText });
++    if (o.userText) this.store.appendMessage(sessionId, o.origin ? { role: 'user', content: o.userText, origin: o.origin } : { role: 'user', content: o.userText }); // M3.12: origin = { kind, channel } assigned by the entry point, never by the text
+     if (o.note) this.store.appendMessage(sessionId, { role: 'user', content: o.note, runtime: true });
+     this.store.touch(sessionId);
+     emit('run.started', { resumed: run.resumed });
+diff --git a/agents/shared/runtime.js b/agents/shared/runtime.js
+index 937af94..dc867eb 100644
+--- a/agents/shared/runtime.js
++++ b/agents/shared/runtime.js
+@@ -86,6 +86,16 @@ async function createRuntime(spec, overrides) {
+     return { promise, runId: slot && slot.runId };
+   }
+   rt.startRun = startRun;
++  // M3.12: where a message came from is decided by the credential that carried it (server.js sets c.channel), never by the text. A body may only DOWNGRADE the origin
++  // (a relay that holds the owner token can say so); a claim of 'direct' is ignored, and a scoped channel token cannot be upgraded by anything in the request.
++  const ORIGINS = ['relayed', 'schedule', 'webhook', 'retrieved', 'memory', 'specialist', 'unspecified'];
++  function originOf(c) {
++    const ch = c && c.channel ? c.channel : { id: 'owner', origin: 'direct' };
++    const claim = c && c.body && typeof c.body.origin === 'string' ? c.body.origin : null;
++    if (ch.origin !== 'direct') return { kind: ORIGINS.indexOf(ch.origin) >= 0 ? ch.origin : 'unspecified', channel: ch.id };
++    return claim && claim !== 'direct' && ORIGINS.indexOf(claim) >= 0 ? { kind: claim, channel: ch.id } : { kind: 'direct', channel: ch.id };
++  }
++  rt.originOf = originOf;
+   const need = (c, m) => { if (!c) throw err('BAD_REQUEST', m); };
+ 
+   const routes = [
+@@ -100,10 +110,10 @@ async function createRuntime(spec, overrides) {
+     { method: 'GET', path: '/v1/sessions', handler: () => ({ sessions: store.listSessions() }) },
+     { method: 'POST', path: '/v1/sessions', handler: (c) => store.createSession(c.body.title) },
+     { method: 'GET', path: '/v1/sessions/:id', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); const m = store.sessionMeta(c.params.id); if (!m) throw err('NOT_FOUND', 'session not found'); return { session: m, messages: store.loadMessages(c.params.id), busy: rt.runner.isBusy(c.params.id) }; } },
+-    { method: 'POST', path: '/v1/sessions/:id/messages', handler: async (c) => {
++    { method: 'POST', path: '/v1/sessions/:id/messages', channel: true, handler: async (c) => {
+       const text = c.body.text;
+       need(typeof text === 'string' && text.trim() && text.length <= 20000, 'text (1-20000 characters) is required');
+-      const { promise, runId } = startRun(c.params.id, text);
++      const { promise, runId } = startRun(c.params.id, text, { origin: originOf(c) });
+       if (c.body.stream) {
+         c.res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+         const sid = c.params.id;
+@@ -130,7 +140,7 @@ async function createRuntime(spec, overrides) {
+     { method: 'POST', path: '/v1/shutdown', handler: (c) => { setTimeout(() => { rt.stop().then(() => process.exit(0), () => process.exit(1)); }, 50); return { stopping: true }; } }
+   ].concat(spec.routes ? spec.routes(rt, need) : []);
+ 
+-  rt.api = createApiServer({ routes, token, logger });
++  rt.api = createApiServer({ routes, token, logger, channels: Array.isArray(cfg.channels) ? cfg.channels : [] });
+ 
+   rt.start = async function () {
+     store.acquireLock();
+diff --git a/agents/shared/server.js b/agents/shared/server.js
+index ebadc6a..360f441 100644
+--- a/agents/shared/server.js
++++ b/agents/shared/server.js
+@@ -48,9 +48,16 @@ function createApiServer(o) {
+         if (m) { hit = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; }
+       }
+       if (!hit) return send(compiled.some((r) => r.re.test(url.pathname)) ? 405 : 404, { error: 'not found' });
+-      if (hit.auth !== false && !tokenOk(req.headers.authorization, o.token)) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
++      // M3.12: the primary token is the owner's own control channel (origin 'direct'). A scoped channel token (a relay, a webhook receiver, a scheduler) is accepted only on routes
++      // marked channel:true, and the origin it carries is fixed by the token, never by anything in the request.
++      let channel = null;
++      if (hit.auth !== false) {
++        if (tokenOk(req.headers.authorization, o.token)) channel = { id: 'owner', origin: 'direct' };
++        else if (hit.channel === true) { for (const c of (o.channels || [])) if (c && typeof c.token === 'string' && c.token.length >= 16 && typeof c.origin === 'string' && c.origin !== 'direct' && tokenOk(req.headers.authorization, c.token)) { channel = { id: String(c.id), origin: String(c.origin) }; break; } }
++        if (!channel) { res.setHeader('www-authenticate', 'Bearer'); return send(401, { error: 'authentication required' }); }
++      }
+       const body = (req.method === 'POST' || req.method === 'PUT') ? await readBody(req) : {};
+-      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send };
++      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body, send, channel };
+       const out = await hit.handler(ctx);
+       if (out !== undefined && !res.headersSent) send(200, out);
+     } catch (e) {

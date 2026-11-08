@@ -1,0 +1,56 @@
+--- 1. routes of the real Mind runtime with a VALID approver signature (expect 200 only for the two approval routes)
+GET   /health                      403 {"error":"the approver credential does not open this route"}
+GET   /v1/config                   403 {"error":"the approver credential does not open this route"}
+GET   /v1/sessions                 403 {"error":"the approver credential does not open this route"}
+POST  /v1/sessions                 403 {"error":"the approver credential does not open this route"}
+POST  /v1/sessions/s-x/messages    403 {"error":"the approver credential does not open this route"}
+GET   /v1/audit                    403 {"error":"the approver credential does not open this route"}
+GET   /v1/tools                    403 {"error":"the approver credential does not open this route"}
+GET   /v1/capabilities             403 {"error":"the approver credential does not open this route"}
+GET   /v1/authz                    403 {"error":"the approver credential does not open this route"}
+POST  /v1/files/reconcile          403 {"error":"the approver credential does not open this route"}
+GET   /v1/memory                   403 {"error":"the approver credential does not open this route"}
+POST  /v1/memory                   403 {"error":"the approver credential does not open this route"}
+GET   /v1/skills                   403 {"error":"the approver credential does not open this route"}
+POST  /v1/shutdown                 403 {"error":"the approver credential does not open this route"}
+GET   /v1/approvals                200 {"pending":[]}
+POST  /v1/approvals/ap-zzz         200 {"decided":false,"id":"ap-zzz","reason":"no such pending approval (already decided, expired or from 
+GET   /livez                       200 {"ok":true}
+declared approver:true flags in source:
+agents/shared/runtime.js:149:path: '/v1/approvals', owner: true, approver: true
+agents/shared/runtime.js:150:path: '/v1/approvals/:id', owner: true, approver: true
+
+--- 2. scoped channel tokens whose ids are "owner"/"approver" on approvals
+channel bearer c 401
+channel bearer d 401
+channel bearer r 401
+general api token on /v1/approvals 403
+--- 3. header / canonicalisation games (raw sockets)
+control valid                   200 {"pending":[]}
+dup mac header (same value x2) 401 {"error":"malformed approver headers"}
+dup ts header                   401 {"error":"malformed approver headers"}
+mac uppercase hex                401 {"error":"malformed approver headers"}
+absolute-form, sig over path only  401 {"error":"approver signature does not match this request"}
+absolute-form, sig over abs url   200 {"pending":[]}
+signed raw path /v1/approvals?       200 {"pending":[]}
+signed raw path /v1/approvals?x=1    200 {"pending":[]}
+signed raw path /v1/./approvals      200 {"pending":[]}
+signed raw path /v1//approvals       404 {"error":"not found"}
+signed raw path /v1/approvals/       404 {"error":"not found"}
+signed raw path /v1/%61pprovals      404 {"error":"not found"}
+signed raw path /V1/approvals        404 {"error":"not found"}
+Origin header + valid sig        403 {"error":"browser requests are not allowed"}
+Host evil + valid sig            403 {"error":"host not allowed"}
+GET with body, sig over empty    200 {"pending":[]}
+POST chunked valid                200 {"decided":false,"id":"ap-nope","reason":"no such pending approval (already decided, expir
+dup JSON key (sig over raw)      200 {"decided":false,"id":"ap-nope","reason":"no such pending approval (already decided, expir
+invalid JSON + valid sig          400 {"error":"body is not valid JSON"} | rmac present: false
+livez with junk approver mac      200 {"ok":true}
+junk approver mac + owner bearer on /v1/approvals 401 {"error":"malformed approver headers"}
+owner bearer alone on /v1/approvals (sanity) 200 {"pending":[]}
+--- 4. nonce-table exhaustion by an UNauthenticated party (well-formed headers, wrong MAC)
+6000 bad-MAC requests took 1702 ms; then valid request: 200
+--- 4b. flood of VALID signed requests (needs the secret): table cap 4096
+statuses {"200":4085,"401":115} | next legit request: 401
+--- 5. approver channel on the messages route
+{"s":403,"t":"{\"error\":\"the approver credential does not open this route\"}"}

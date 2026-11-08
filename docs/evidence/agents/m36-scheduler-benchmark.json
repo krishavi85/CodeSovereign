@@ -1,0 +1,172 @@
+{
+ "milestone": "M3.6 scheduler prototype benchmark",
+ "startedAt": "2026-11-05T21:04:23.793Z",
+ "git": {
+  "head": "a14eb6f"
+ },
+ "environment": {
+  "node": "v24.22.0",
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "cpus": 16,
+  "totalMemMB": 32064
+ },
+ "chatModel": "qwen2.5:7b-instruct",
+ "note": "foreground = six forced-search tasks through a SovereignMind runtime; background = a loop of 120-token generations on the same server; one run per mode; this is a prototype measurement, not an acceptance result",
+ "modes": {
+  "alone": {
+   "mode": "alone",
+   "tasks": 6,
+   "meanMs": 23884,
+   "medianMs": 24314,
+   "maxMs": 25390,
+   "backgroundCompleted": 0,
+   "backgroundMeanLatencyMs": null,
+   "scheduler": null,
+   "rows": [
+    {
+     "ms": 20902
+    },
+    {
+     "ms": 24314
+    },
+    {
+     "ms": 25249
+    },
+    {
+     "ms": 25390
+    },
+    {
+     "ms": 24290
+    },
+    {
+     "ms": 23161
+    }
+   ]
+  },
+  "unscheduled": {
+   "mode": "unscheduled",
+   "tasks": 6,
+   "meanMs": 265460,
+   "medianMs": 269726,
+   "maxMs": 289748,
+   "backgroundCompleted": 13,
+   "backgroundMeanLatencyMs": 125152,
+   "scheduler": null,
+   "rows": [
+    {
+     "ms": 289748
+    },
+    {
+     "ms": 286390
+    },
+    {
+     "ms": 269726
+    },
+    {
+     "ms": 249795
+    },
+    {
+     "ms": 248618
+    },
+    {
+     "ms": 248484
+    }
+   ]
+  },
+  "wait": {
+   "mode": "wait",
+   "tasks": 6,
+   "meanMs": 243979,
+   "medianMs": 244500,
+   "maxMs": 247708,
+   "backgroundCompleted": 13,
+   "backgroundMeanLatencyMs": 115237,
+   "scheduler": {
+    "completed": 27,
+    "cancelled": 0,
+    "preemptions": 0,
+    "modelSwitches": 0,
+    "foreground": {
+     "n": 14,
+     "meanQueueMs": 28156,
+     "p95QueueMs": 34922,
+     "meanRunMs": 83621
+    },
+    "background": {
+     "n": 13,
+     "meanQueueMs": 82253,
+     "meanRunMs": 32983,
+     "restarts": 0
+    }
+   },
+   "rows": [
+    {
+     "ms": 244500
+    },
+    {
+     "ms": 247708
+    },
+    {
+     "ms": 245641
+    },
+    {
+     "ms": 241932
+    },
+    {
+     "ms": 239846
+    },
+    {
+     "ms": 244248
+    }
+   ]
+  },
+  "abort": {
+   "mode": "abort",
+   "tasks": 6,
+   "meanMs": 113369,
+   "medianMs": 134876,
+   "maxMs": 140336,
+   "backgroundCompleted": 5,
+   "backgroundMeanLatencyMs": 142946,
+   "scheduler": {
+    "completed": 19,
+    "cancelled": 0,
+    "preemptions": 8,
+    "modelSwitches": 0,
+    "foreground": {
+     "n": 14,
+     "meanQueueMs": 9997,
+     "p95QueueMs": 36074,
+     "meanRunMs": 45748
+    },
+    "background": {
+     "n": 5,
+     "meanQueueMs": 107983,
+     "meanRunMs": 34611,
+     "restarts": 8
+    }
+   },
+   "rows": [
+    {
+     "ms": 106203
+    },
+    {
+     "ms": 140336
+    },
+    {
+     "ms": 140096
+    },
+    {
+     "ms": 26738
+    },
+    {
+     "ms": 131966
+    },
+    {
+     "ms": 134876
+    }
+   ]
+  }
+ },
+ "finishedAt": "2026-11-05T22:16:22.467Z"
+}

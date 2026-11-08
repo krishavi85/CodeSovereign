@@ -1,0 +1,1 @@
+{"pin":"on","writes":200,"succeeded":97,"refused":103,"unexpectedErrors":0,"attackerSwapsThatWentThrough":17,"attackerRefusedByOS":31,"filesOutsideWorkspace":0,"filesOutsideWithContent":0,"leakedContentSample":[]}
