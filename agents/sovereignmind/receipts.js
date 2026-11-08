@@ -46,7 +46,7 @@ function createLedger(dir, clock) {
     return e;
   };
   const meta = new Map(); // rid -> { sessionId, runId, tool, effect, state, history }
-  for (const e of events) { if (e.type === 'begin') meta.set(e.rid, { rid: e.rid, sessionId: e.sessionId, runId: e.runId, tool: e.tool, effect: e.data.effect, state: 'requested', history: ['requested'], ts: e.ts }); else if (e.type === 'state' && meta.has(e.rid)) { const m = meta.get(e.rid); m.state = e.data.state; m.history.push(e.data.state); if (Array.isArray(e.data.outcomes)) m.outcomes = e.data.outcomes; } }
+  for (const e of events) { if (e.type === 'begin') meta.set(e.rid, { rid: e.rid, sessionId: e.sessionId, runId: e.runId, tool: e.tool, effect: e.data.effect, state: 'requested', history: ['requested'], ts: e.ts, expected: e.data.expected }); else if (e.type === 'state' && meta.has(e.rid)) { const m = meta.get(e.rid); m.state = e.data.state; m.history.push(e.data.state); if (Array.isArray(e.data.outcomes)) m.outcomes = e.data.outcomes; } }
   const facts = [];
   for (const e of events) if (e.type === 'fact') facts.push({ sessionId: e.sessionId, tool: e.tool, effect: e.data.effect, holds: e.data.holds, subject: e.data.subject, ts: e.ts });
 
@@ -55,8 +55,9 @@ function createLedger(dir, clock) {
     begin(info) {
       const rid = 'rcp-' + crypto.randomBytes(6).toString('hex');
       const argsHash = sha(JSON.stringify(info.args || {})).slice(0, 16);
-      append(rid, 'begin', info, { effect: info.effect, perm: info.perm, argsHash });
-      meta.set(rid, { rid, sessionId: info.sessionId, runId: info.runId, tool: info.tool, effect: info.effect, state: 'requested', history: ['requested'], ts: new Date(clock()).toISOString() });
+      const expected = Array.isArray(info.expected) ? info.expected.slice(0, 32).map((x) => ({ target: x && x.target ? String(x.target).slice(0, 12) : null, path: String(x && x.path || '').slice(0, 300), sha256: String(x && x.sha256 || '').slice(0, 64) })) : undefined;
+      append(rid, 'begin', info, { effect: info.effect, perm: info.perm, argsHash, expected });
+      meta.set(rid, { rid, sessionId: info.sessionId, runId: info.runId, tool: info.tool, effect: info.effect, state: 'requested', history: ['requested'], ts: new Date(clock()).toISOString(), expected });
       return rid;
     },
     update(rid, state, extra) {
@@ -71,6 +72,8 @@ function createLedger(dir, clock) {
       facts.push({ sessionId: f.sessionId, tool: f.tool, effect: f.effect, holds: f.holds === true, subject: f.subject, ts: new Date(clock()).toISOString() });
     },
     forSession(sid) { return Array.from(meta.values()).filter((m) => m.sessionId === sid).map((m) => Object.assign({}, m, { history: m.history.slice(), outcomes: m.outcomes ? m.outcomes.map((o) => Object.assign({}, o)) : undefined })); },
+    /* M3.15: receipts that never reached an end state (the process died while the call was in flight). Read before any new call is made. */
+    interrupted() { const END = ['denied', 'declined', 'completed', 'failed', 'verified', 'unverified']; return Array.from(meta.values()).filter((m) => END.indexOf(m.state) < 0).map((m) => Object.assign({}, m, { history: m.history.slice() })); },
     factsFor(sid) { return facts.filter((f) => f.sessionId === sid); },
     status() { return { events: events.length, head: last, receipts: meta.size, facts: facts.length, repair }; }
   };

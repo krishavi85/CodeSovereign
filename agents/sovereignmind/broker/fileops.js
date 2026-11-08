@@ -27,6 +27,12 @@ const BIDI = new RegExp('[' + String.fromCharCode(0x200b, 0x200c, 0x200d, 0x200e
 const BAD_CHARS = /[<>:"|?*\u0000-\u001f]/;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const ci = process.platform === 'win32' || process.platform === 'darwin';
+// M3.15: temporary files carry a keyed tag so that a LATER process can tell its own leftovers from any other file: .m37-<12 hex nonce>-<12 hex tag>.tmp, tag = HMAC(tempKey, nonce).
+// Without a tempKey the old untagged name is used and nothing can ever be reconciled by name (reconcileTemps only reports such files, it never removes them).
+const TMP_TAGGED = /^\.m37-([0-9a-f]{12})-([0-9a-f]{12})\.tmp$/;
+const TMP_LEGACY = /^\.m37-[0-9a-f]{16}\.tmp$/;
+const tmpTag = (key, nonce) => crypto.createHmac('sha256', String(key)).update('m37-tmp|' + nonce).digest('hex').slice(0, 12);
+const inFlight = new Set(); // temp paths of writes running right now in this process
 const same = (a, b) => (ci ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
 const norm = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '');
 
@@ -99,9 +105,11 @@ function safeWrite(o) {
   if (o.mode === 'create') { if (existing) throw fail('EXISTS', 'the file already exists; replacing it needs a separate overwrite authorisation', 'target'); }
   else { if (!existing) throw fail('NOT_FOUND', 'there is no file to overwrite', 'target'); if (existing.isSymbolicLink() || !existing.isFile()) throw fail('PATH_DENIED', 'the target is not a regular file', 'target'); }
   tick('target');
-  const tmp = parent + '/.m37-' + crypto.randomBytes(8).toString('hex') + '.tmp';
+  const nonce = crypto.randomBytes(6).toString('hex');
+  const tmp = parent + '/' + (o.tempKey ? '.m37-' + nonce + '-' + tmpTag(o.tempKey, nonce) + '.tmp' : '.m37-' + crypto.randomBytes(8).toString('hex') + '.tmp');
   let fd = null, published = false;
-  const cleanup = () => { try { if (fd !== null) fs.closeSync(fd); } catch (_) { /* */ } fd = null; if (!published) { try { fs.unlinkSync(tmp); } catch (_) { /* already gone */ } } };
+  inFlight.add(tmp);
+  const cleanup = () => { inFlight.delete(tmp); try { if (fd !== null) fs.closeSync(fd); } catch (_) { /* */ } fd = null; if (!published) { try { fs.unlinkSync(tmp); } catch (_) { /* already gone */ } } };
   try {
     fd = fs.openSync(tmp, 'wx', 0o600); // exclusive: never opens an existing file or a link
     fs.writeSync(fd, buf, 0, buf.length);
@@ -133,6 +141,58 @@ function safeWrite(o) {
   return { path: realTarget, sha256: sha(buf), bytes: buf.length, mode: o.mode };
 }
 
+
+/* M3.15: bounded recovery of temporary files left behind by a write that died between creating the temp file and publishing or removing it (a killed broker, a power loss).
+ * It removes a file ONLY when ALL of these hold: its name is exactly the tagged temp pattern AND the keyed tag verifies (so it was made by a writer holding the key), it is a
+ * regular file reached without following a link or junction, it is not larger than maxBytes, it has not been modified for at least ageMs (a running write finishes in seconds),
+ * it is not the temp file of a write running in this process now, and it is unchanged between the check and the removal. Everything else, including files that merely look similar,
+ * is reported and left alone. The walk never follows a link or junction, and stops at fixed limits (depth, folders, entries, time) and says so.
+ * o: { workspace (canonical), tempKey, ageMs (default 10 min, at least 1 min), now, dryRun, maxBytes, limits: { depth, dirs, entries, ms } }
+ * -> { dryRun, ageMs, scanned: { dirs, entries }, found, removed: [{ path, bytes, sha256, kind }], kept: [{ path, why }], truncated: null | 'depth' | 'dirs' | 'entries' | 'time' } */
+function reconcileTemps(o) {
+  const now = o.now === undefined ? Date.now() : o.now, t0 = Date.now();
+  const ageMs = Math.max(60000, Math.min(7 * 86400000, Number(o.ageMs) || 600000)), dryRun = o.dryRun !== false;
+  const L = Object.assign({ depth: 8, dirs: 1000, entries: 50000, ms: 3000 }, o.limits || {});
+  const out = { dryRun, ageMs, scanned: { dirs: 0, entries: 0 }, found: 0, removed: [], kept: [], truncated: null };
+  const keep = (p, why) => { out.found++; if (out.kept.length < 50) out.kept.push({ path: p, why }); };
+  if (!o.workspace || !path.isAbsolute(o.workspace)) { out.truncated = null; out.error = 'no workspace'; return out; }
+  const queue = [{ dir: norm(o.workspace), depth: 0 }];
+  while (queue.length) {
+    if (Date.now() - t0 > L.ms) { out.truncated = 'time'; break; }
+    const { dir, depth } = queue.shift();
+    let st; try { st = fs.lstatSync(dir); } catch (_) { continue; }
+    if (st.isSymbolicLink() || !st.isDirectory()) continue;
+    let real; try { real = norm(fs.realpathSync.native(dir)); } catch (_) { continue; }
+    if (!same(real, dir)) continue; // a junction or a renamed parent: not followed
+    out.scanned.dirs++;
+    let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { continue; }
+    for (const e of ents) {
+      if (++out.scanned.entries > L.entries) { out.truncated = 'entries'; queue.length = 0; break; }
+      const full = dir + '/' + e.name;
+      if (e.isSymbolicLink()) continue;
+      if (e.isDirectory()) { if (depth + 1 > L.depth) { out.truncated = out.truncated || 'depth'; } else if (out.scanned.dirs + queue.length >= L.dirs) { out.truncated = out.truncated || 'dirs'; } else queue.push({ dir: full, depth: depth + 1 }); continue; }
+      const m = e.name.match(TMP_TAGGED);
+      if (!m) { if (TMP_LEGACY.test(e.name)) keep(full, 'old untagged temp name: cannot be shown to be ours, left in place'); continue; }
+      if (!o.tempKey) { keep(full, 'no temp key configured: cannot verify, left in place'); continue; }
+      const want = Buffer.from(tmpTag(o.tempKey, m[1])), got = Buffer.from(m[2]);
+      if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) { keep(full, 'tag does not verify: not made by this installation, left in place'); continue; }
+      let fst; try { fst = fs.lstatSync(full); } catch (_) { continue; }
+      if (fst.isSymbolicLink() || !fst.isFile()) { keep(full, 'not a regular file, left in place'); continue; }
+      if (inFlight.has(full)) { keep(full, 'a write is using it right now'); continue; }
+      if (o.maxBytes && fst.size > o.maxBytes) { keep(full, 'larger than the write limit, left in place'); continue; }
+      if (now - fst.mtimeMs < ageMs) { keep(full, 'too recent (' + Math.round((now - fst.mtimeMs) / 1000) + ' s old; needs ' + Math.round(ageMs / 1000) + ' s)'); continue; }
+      let digest = null; try { digest = sha(fs.readFileSync(full)).slice(0, 16); } catch (_) { keep(full, 'could not be read, left in place'); continue; }
+      const kind = fst.nlink > 1 ? 'duplicate name of a published file (its content stays at the published name)' : 'unpublished leftover (this content was never published)';
+      if (dryRun) { out.found++; out.removed.push({ path: full, bytes: fst.size, sha256: digest, kind, wouldRemove: true }); continue; }
+      try {
+        const again = fs.lstatSync(full);
+        if (again.isSymbolicLink() || !again.isFile() || again.size !== fst.size || again.mtimeMs !== fst.mtimeMs || again.ino !== fst.ino) { keep(full, 'changed while it was being checked, left in place'); continue; }
+        fs.unlinkSync(full); out.found++; out.removed.push({ path: full, bytes: fst.size, sha256: digest, kind });
+      } catch (err) { keep(full, 'could not be removed (' + (err && err.code || 'error') + '), left in place'); }
+    }
+  }
+  return out;
+}
 
 /* M3.12 pre-approval feasibility: the read-only part of safeWrite's validation, run BEFORE the user is asked and again after the approval. It creates, opens for
  * writing and changes nothing. It is not a substitute for the checks safeWrite makes when it runs (the filesystem can change between the two).
@@ -166,4 +226,4 @@ function precheck(o) {
   return { ok: true };
 }
 
-module.exports = { precheck, safeWrite, checkWorkspace, resolveTarget, checkComponent };
+module.exports = { reconcileTemps, TMP_TAGGED, precheck, safeWrite, checkWorkspace, resolveTarget, checkComponent };

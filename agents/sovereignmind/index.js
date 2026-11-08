@@ -19,6 +19,8 @@ const { createTargetBook } = require('./targets');
 const { createSpoolBrokerClient } = require('./broker/spool-client');
 const { windowsTaskLauncher } = require('./broker/win-task');
 const claimsLib = require('./claims');
+const reconcileLib = require('./reconcile');
+const fileOps = require('./broker/fileops');
 const evidenceLib = require('./evidence');
 const { createSpecialists, MAX_DELEGATIONS } = require('./specialists');
 const { evaluateSkill, validateCases } = require('./skill-eval');
@@ -98,17 +100,27 @@ const spec = {
         // M3.9: fileWrite.brokerMode 'process' (M3.8: child of the agent, same Windows user, development) or 'spool' (design B: scheduled task as a dedicated
         // account). requireDedicatedIdentity: true refuses every mode that cannot prove a dedicated identity, so there is no same-user fallback.
         const direct = fwCfg.developmentDirect === true;
+        // M3.15: an installation key that makes this agent's temporary file names recognisable later (see broker/fileops.js reconcileTemps); never sent to the model or over HTTP
+        const tempKeyFile = path.join(rt.home, 'file-broker-temp-key');
+        let tempKey = ''; try { tempKey = require('fs').readFileSync(tempKeyFile, 'utf8').trim(); } catch (_) { /* created below */ }
+        if (tempKey.length < 32) { tempKey = require('crypto').randomBytes(32).toString('hex'); try { require('fs').writeFileSync(tempKeyFile, tempKey, { mode: 0o600 }); } catch (_) { tempKey = ''; } }
         const bmode = fwCfg.brokerMode === 'spool' ? 'spool' : 'process';
         let broker = null;
         if (!direct && bmode === 'spool') {
           const sb = fwCfg.broker || {};
           const win = !sb.startTask ? windowsTaskLauncher({ taskName: sb.taskName, account: sb.account }) : null;
           broker = createSpoolBrokerClient(Object.assign({ deadlineMs: fwCfg.deadlineMs, requireDedicatedIdentity: fwCfg.requireDedicatedIdentity === true }, win ? { startTask: win.startTask, stopTask: win.stopTask, identityCheck: win.identityCheck } : {}, sb));
-        } else if (!direct) broker = createBrokerClient(Object.assign({ workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
+        } else if (!direct) broker = createBrokerClient(Object.assign({ tempKey, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, deadlineMs: fwCfg.deadlineMs }, fwCfg.broker || {}));
         rt.extra.broker = broker;
         // M3.10 targetMode 'ids': the model may only name target identifiers the application derived from files the USER named in this conversation (targets.js)
         const tgt = fwCfg.targetMode === 'ids' ? createTargetBook({ workspace: ws.real, extensions: fwCfg.extensions, ttlMs: fwCfg.targetTtlMs, canon: canonPath, identity: () => ({ user: rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().user : null, agent: spec.name }), policyDigest: () => { try { return require('crypto').createHash('sha256').update(stable(rt.extra.authz.view())).digest('hex'); } catch (_) { return 'none'; } }, grants: () => { try { return rt.extra.authz && rt.extra.authz.valid ? rt.extra.authz.view().targetGrants : []; } catch (_) { return []; } }, userMessages: (sid) => { try { return rt.store.loadMessages(sid).filter((m) => m.role === 'user' && !m.runtime).map((m) => ({ content: String(m.content || ''), origin: m.origin || null })); } catch (_) { return []; } } }) : null;
-        const fwTools = createFileWriteTools({ targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, allowBatch: fwCfg.allowBatch === true, maxBatchFiles: fwCfg.maxBatchFiles, maxBatchBytes: fwCfg.maxBatchBytes, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
+        rt.extra.reconcileFiles = async (args) => { // -> the temp-file report; dry run unless apply is true
+          const a = { dryRun: !(args && args.apply === true), ageMs: args && args.ageMs };
+          if (broker && typeof broker.reconcile === 'function') return broker.reconcile(a);
+          if (broker) return { unsupported: true, reason: 'this broker mode cannot reconcile temporary files from here' };
+          return fileOps.reconcileTemps({ workspace: ws.real, tempKey, ageMs: a.ageMs, dryRun: a.dryRun, maxBytes: fwCfg.maxBytes });
+        };
+        const fwTools = createFileWriteTools({ tempKey, targetMode: tgt ? 'ids' : 'paths', targets: tgt, workspace: ws.real, maxBytes: fwCfg.maxBytes, extensions: fwCfg.extensions, allowOverwrite: fwCfg.allowOverwrite === true, allowBatch: fwCfg.allowBatch === true, maxBatchFiles: fwCfg.maxBatchFiles, maxBatchBytes: fwCfg.maxBatchBytes, deadlineMs: fwCfg.deadlineMs, hooks: fwCfg.__testHooks, broker, developmentDirect: direct });
         for (const t of fwTools) reg.define(t);
         rt.extra.targetBook = tgt && fwCfg.announceTargets !== false ? tgt : null; // M3.10: tell the model, each run, which identifiers exist (a small model does not reliably call a lookup tool)
         rt.extra.fileWrite = { enabled: true, workspace: ws.real, tools: fwTools.map((t) => t.name), maxBytes: fwCfg.maxBytes || 65536 };
@@ -201,13 +213,18 @@ const spec = {
   async onStart(rt) {
     rt.extra.memory.ensureVectors().catch(() => {});
     // start the broker now so a broken installation is visible at startup; a failure does not disable the agent, it makes every write fail (never fall back)
+    // M3.15: close receipts the last process left open (compare with the disk), then remove this installation's own orphaned temp files (aged, verified, bounded; see reconcile.js, fileops.reconcileTemps)
+    try { const rr = reconcileLib.reconcileReceipts(rt.extra.ledger); if (rr.length) rt.logger && rt.logger.warn && rt.logger.warn('closed ' + rr.length + ' file receipt(s) left open by a restart', { outcomes: rr.map((x) => x.rid + ':' + x.outcomes.map((o) => o.state).join('/')).join(' ') }); rt.extra.reconciledReceipts = rr; } catch (_) { /* never blocks startup */ }
     if (rt.extra.broker) { try { await rt.extra.broker.start(); } catch (e) { rt.extra.fileWrite.brokerError = e.message; rt.logger && rt.logger.warn && rt.logger.warn('file broker unavailable: ' + e.message); } }
+    if (rt.extra.reconcileFiles && !(rt.extra.fileWrite && rt.extra.fileWrite.brokerError)) { try { const rep = await rt.extra.reconcileFiles({ apply: true }); rt.extra.tempReconcile = rep; if (rep && rep.removed && rep.removed.length) rt.logger && rt.logger.warn && rt.logger.warn('removed ' + rep.removed.length + ' orphaned temporary file(s) left by an earlier crash', { files: rep.removed.map((x) => x.path).join(', ').slice(0, 400) }); } catch (_) { /* recovery is best effort and never blocks startup */ } }
   },
   async onStop(rt) { if (rt.extra.broker) { try { await rt.extra.broker.stop(); } catch (_) { /* best effort */ } } },
   routes(rt, need) {
     const m = () => rt.extra.memory, sk = () => rt.extra.skills;
     return [
       { method: 'GET', path: '/v1/authz', handler: () => rt.extra.authz.view() },
+      // M3.15: owner-only. Lists (default, dry run) or removes (apply: true) this installation's own orphaned temporary files in the workspace; reports everything it kept and why.
+      { method: 'POST', path: '/v1/files/reconcile', owner: true, handler: async (c) => { if (!rt.extra.reconcileFiles) return { enabled: false, reason: 'file writing is not enabled' }; const rep = await rt.extra.reconcileFiles({ apply: c.body && c.body.apply === true, ageMs: c.body && c.body.ageMs }); rt.audit.record({ tool: 'files.reconcile', decision: 'allow', ok: true, dryRun: rep && rep.dryRun, removed: rep && rep.removed ? rep.removed.length : 0 }); return rep; } },
       { method: 'GET', path: '/v1/memory', handler: (c) => ({ items: m().list(c.query.status, c.query.namespace), namespaces: m().namespaces() }) },
       { method: 'GET', path: '/v1/memory/health', handler: () => m().health() },
       { method: 'GET', path: '/v1/memory/search', handler: async (c) => { need(typeof c.query.q === 'string' && c.query.q, 'q is required'); const f = await m().search(c.query.q, { namespaces: (c.query.ns || DEFAULT_NS).split(','), limit: Number(c.query.limit) || 5 }); return { results: f.results.map((r) => ({ id: r.item.id, text: r.item.text, namespace: r.item.namespace, score: r.score, via: r.via })), abstained: f.abstained, degraded: f.degraded }; } },

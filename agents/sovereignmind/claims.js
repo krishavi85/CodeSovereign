@@ -107,9 +107,9 @@ function fileState(receipts) {
     if (Array.isArray(last.outcomes)) for (const o of last.outcomes) items.push({ target: o.target, path: o.path, state: o.state });
     else if (last.state === 'failed' || last.state === 'attempted' || last.state === 'completed' || last.state === 'unverified') items.push({ target: null, path: null, state: 'unknown' });
   }
-  // an earlier batch's targets that were verified stay verified (the file is on disk) unless the latest batch says otherwise
+  // targets that earlier batches, or single-file writes reconciled after a restart, left verified stay verified (the file is on disk) unless the latest batch says otherwise
   const seen = new Set(items.map((i) => String(i.path || i.target).toLowerCase()));
-  for (const r of batches.slice(0, -1)) if (Array.isArray(r.outcomes)) for (const o of r.outcomes) { const k = String(o.path || o.target).toLowerCase(); if (!seen.has(k) && o.state === 'verified') { seen.add(k); items.push({ target: o.target, path: o.path, state: 'verified', earlier: true }); } }
+  for (const r of (receipts || []).filter((x) => x !== last && Array.isArray(x.outcomes))) for (const o of r.outcomes) { const k = String(o.path || o.target).toLowerCase(); if (!seen.has(k) && o.state === 'verified') { seen.add(k); items.push({ target: o.target, path: o.path, state: 'verified', earlier: true }); } }
   return { items, unresolved: items.filter((i) => i.state !== 'verified'), has: items.length > 0, verified: items.filter((i) => i.state === 'verified') };
 }
 const norm = (p) => String(p || '').split(String.fromCharCode(92)).join('/').toLowerCase();

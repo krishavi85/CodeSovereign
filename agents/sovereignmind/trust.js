@@ -186,7 +186,7 @@ function createGuard(o) {
           let a = rawArgs; if (typeof a === 'string') { try { a = JSON.parse(a); } catch (_) { a = {}; } }
           let rcp = null;
           const mark = (st, extra) => { if (rcp && ledger) { try { ledger.update(rcp, st, extra); } catch (_) { /* the ledger failing must not run an action; see below */ } } };
-          if (priv && ledger) { rcp = ledger.begin({ sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, tool: name, effect: effectOf(tool), perm: tool.perm, args: a }); }
+          if (priv && ledger) { let exp; try { exp = typeof tool.expected === 'function' ? tool.expected(a, ctx) : undefined; } catch (_) { exp = undefined; } rcp = ledger.begin({ sessionId: ctx && ctx.sessionId, runId: ctx && ctx.runId, tool: name, effect: effectOf(tool), perm: tool.perm, args: a, expected: exp }); }
           if (priv && !(ctx && ctx.permissions)) { rec({ decision: 'deny', ok: false, reason: 'no permission policy in context' }); mark('denied', { reason: 'no permission policy in context' }); return { ok: false, denied: true, text: 'Denied: no permission policy is available, so "' + name + '" cannot run.' }; }
           let dec = null, appr = null; // appr: how this exact operation was approved (handed to the tool so it can refuse to run unattended)
           if (priv && authz) {

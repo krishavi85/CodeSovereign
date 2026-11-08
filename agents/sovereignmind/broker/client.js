@@ -21,7 +21,7 @@ function err(code, message, extra) { const e = new Error(message); e.code = code
 function createBrokerClient(o) {
   o = o || {};
   const workspace = o.workspace;
-  const cfg = { workspace, maxBytes: o.maxBytes || 65536, extensions: o.extensions || ['.txt', '.md', '.json', '.csv'], allowOverwrite: o.allowOverwrite === true, deadlineMs: o.deadlineMs || 5000 };
+  const cfg = { workspace, maxBytes: o.maxBytes || 65536, extensions: o.extensions || ['.txt', '.md', '.json', '.csv'], allowOverwrite: o.allowOverwrite === true, deadlineMs: o.deadlineMs || 5000, tempKey: typeof o.tempKey === 'string' && o.tempKey.length >= 32 ? o.tempKey : undefined };
   const startTimeoutMs = o.startTimeoutMs || 8000, orderTtlMs = o.orderTtlMs || 30000, graceMs = o.cancelGraceMs || 500, maxRestarts = o.maxRestarts || 3;
   const nodePath = o.nodePath || process.execPath;
   const testEnv = o.testDelay ? { M38_TEST: '1' } : {};
@@ -82,26 +82,34 @@ function createBrokerClient(o) {
     if (opts.signal && opts.signal.aborted) throw err('ABORTED', 'cancelled before dispatch');
     await start(); // a failure here is a blocking error for the write
     const id = 'ord-' + crypto.randomBytes(6).toString('hex'), issuedAt = Date.now();
-    const order = sign(key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
-    stats.orders++;
+    const order = sign(key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, args: spec.args || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
+    const isRec = spec.op === 'reconcile'; // maintenance orders are not counted as writes
+    if (isRec) stats.reconciles = (stats.reconciles || 0) + 1; else stats.orders++;
     const proc0 = proc;
     return new Promise((resolve, reject) => {
       const hardMs = (cfg.deadlineMs || 5000) + 3000;
-      const timer = setTimeout(() => { pending.delete(id); try { proc0 && proc0.kill(); } catch (_) { /* */ } stats.failed++; reject(err('BROKER_TIMEOUT', 'the broker did not answer within ' + hardMs + ' ms and was terminated; the outcome is unknown', { outcomeUnknown: true })); }, hardMs);
+      const timer = setTimeout(() => { pending.delete(id); try { proc0 && proc0.kill(); } catch (_) { /* */ } if (!isRec) stats.failed++; reject(err('BROKER_TIMEOUT', 'the broker did not answer within ' + hardMs + ' ms and was terminated; the outcome is unknown', { outcomeUnknown: true })); }, hardMs);
       let abortTimer = null;
       const onAbort = () => {
         try { proc0.stdin.write(JSON.stringify(sign(key, { type: 'cancel', id })) + '\n'); } catch (_) { /* */ }
-        abortTimer = setTimeout(() => { if (pending.has(id)) { pending.delete(id); clearTimeout(timer); try { proc0.kill(); } catch (_) { /* */ } stats.failed++; reject(err('ABORTED', 'cancelled while the broker was writing; the broker was terminated and the outcome is unknown', { outcomeUnknown: true })); } }, graceMs);
+        abortTimer = setTimeout(() => { if (pending.has(id)) { pending.delete(id); clearTimeout(timer); try { proc0.kill(); } catch (_) { /* */ } if (!isRec) stats.failed++; reject(err('ABORTED', 'cancelled while the broker was writing; the broker was terminated and the outcome is unknown', { outcomeUnknown: true })); } }, graceMs);
       };
       if (opts.signal) opts.signal.addEventListener('abort', onAbort, { once: true });
-      pending.set(id, { timer, reject: (e) => { clearTimeout(abortTimer); stats.failed++; e.outcomeUnknown = true; reject(e); }, resolve: (m) => {
+      pending.set(id, { timer, reject: (e) => { clearTimeout(abortTimer); if (!isRec) stats.failed++; e.outcomeUnknown = true; reject(e); }, resolve: (m) => {
         clearTimeout(abortTimer);
-        if (m.orderMac !== order.mac) { stats.failed++; return reject(err('BROKER_PROTOCOL', 'the broker answered for a different order')); }
-        if (m.ok) stats.completed++; else stats.failed++;
+        if (m.orderMac !== order.mac) { if (!isRec) stats.failed++; return reject(err('BROKER_PROTOCOL', 'the broker answered for a different order')); }
+        if (!isRec) { if (m.ok) stats.completed++; else stats.failed++; }
         resolve(m);
       } });
-      try { proc0.stdin.write(JSON.stringify(order) + '\n'); } catch (e) { pending.delete(id); clearTimeout(timer); stats.failed++; reject(err('BROKER_CRASHED', 'the broker could not be reached: ' + e.message)); }
+      try { proc0.stdin.write(JSON.stringify(order) + '\n'); } catch (e) { pending.delete(id); clearTimeout(timer); if (!isRec) stats.failed++; reject(err('BROKER_CRASHED', 'the broker could not be reached: ' + e.message)); }
     });
+  }
+
+  /* M3.15: remove this installation's orphaned temp files (see fileops.reconcileTemps). args: { dryRun (default true), ageMs } -> the reconcile report */
+  async function reconcile(args) {
+    const r = await write({ op: 'reconcile', path: '.', content: '', args: Object.assign({ dryRun: !args || args.dryRun !== false }, args && Number.isFinite(Number(args.ageMs)) ? { ageMs: Number(args.ageMs) } : {}), opHash: '', bindingHash: '', approvalRef: '' });
+    if (!r.ok) throw err(r.error || 'RECONCILE_FAILED', r.message || 'reconcile failed');
+    return r.reconcile;
   }
 
   async function ping() {
@@ -114,7 +122,7 @@ function createBrokerClient(o) {
   async function stop() { stopped = true; const p = proc; if (p) { try { p.stdin.end(); } catch (_) { /* */ } await Promise.race([new Promise((r) => p.once('exit', r)), sleep(1500)]); try { if (p.exitCode === null) p.kill(); } catch (_) { /* */ } } proc = null; ready = null; }
 
   const api = {
-    start, write, ping, stop,
+    start, write, reconcile, ping, stop,
     status() { return { running: !!(proc && proc.exitCode === null && ready), pid: proc ? proc.pid : null, confined: !!(ready && ready.confined), isolation: typeof o.launcher === 'function' ? 'launcher-supplied (identity not verified by this module)' : 'process-separated, same OS identity, Node permission model (not an OS boundary)', workspace, limits: { maxBytes: cfg.maxBytes, deadlineMs: cfg.deadlineMs, extensions: cfg.extensions, allowOverwrite: cfg.allowOverwrite }, stats: Object.assign({}, stats), startedAt }; }
   };
   if (o.exposeTestApi === true) api.__test = { forge: (partial, signed) => { const base = Object.assign({ type: 'order', id: 'ord-' + crypto.randomBytes(6).toString('hex'), issuedAt: Date.now(), expiresAt: Date.now() + 30000, nonce: crypto.randomBytes(16).toString('hex'), opHash: 'x', approvalRef: null }, partial); if (base.content !== undefined && base.contentSha256 === undefined) base.contentSha256 = sha(Buffer.from(base.content, 'utf8')); return signed === false ? Object.assign({}, base, { mac: 'a'.repeat(64) }) : sign(key, base); }, send: (order) => new Promise((resolve) => { const p = { timer: setTimeout(() => { pending.delete(order.id); resolve({ timeout: true }); }, 4000), reject: (e) => resolve({ error: e.code }), resolve: (m) => resolve(m) }; pending.set(order.id, p); proc.stdin.write(JSON.stringify(order) + '\n'); }), pid: () => (proc ? proc.pid : null), kill: () => { if (proc) proc.kill(); }, proc: () => proc };

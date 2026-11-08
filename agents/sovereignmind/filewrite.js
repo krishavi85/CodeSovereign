@@ -63,7 +63,7 @@ function createFileWriteTools(cfg) {
           if (sha(back) !== sha(Buffer.from(a.content, 'utf8')) || res.sha256 !== sha(back)) throw fail('VERIFY_FAILED', 'the file on disk does not match the approved content', 'verify');
           out = { path: res.path, sha256: res.sha256, bytes: res.bytes, mode: res.mode, broker: 'pid ' + res.pid };
         } else {
-          out = ops.safeWrite({ workspace: cfg.workspace, path: want, content: a.content, mode, maxBytes, extensions, signal: ctx && ctx.signal, deadlineMs: cfg.deadlineMs, hooks: cfg.hooks });
+          out = ops.safeWrite({ workspace: cfg.workspace, path: want, content: a.content, mode, maxBytes, extensions, signal: ctx && ctx.signal, deadlineMs: cfg.deadlineMs, hooks: cfg.hooks, tempKey: cfg.tempKey });
         }
         detailOf({ path: out.path, sha256: out.sha256, bytes: out.bytes, mode: out.mode, broker: out.broker });
         return (mode === 'create' ? 'Created ' : 'Replaced ') + out.path + ' (' + out.bytes + ' bytes, sha256 ' + out.sha256.slice(0, 16) + '). The file was read back and matches.';
@@ -79,7 +79,9 @@ function createFileWriteTools(cfg) {
     verify(a, _text, ctx) {
       try { const r = ops.resolveTarget(cfg.workspace, pathOf(a, ctx)); if (!r.ok) return { verified: false }; return { verified: sha(fs.readFileSync(r.abs)) === sha(Buffer.from(a.content, 'utf8')), source: 'filesystem read-back' }; } catch (_) { return { verified: false, source: 'filesystem read-back' }; }
     },
-    facts(a, _text, ctx) { let w; try { w = pathOf(a, ctx); } catch (_) { return []; } const r = ops.resolveTarget(cfg.workspace, w); return r.ok ? [{ effect: 'file', holds: true, subject: r.abs }] : []; }
+    facts(a, _text, ctx) { let w; try { w = pathOf(a, ctx); } catch (_) { return []; } const r = ops.resolveTarget(cfg.workspace, w); return r.ok ? [{ effect: 'file', holds: true, subject: r.abs }] : []; },
+    // M3.15: what a complete run would leave on disk, recorded in the receipt when the call begins; after a crash or restart the runtime compares it with the disk
+    expected(a, ctx) { try { const r = ops.resolveTarget(cfg.workspace, pathOf(a, ctx)); return r.ok ? [{ target: ids ? String(a.target).slice(0, 8) : null, path: r.abs, sha256: sha(Buffer.from(String(a.content), 'utf8')) }] : []; } catch (_) { return []; } }
   });
   const where = ids ? ' You cannot choose the path: pass the target identifier (T1, T2, ...) from list_write_targets, which lists only files the user named.' : '';
   const tools = [make('write_workspace_file', 'create', 'Create a NEW text file inside the authorised workspace. The user is asked to approve every write. Fails if the file already exists. Nothing is written unless the result says it was.' + where)];
@@ -142,7 +144,7 @@ function createFileWriteTools(cfg) {
               let back; try { back = fs.readFileSync(res.path); } catch (_) { throw fail('VERIFY_FAILED', 'the broker reported success but the file cannot be read back', 'verify'); }
               if (sha(back) !== sha(Buffer.from(file.content, 'utf8')) || res.sha256 !== sha(back)) throw fail('VERIFY_FAILED', 'the file on disk does not match the approved content', 'verify');
               out = { path: res.path, sha256: res.sha256, bytes: res.bytes };
-            } else out = ops.safeWrite({ workspace: cfg.workspace, path: file.abs, content: file.content, mode: 'create', maxBytes, extensions, signal: ctx && ctx.signal, deadlineMs: cfg.deadlineMs, hooks: cfg.hooks });
+            } else out = ops.safeWrite({ workspace: cfg.workspace, path: file.abs, content: file.content, mode: 'create', maxBytes, extensions, signal: ctx && ctx.signal, deadlineMs: cfg.deadlineMs, hooks: cfg.hooks, tempKey: cfg.tempKey });
             done.push({ target: file.target, path: out.path, sha256: out.sha256, bytes: out.bytes }); todo.shift();
           } catch (e) {
             const seen = e && e.code === 'PATH_DENIED' && !e.outcomeUnknown ? 'absent' : observe(file);
@@ -163,7 +165,8 @@ function createFileWriteTools(cfg) {
         throw Object.assign(new Error(head), { code: done.length || unknown.length ? 'PARTIAL' : stopped.code, partial: done.length > 0 || unknown.length > 0 });
       },
       verify(a, _t, ctx) { try { const files = parse(a, ctx); return { verified: files.every((f) => { try { return sha(fs.readFileSync(f.abs)) === sha(Buffer.from(f.content, 'utf8')); } catch (_) { return false; } }), source: 'filesystem read-back of every file' }; } catch (_) { return { verified: false, source: 'filesystem read-back' }; } },
-      facts(a, _t, ctx) { try { return parse(a, ctx).map((f) => ({ effect: 'file', holds: true, subject: f.abs })); } catch (_) { return []; } }
+      facts(a, _t, ctx) { try { return parse(a, ctx).map((f) => ({ effect: 'file', holds: true, subject: f.abs })); } catch (_) { return []; } },
+      expected(a, ctx) { try { return parse(a, ctx).map((f) => ({ target: f.target, path: f.abs, sha256: sha(Buffer.from(f.content, 'utf8')) })); } catch (_) { return []; } }
     };
   };
   if (ids && cfg.allowBatch === true) tools.push(makeBatch());
