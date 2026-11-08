@@ -1,0 +1,11 @@
+pin opened, fd 3
+second open of the pin: blocked EBUSY
+other process: rename C, B, A => C blocked EPERM | B blocked EPERM | A blocked EPERM
+other process: rm -rf C => blocked EPERM
+other process: rm -rf A (whole chain) => blocked EPERM
+other process: delete the pin => blocked EBUSY
+other process: swap C for a junction (rename away, then junction) => blocked EPERM
+other process: replace C by delete+junction via cmd rmdir /s => rmdir exit 0 C:\Users\krish\AppData\Local\Temp\pin2-rZfQBV\A\B\C\.pin - The process cannot access the file becaus | C still real dir: true
+writing and hard-linking in the pinned folder works: data
+realpath of the pin is where we expect: true
+after release: rename C => ALLOWED
