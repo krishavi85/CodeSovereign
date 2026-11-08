@@ -84,7 +84,7 @@ function createSpoolBrokerClient(o) {
       await start();
       const id = 'ord-' + crypto.randomBytes(6).toString('hex'), issuedAt = Date.now();
       const order = build(spec, id, issuedAt);
-      stats.orders++;
+      if (spec.op === 'reconcile') stats.reconciles = (stats.reconciles || 0) + 1; else stats.orders++; // maintenance orders are not counted as writes
       atomic(p('in', id + '.json'), order);
       try { return await waitResult(id, order, opts, deadlineHintMs + 3000); }
       catch (e) {
@@ -96,7 +96,7 @@ function createSpoolBrokerClient(o) {
   }
 
   function build(spec, id, issuedAt) {
-    return sign(session.key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
+    return sign(session.key, { type: 'order', id, op: spec.op, path: spec.path, content: spec.content, contentSha256: sha(Buffer.from(spec.content, 'utf8')), args: spec.args && typeof spec.args === 'object' ? spec.args : null, opHash: String(spec.opHash || ''), bindingHash: String(spec.bindingHash || ''), approvalRef: spec.approvalRef || null, issuedAt, expiresAt: issuedAt + orderTtlMs, nonce: crypto.randomBytes(16).toString('hex') });
   }
 
   function waitResult(id, order, opts, hardMs) {
@@ -135,8 +135,15 @@ function createSpoolBrokerClient(o) {
     ready = null;
   }
 
+  /* M3.15 follow-up: remove this installation's orphaned temp files through the broker (same order path as a write; limits and the temp key come from the broker's administrator-owned config, never from the order). args: { dryRun (default true), ageMs } */
+  async function reconcile(args) {
+    const r = await write({ op: 'reconcile', path: '.', content: '', args: Object.assign({ dryRun: !args || args.dryRun !== false }, args && Number.isFinite(Number(args.ageMs)) ? { ageMs: Number(args.ageMs) } : {}), opHash: '', bindingHash: '', approvalRef: '' });
+    if (!r.ok) throw err(r.error || 'RECONCILE_FAILED', r.message || 'reconcile failed');
+    return r.reconcile;
+  }
+
   const api = {
-    start, write, ping, stop,
+    start, write, reconcile, ping, stop,
     status() { const s = session ? status() : null; return { running: !!(s && fresh(s)), pid: s ? s.pid : null, confined: !!(s && s.confined), isolation: o.requireDedicatedIdentity === true ? 'dedicated identity required (spool mode)' : (o.isolationLabel || 'spool mode; identity not verified by this module'), workspace: s ? s.workspace : null, limits: s ? s.limits : null, stats: Object.assign({}, stats), startedAt: s ? s.startedAt : null }; }
   };
   if (o.exposeTestApi === true) api.__test = { forge: (partial, signed) => { const base = Object.assign({ type: 'order', id: 'ord-' + crypto.randomBytes(6).toString('hex'), issuedAt: Date.now(), expiresAt: Date.now() + 30000, nonce: crypto.randomBytes(16).toString('hex'), opHash: 'x', approvalRef: null }, partial); if (base.content !== undefined && base.contentSha256 === undefined) base.contentSha256 = sha(Buffer.from(base.content, 'utf8')); return signed === false ? Object.assign({}, base, { mac: 'a'.repeat(64) }) : sign(session.key, base); }, send: (order) => { atomic(p('in', order.id + '.json'), order); return waitResult(order.id, order, {}, 6000).catch((e) => ({ error: e.code })); }, spool: () => spool, session: () => session };

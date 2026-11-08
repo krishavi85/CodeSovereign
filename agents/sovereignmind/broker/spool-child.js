@@ -27,7 +27,7 @@ const parentOf = (p) => path.dirname(p);
 // confinement self-check: writable in the two folders, not above them
 if (!process.permission.has('fs.write', path.join(wsReal, 'x')) || !process.permission.has('fs.write', path.join(spoolReal, 'x'))) die('workspace or spool is not writable under the permission model');
 if (process.permission.has('fs.write', path.join(parentOf(wsReal), 'outside-probe')) || process.permission.has('fs.write', path.join(parentOf(spoolReal), 'outside-probe'))) die('write access reaches outside the workspace or spool');
-const limits = { workspaceReal: wsReal, maxBytes: cfg.maxBytes || 65536, extensions: cfg.extensions || ['.txt', '.md', '.json', '.csv'], allowOverwrite: cfg.allowOverwrite === true, deadlineMs: cfg.deadlineMs || 5000 };
+const limits = { workspaceReal: wsReal, maxBytes: cfg.maxBytes || 65536, extensions: cfg.extensions || ['.txt', '.md', '.json', '.csv'], allowOverwrite: cfg.allowOverwrite === true, deadlineMs: cfg.deadlineMs || 5000, tempKey: typeof cfg.tempKey === 'string' && cfg.tempKey.length >= 32 ? cfg.tempKey : undefined }; // tempKey: administrator-owned config only; without it temp files are untagged and reconcile reports but removes nothing
 const TEST = process.env.M38_TEST === '1';
 if (TEST && cfg.testDelay) limits.testDelay = cfg.testDelay;
 

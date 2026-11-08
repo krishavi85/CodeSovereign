@@ -90,8 +90,12 @@ async function startPanel(opts) {
   if (typeof opts.approverSecret !== 'string' || opts.approverSecret.length < 32) throw new Error('the approver secret (at least 32 characters) is required');
   if (typeof opts.audience !== 'string' || !opts.audience) throw new Error('the name of the agent this panel serves (audience) is required');
   const csrf = crypto.randomBytes(24).toString('hex');
-  const launch = crypto.randomBytes(24).toString('hex'); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
+  // M3.15 follow-up: the launch secret is ONE-TIME. The first successful exchange spends it; a second use (a reload, a replayed link, a process that saw the address) is refused. newLaunch() issues a fresh one.
+  let launch = crypto.randomBytes(24).toString('hex'); // printed to the person who starts the panel, carried in the URL fragment; a process that merely connects to the port does not have it
   let sessionFails = [];
+  // M3.15 follow-up: every /api/ call is rate limited, so a holder of the page token cannot fill the agent's replay table (each call makes 1-2 signed requests) and stall approvals
+  const rate = { stamps: [], limit: opts.rateLimitPerMin > 0 ? opts.rateLimitPerMin : 120 };
+  const rateOk = (t) => { rate.stamps = rate.stamps.filter((x) => t - x < 60000); if (rate.stamps.length >= rate.limit) return false; rate.stamps.push(t); return true; };
   let boundPort = 0;
   const agent = async (method, p, body) => {
     const raw = body ? JSON.stringify(body) : '';
@@ -118,11 +122,13 @@ async function startPanel(opts) {
         return send(res, 200, PAGE(nonce), 'text/html; charset=utf-8', { 'content-security-policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
       }
       if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+      if (!rateOk(clock())) return send(res, 429, { error: 'too many requests; wait a moment' }, null, { 'retry-after': '10' });
       if (req.method === 'POST' && url.pathname === '/api/session') {
         const t = clock(); sessionFails = sessionFails.filter((x) => t - x < 60000);
         if (sessionFails.length >= 10) return send(res, 429, { error: 'too many attempts; wait a minute' });
-        const b = await readBody(req); const g = Buffer.from(String(b && b.launch || '')), w = Buffer.from(launch);
-        if (g.length !== w.length || !crypto.timingSafeEqual(g, w)) { sessionFails.push(t); return send(res, 401, { error: 'launch link refused' }); }
+        const b = await readBody(req); const g = Buffer.from(String(b && b.launch || '')), w = Buffer.from(launch || '');
+        if (!launch || g.length !== w.length || !crypto.timingSafeEqual(g, w)) { sessionFails.push(t); return send(res, 401, { error: launch ? 'launch link refused' : 'launch link refused or already used; start the panel again for a new one' }); }
+        launch = null; // spent
         return send(res, 200, { token: csrf });
       }
       const given = Buffer.from(String(req.headers['x-panel-token'] || '')), want = Buffer.from(csrf);
@@ -156,7 +162,7 @@ async function startPanel(opts) {
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(opts.port || 0, '127.0.0.1', resolve); });
   boundPort = server.address().port;
-  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', launchUrl: 'http://127.0.0.1:' + boundPort + '/#' + launch, token: csrf, close: () => new Promise((r) => server.close(() => r())) };
+  return { port: boundPort, url: 'http://127.0.0.1:' + boundPort + '/', launchUrl: 'http://127.0.0.1:' + boundPort + '/#' + launch, newLaunch: () => { launch = crypto.randomBytes(24).toString('hex'); return 'http://127.0.0.1:' + boundPort + '/#' + launch; }, token: csrf, close: () => new Promise((r) => server.close(() => r())) };
 }
 
 module.exports = { startPanel, present, consequences };

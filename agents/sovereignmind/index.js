@@ -193,6 +193,7 @@ const spec = {
         const r = await origRun(o);
         try {
           if (r && r.status === 'done' && typeof r.text === 'string' && o && o.sessionId) {
+            { const clean = claimsLib.stripRuntimeNotes(r.text); if (clean !== r.text) { r.textModel = r.text; r.text = clean; rt.audit.record({ tool: 'claims.lookalike_removed', decision: 'allow', ok: true, sessionId: o.sessionId, runId: r.runId }); } } // M3.15: the runtime's own notes are added below, never taken from the model
             const items = claimsLib.verifyClaims(claimsLib.detectClaims(r.text), ledger.forSession(o.sessionId), ledger.factsFor(o.sessionId));
             const q = claimsLib.qualify(r.text, items);
             // M3.15: independent of whether the wording was recognised as a claim, an unfinished batch in this run is stated by the runtime from its receipts

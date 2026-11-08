@@ -151,13 +151,22 @@ function judgeFileClaim(phrase, fst) {
 }
 /* the runtime's own statement of what the batch receipts show, appended when this run's batch is not fully verified, whether or not the model's wording was recognised as a claim */
 const COMPLETIONISH = /(?:^|[^\p{L}])(?:done|saved?|created?|written|wrote|complete[d]?|finished|ready|in place|on disk|exist(?:s|ed)?|all set|listo|fertig|terminé|hecho|gespeichert|enregistré|guardado)(?![\p{L}])|\u2713|\u2705/iu;
+/* M3.15 follow-up: only the runtime writes these notes, and only after the model has finished. A line in the model's own text that imitates one is removed (compared after Unicode normalisation,
+ * zero-width characters and case are ignored, so spacing tricks do not hide it) and replaced by a plain marker; it can neither pass as the runtime's statement nor stop the real one being added. */
+const LOOKALIKE = /runtime\s+receipt\W{0,3}\s*written\s+by\s+the\s+runtime|verification\s+note\s+added\s+by\s+the\s+runtime|written\s+by\s+the\s+runtime\s+from\s+the\s+file\s+operation\s+log/;
+const foldNote = (s) => String(s).normalize('NFKC').replace(/[\u200b-\u200f\u2060\u00ad\ufeff]/g, '').toLowerCase();
+function stripRuntimeNotes(text) {
+  if (typeof text !== 'string') return text;
+  let hit = false;
+  const out = text.split(/\r?\n/).map((l) => { if (LOOKALIKE.test(foldNote(l))) { hit = true; return '[removed by the runtime: text that imitated a runtime note]'; } return l; }).join('\n');
+  return hit ? out : text;
+}
 function receiptBlock(receipts, runId, answer) {
   const sessionWide = typeof answer === 'string' && COMPLETIONISH.test(answer); // a later turn that sounds finished is judged against the session's batch, not only this run's
   const mine = (receipts || []).filter((r) => r.tool === BATCH_TOOL && (sessionWide || !runId || r.runId === runId));
   if (!mine.length) return null;
   const fst = fileState(sessionWide ? receipts : mine);
   if (!fst.has || !fst.unresolved.length) return null;
-  if (answer && answer.indexOf('[Runtime receipt, written by the runtime') >= 0) return null;
   return '[Runtime receipt, written by the runtime from the file operation log and not by the model: this request is NOT complete. ' + describeState(fst) + '. Check the workspace before relying on any statement above that says otherwise.]';
 }
 
@@ -176,4 +185,4 @@ function qualify(text, items) {
   return { text: String(text).replace(/\s+$/, '') + '\n\n' + note, qualified: true, items, note };
 }
 
-module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, EFFECTS };
+module.exports = { detectClaims, verifyClaims, qualify, receiptBlock, fileState, stripRuntimeNotes, EFFECTS };

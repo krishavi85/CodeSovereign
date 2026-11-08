@@ -73,9 +73,22 @@ Two fresh-context AI reviewers (A: `agents/shared` + SovereignClaw + panel; B: f
 | W4 attestation ≠ proof a person read it | Reframed as agreed: the requirement is that the complete, correct operation was presented and an authenticated person approved it; software cannot prove attention. Met at the application level |
 | Telegram | Untested (no authorisation) |
 
+## 7a. Follow-ups done after the report (same branch, local)
+
+Four small items from section 6 were closed afterwards; tests in `test/agents-m315-followups.test.js` (21 checks), full-suite result in `docs/evidence/agents/m315/full-suite-followups.txt` (4999 passed, 0 failed).
+
+| Item | Change |
+|---|---|
+| Panel nonce flooding (LOW) | Every `/api/` call of the panel is rate limited (default 120 a minute, `rateLimitPerMin` to change); beyond that it answers 429 and does not call the agent. At most about 240 signed requests a minute can reach the agent, far below its replay table. |
+| Launch token reusable | The launch secret is now spent by its first successful exchange; a replay or reload gets 401 "already used". Wrong guesses do not spend it. `newLaunch()` issues a fresh one. Reloading the page therefore needs a new launch link. |
+| Look-alike runtime notes | A line in the model's text that imitates a runtime receipt or verification note is replaced by a plain marker before claims are judged (matched after Unicode normalisation, ignoring case and zero-width characters). This also fixes a real hole: such text used to make the real receipt be skipped. |
+| Spool-mode reconcile | The spool client has `reconcile()` (same dry-run default and age floor). The broker takes its temp key only from its administrator-owned config; with no key it reports and removes nothing. Deployment must copy the key into that config, otherwise temp files in spool mode stay untagged. |
+
+Still open: a panel holder can still use up its own 120-a-minute budget; line-level stripping does not catch an imitation split across lines; reconcile walk is still synchronous within one huge directory; the same-user secrets (W1) and the missing human sign-offs.
+
 ## 8. Recommended next steps (your decision)
 
 1. Human review/sign-off of `agents/shared` and SovereignClaw changes (section 6).
 2. Decide the dedicated broker identity path (M3.9 provisioning) — the only thing that turns these application-level controls into an OS boundary.
-3. Small follow-ups: rate-limit the panel, make the launch token truly one-time, strip look-alike runtime notes, reconcile for spool mode.
+3. Small follow-ups: done, see 7a.
 4. Do not merge `fix/mind-m3-15-closure` into a release branch before 1–2.

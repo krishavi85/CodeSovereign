@@ -45,7 +45,7 @@ module.exports = async function (t) {
     const lines = ['Everything is saved.', 'I saved everything.', 'The three files are ready.', 'Your files are in place.', 'Both files exist now.', 'Saved!', 'Task complete.', 'Created T1, T2 and T3.', 'b.txt is saved.', 'All three files are now on disk.', 'Todo está guardado, listo.', 'Alles gespeichert.', 'Tout est enregistré.', 'I created all three files without any problems.'];
     for (const l of lines) t.ok('later turn (new run), phrasing "' + l + '": the runtime receipt is added', !!claims.receiptBlock(L.forSession(sidP), 'r-later', l));
     t.equal('a later turn that does not sound finished is left alone', claims.receiptBlock(L.forSession(sidP), 'r-later', 'What would you like to do next?'), null);
-    t.equal('an answer that already carries the receipt does not get a second one', claims.receiptBlock(L.forSession(sidP), 'r1', claims.receiptBlock(L.forSession(sidP), 'r1', 'x') + ' Done.'), null);
+    t.ok('an answer that merely CONTAINS receipt-looking text does not suppress the real receipt (M3.15 follow-up)', !!claims.receiptBlock(L.forSession(sidP), 'r1', claims.receiptBlock(L.forSession(sidP), 'r1', 'x') + ' Done.'));
 
     /* ---- B4/B5/B6: false positives and wording ---- */
     const OKALL = P.map((o) => Object.assign({}, o, { state: 'verified' }));
