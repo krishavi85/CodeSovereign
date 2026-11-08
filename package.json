@@ -52,9 +52,14 @@
     "files": [
       "electron/**/*",
       "dist/**/*",
+      "agents/shared/**/*",
+      "agents/sovereignmind/**/*",
+      "agents/sovereignclaw/**/*",
       "package.json",
       "!**/*.map",
-      "!dist/_init_*.sql"
+      "!dist/_init_*.sql",
+      "!agents/**/eval-data/**",
+      "!agents/**/*.ps1"
     ],
     "asarUnpack": [
       "**/node_modules/node-pty/**/*"

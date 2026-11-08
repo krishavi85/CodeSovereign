@@ -8,7 +8,7 @@
  *     bridge defined in preload.js; every path is validated against the open
  *     workspace in main.
  */
-const { app, BrowserWindow, ipcMain, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, utilityProcess } = require('electron');
 const path = require('path');
 const fsp = require('fs/promises');
 const crypto = require('crypto');
@@ -741,6 +741,22 @@ function registerIpc() {
      dialog first. ---- */
   const hermesStream = (s) => { if (win && !win.isDestroyed()) win.webContents.send('proc:data', { id: 'hermes', stream: 'stdout', data: s + '\n' }); };
   const hermesKey = (k) => (typeof k === 'string' && /^[A-Za-z0-9_.-]{8,200}$/.test(k) ? k : undefined);
+  /* ---- Sovereign agents (SovereignMind chat, SovereignClaw status): experimental, off until the user turns them on in Settings.
+     electron/lib/sovereign-manager.js starts the headless agents and bridges chat; no token, token path or home path is returned to the page,
+     and an answer is returned as { modelText, runtimeNotes } (never the legacy joined text). They run as the signed-in Windows user: this is not OS isolation. */
+  const sovereign = require('./lib/sovereign-manager').createManager({ baseHome: path.join(app.getPath('userData'), 'agents'), enabled: () => store.get('sovereignAgentsEnabled') === true,
+    launch: (bin, args, env) => { const c = utilityProcess.fork(bin, args, { env, stdio: 'ignore', serviceName: 'sovereign-agent' }); const h = { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } } }; c.on('exit', () => { h.exited = true; }); return h; } });
+  app.on('before-quit', () => sovereign.shutdown());
+  const sovName = (n) => (n === 'sovereignmind' || n === 'sovereignclaw' ? n : (() => { throw new Error('unknown agent'); })());
+  ipcMain.handle('sovereign:status', async (_e, n) => { try { return ok({ agent: await sovereign.status(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:setEnabled', async (_e, on) => { try { store.set('sovereignAgentsEnabled', on === true); return ok({ enabled: on === true }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:start', async (_e, n) => { try { return ok({ agent: await sovereign.start(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:stop', async (_e, n) => { try { return ok({ agent: await sovereign.stop(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:sessions', async (_e, n) => { try { return ok({ sessions: await sovereign.sessions(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:createSession', async (_e, n, title) => { try { return ok({ session: await sovereign.createSession(sovName(n), title) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:transcript', async (_e, n, id) => { try { return ok({ transcript: await sovereign.transcript(sovName(n), id) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:send', async (_e, n, id, text) => { try { return ok({ answer: await sovereign.send(sovName(n), id, text) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:cancel', async (_e, n, runId) => { try { await sovereign.cancel(sovName(n), runId); return ok(); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }
   });

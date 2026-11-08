@@ -130,6 +130,19 @@ contextBridge.exposeInMainWorld('desktop', {
     omniroute: (action) => invoke('ai:omniroute', action)
   },
 
+  // Experimental Sovereign agents. The page gets status, start/stop and a chat bridge; never a token or a path. Answers are { modelText, runtimeNotes[] }.
+  sovereign: {
+    status: (name) => invoke('sovereign:status', name),
+    setEnabled: (on) => invoke('sovereign:setEnabled', on === true),
+    start: (name) => invoke('sovereign:start', name),
+    stop: (name) => invoke('sovereign:stop', name),
+    sessions: (name) => invoke('sovereign:sessions', name),
+    createSession: (name, title) => invoke('sovereign:createSession', name, title),
+    transcript: (name, id) => invoke('sovereign:transcript', name, id),
+    send: (name, id, text) => invoke('sovereign:send', name, id, text),
+    cancel: (name, runId) => invoke('sovereign:cancel', name, runId)
+  },
+
   hermes: {
     getStatus: (key) => invoke('hermes:status', key),
     install: () => invoke('hermes:install'),
