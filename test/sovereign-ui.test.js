@@ -60,6 +60,7 @@ module.exports = async function (t) {
   t.ok('ui: when idle there is no Stop button', !/Stop generating/.test(on.__sovTest.chatHtml()));
   t.ok('ui: a cancelled run is shown as "Generation stopped." (an event line), not as an error', /status === 'cancelled'/.test(src) && /Generation stopped./.test(src));
   t.ok('ui: the open chat is remembered in storage inside try/catch and reopened only if it still exists on the agent', src.includes("localStorage.setItem('cs.sovereign.lastSession'") && src.includes('/* storage unavailable */') && src.includes('return x.id === last;'));
+  t.ok('ui wording: a stored "Cancelled" event reads "Generation stopped." like a live cancel, and a stopped agent says its chats load on Start', on.__sovTest.msgHtml({ role: 'event', text: 'Cancelled' }).includes('Generation stopped.') && /Start SovereignMind to see your chats/.test(stopped.__sovTest.chatHtml()) && /No chats yet/.test(on.__sovTest.chatHtml()));
   // approvals and receipts
   const ap = load({ sovereign: {} }); ap.__sovTest.st.enabled = true; ap.__sovTest.st.agents.sovereignmind = { state: 'running' };
   ap.__sovTest.st.approvals = { presenter: false, pending: [] };

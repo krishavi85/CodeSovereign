@@ -93,7 +93,7 @@
   function msgHtml(m) {
     if (m.role === 'user') return '<div class="sov-msg sov-user"><div class="sov-bubble">' + esc(m.text) + '</div></div>';
     if (m.role === 'assistant') return '<div class="sov-msg sov-asst"><div class="sov-who">SovereignMind</div><div class="sov-bubble sov-model">' + esc(m.modelText) + '</div>' + noteBox(m.runtimeNotes) + '</div>';
-    if (m.role === 'event') return '<div class="sov-event">' + esc(m.text) + '</div>';
+    if (m.role === 'event') return '<div class="sov-event">' + esc(m.text === 'Cancelled' ? 'Generation stopped.' : m.text) + '</div>';
     return '';
   }
   function approvalsBtn() {
@@ -131,7 +131,7 @@
       '<div class="sov-head-btns">' + (run ? approvalsBtn() + '<button class="cs-btn cs-btn-ghost sov-btn" data-sovc="stop">Stop</button>' : '<button class="cs-btn cs-btn-primary sov-btn" data-sovc="start"' + (st.settingsBusy === 'sovereignmind' ? ' disabled' : '') + '>' + (st.settingsBusy === 'sovereignmind' ? 'Starting…' : 'Start SovereignMind') + '</button>') + '</div></div>';
     if (!st.enabled) return '<div class="sov-wrap">' + head + '<div class="sov-empty"><p>The experimental Sovereign agents are turned off.</p><button class="cs-btn cs-btn-primary" data-sovc="settings">Open Settings</button></div></div>';
     var list = '<div class="sov-side"><button class="cs-btn cs-btn-primary sov-btn" data-sovc="new"' + (run ? '' : ' disabled') + '>New chat</button><div class="sov-sessions">' +
-      (st.sessions.length ? st.sessions.map(function (s) { return '<div class="sov-sess' + (st.current === s.id ? ' active' : '') + '" data-sess="' + esc(s.id) + '">' + esc(s.title || 'Chat') + '</div>'; }).join('') : '<div class="sov-muted">No chats yet</div>') + '</div></div>';
+      (st.sessions.length ? st.sessions.map(function (s) { return '<div class="sov-sess' + (st.current === s.id ? ' active' : '') + '" data-sess="' + esc(s.id) + '">' + esc(s.title || 'Chat') + '</div>'; }).join('') : '<div class="sov-muted">' + (run ? 'No chats yet' : 'Start SovereignMind to see your chats') + '</div>') + '</div></div>';
     var msgs = st.transcript.length ? st.transcript.map(msgHtml).join('') : '<div class="sov-empty"><p>' + (run ? 'Ask SovereignMind something.' : 'Start SovereignMind to begin.') + '</p></div>';
     if (st.busy) msgs += '<div class="sov-msg sov-asst"><div class="sov-who">SovereignMind</div><div class="sov-bubble sov-model sov-typing">Working…</div></div>';
     if (run && st.approvals.pending.length) msgs += waitingBanner();
