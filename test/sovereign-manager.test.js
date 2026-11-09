@@ -78,6 +78,11 @@ module.exports = async function (t) {
     t.ok('persistence: it can be started again after a hard kill, and the chat is still there', revived.state === 'running' && (await mgr.sessions('sovereignmind')).some((x) => x.id === sess.id));
     await mgr.stop('sovereignmind');
 
+    {
+      const broad = mgr.validateFolder(require('os').homedir());
+      t.ok('ui text: refusing a broad folder gives one short problem line about it being too broad (the first audit showed seven near-identical lines)', broad.ok === false && broad.problems.filter((x) => /contains protected folders/.test(x)).length === 1 && broad.problems.length <= 3 && broad.problems.some((x) => /too broad/.test(x)) && broad.problems.some((x) => /dedicated sub-folder/.test(x)));
+    }
+
     /* ---------- B. what the manager lets through ---------- */
     const home = tmp('sovmgr-stub-'); cleanup.push(home);
     const hd = path.join(home, 'sovereignmind'); fs.mkdirSync(hd, { recursive: true });

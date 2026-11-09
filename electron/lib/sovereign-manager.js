@@ -145,7 +145,9 @@ function createManager(o) {
     if (path.dirname(real) === real) problems.push('A whole drive cannot be the write folder.');
     const env = process.env, hm = os.homedir();
     const banned = [env.SystemRoot, env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData, path.dirname(hm), hm, env.APPDATA, env.LOCALAPPDATA, path.join(hm, 'Desktop'), path.join(hm, 'Documents'), path.join(hm, 'Downloads')].filter(Boolean);
-    for (const b of banned) { let rb; try { rb = fs.realpathSync.native(b); } catch (_) { rb = path.resolve(b); } if (real.toLowerCase() === rb.toLowerCase()) problems.push('Choose a dedicated sub-folder, not ' + rb + ' itself.'); else if (rb.toLowerCase().startsWith(real.toLowerCase() + path.sep)) problems.push('That folder contains protected folders (' + rb + '). Choose a narrower one.'); }
+    const contains = [];
+    for (const b of banned) { let rb; try { rb = fs.realpathSync.native(b); } catch (_) { rb = path.resolve(b); } if (real.toLowerCase() === rb.toLowerCase()) problems.push('Choose a dedicated sub-folder, not ' + rb + ' itself.'); else if (rb.toLowerCase().startsWith(real.toLowerCase() + path.sep)) contains.push(path.basename(rb)); }
+    if (contains.length) problems.push('That folder is too broad: it contains protected folders (' + Array.from(new Set(contains)).join(', ') + '). Choose a dedicated sub-folder instead.');
     for (const sys of [env.SystemRoot, env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].filter(Boolean)) { let rs; try { rs = fs.realpathSync.native(sys); } catch (_) { rs = path.resolve(sys); } if (under(rs, real) && real.toLowerCase() !== rs.toLowerCase()) problems.push('Folders inside ' + rs + ' are not allowed.'); }
     const appDir = path.resolve(agentsDir, '..');
     for (const guarded of [appDir, baseHome]) { let g; try { g = fs.realpathSync.native(guarded); } catch (_) { g = path.resolve(guarded); } if (under(real, g) || under(g, real)) problems.push('That folder overlaps the application or its agent data.'); }

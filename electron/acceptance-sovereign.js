@@ -288,4 +288,4 @@ async function fileAccessAcceptance(h) {
 // run a bridge call in the page without waiting for it, and parse its result later
 function win_exec(h, expr) { return h.call(expr); }
 
-module.exports = { run };
+module.exports = { run, scriptedModel };
