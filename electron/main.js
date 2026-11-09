@@ -747,7 +747,7 @@ function registerIpc() {
   /* ---- Sovereign agents (SovereignMind chat, SovereignClaw status): experimental, off until the user turns them on in Settings.
      electron/lib/sovereign-manager.js starts the headless agents and bridges chat; no token, token path or home path is returned to the page,
      and an answer is returned as { modelText, runtimeNotes } (never the legacy joined text). They run as the signed-in Windows user: this is not OS isolation. */
-  const sovereign = require('./lib/sovereign-manager').createManager({ baseHome: path.join(app.getPath('userData'), 'agents'), ports: (global.__sovPorts = {}),
+  const sovereign = require('./lib/sovereign-manager').createManager({ agentsDir: (() => { const d = path.join(__dirname, '..', 'agents'); const u = d.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'); return u !== d && require('fs').existsSync(u) ? u : d; })(), baseHome: path.join(app.getPath('userData'), 'agents'), ports: (global.__sovPorts = {}),
     enabled: () => store.get('sovereignAgentsEnabled') === true,
     launch: (bin, args, env, opt) => { const c = utilityProcess.fork(bin, args, { env, stdio: opt && opt.pipe ? 'pipe' : 'ignore', serviceName: 'sovereign-agent' }); const h = { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } }, onData: (cb) => { if (c.stdout) c.stdout.on('data', (d) => cb(String(d))); } }; c.on('exit', () => { h.exited = true; }); return h; } });
   app.on('before-quit', () => sovereign.shutdown());

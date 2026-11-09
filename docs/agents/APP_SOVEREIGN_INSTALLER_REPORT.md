@@ -1,0 +1,45 @@
+# Packaged-app and installer testing for the Sovereign agents
+
+Baseline `75a4e63`. Branch `feat/app-sovereign-agents`, local only. Nothing pushed or merged; PR #17 and the native coding agent untouched; **no installer was run on this computer** (see "Not done"); no Windows account, ACL, firewall or policy changed. **The production release gate stays BLOCKED.**
+
+## What was built and tested
+
+`electron-builder` produced, locally and unsigned: the unpacked app (`release/win-unpacked`), the NSIS installer `CodeSovereign-0.1.0-alpha.5-x64.exe` (118,747,321 bytes) and the portable `CodeSovereign-0.1.0-alpha.5-portable.exe` (118,517,327 bytes). `release/` is git-ignored; the artifacts are not committed.
+
+SHA-256 of the artifacts as built:
+- x64 installer `7f0d2974e7a38a9da4158b3e6908391e0ce319c915ad25e2393a7051ffcc3a5a`
+- portable `bf853af914be5b8e05e96e4a7bbd427f82ee644afbabb7d1f59ea759e3a52d13`
+
+Fuses read from the packaged executable (`@electron/fuses read`): **RunAsNode Disabled, EnableNodeOptionsEnvironmentVariable Disabled, EnableNodeCliInspectArguments Disabled, EnableEmbeddedAsarIntegrityValidation Enabled, OnlyLoadAppFromAsar Enabled**. The Sovereign agents run under these settings, launched through Electron `utilityProcess`.
+
+## Demonstrated (the acceptance harness, `electron . --acceptance-sovereign`, run **inside the packaged executables**, real Ollama `qwen2.5:7b-instruct`)
+
+| Run | Result | Evidence |
+|---|---|---|
+| Unpacked packaged app (`win-unpacked\CodeSovereign.exe`) | **39/39** | `docs/evidence/app/packaged-acceptance.json` |
+| Portable executable (`...-portable.exe`, the actual distributable form) | **39/39** | `docs/evidence/app/portable-acceptance.json` |
+| Unpacked packaged app with **Node.js removed from PATH** | **24/24** (reduced scenario) | `docs/evidence/app/packaged-acceptance-no-node.json` |
+
+The 39 steps are the same as the source run: both agents start together through `utilityProcess`, a real answer from the real model, Stop generating, chat restore after a stop and start, the approval panel as its own process in the isolated window (no bridge, no `require`, no `process`, navigation and `window.open` blocked), file access off by default, a refused broad folder, the confirmation dialog, a request that waits as a pending approval, the approval window opening by itself with the countdown, **byte-for-byte file content after approval**, verified receipt, deny, duplicate name, outside-folder requests, cancel while an approval waits, disable, and restart.
+
+**Without Node.js** the app starts and runs both agents and the approval window normally; enabling file access is refused with: "File access needs Node.js 22 or newer installed on this computer (the file broker runs under Node's permission model). Install Node.js, then try again.", nothing is changed, and the agent keeps running without write tools.
+
+## Defects found by packaging and fixed
+
+1. **The approval panel launcher was left out of the build** (`agents/approval-panel.js` is outside the three agent folders). The packaged app reported "The approval panel is not part of this build". Added to `build.files`.
+2. **The file broker cannot run from inside `app.asar`**: it is started under a real Node.js, which cannot read the virtual asar. The agents are now unpacked (`asarUnpack: agents/**/*`) and the app launches them from `app.asar.unpacked` (`electron/main.js`). With this the broker ran from the packaged app (the file-write steps passed).
+3. The acceptance harness wrote its evidence inside the read-only asar; it now honours `CS_SOV_EVIDENCE`.
+4. The NSIS-config check `scripts/verify-installer.js` needs `release/latest.yml`, which this local build does not produce (it needs a publish configuration); that script's static checks were **not** run. Hashes are recorded above instead.
+
+## Not done, and limits
+
+- **The NSIS installer was built but not run.** Installing changes this computer (files under the profile or Program Files, an uninstall entry, shortcuts); that needs the owner's go-ahead. `npm run installer:lifecycle` exists for the install, run, upgrade and uninstall steps; it was not executed. Whether the installed (not portable or unpacked) copy behaves the same is therefore unproven, though it contains the same files.
+- The builds are **unsigned** (`Get-AuthenticodeSignature` reports NotSigned): Windows SmartScreen will warn. No signing certificate was used or created.
+- The default Electron icon is used (the build says so).
+- **File access still requires Node.js 22+ on the computer**: a limitation, not a defect. Removing it would need shipping a Node runtime or running the broker another way (a design change that has not been made).
+- A person has not driven the packaged build with their own clicks; the native dialogs are answered by the harness, as before.
+- Everything is application level; the agents, broker, panel and keys run as the signed-in Windows user. No OS isolation is claimed.
+
+## Verification of the source tree
+
+Full suite after these changes: **failed: sovereign-manager.test.js (threw)** (`docs/evidence/app/full-suite-installer.txt`).

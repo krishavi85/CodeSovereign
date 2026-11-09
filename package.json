@@ -53,6 +53,7 @@
     "files": [
       "electron/**/*",
       "dist/**/*",
+      "agents/approval-panel.js",
       "agents/shared/**/*",
       "agents/sovereignmind/**/*",
       "agents/sovereignclaw/**/*",
@@ -63,7 +64,8 @@
       "!agents/**/*.ps1"
     ],
     "asarUnpack": [
-      "**/node_modules/node-pty/**/*"
+      "**/node_modules/node-pty/**/*",
+      "agents/**/*"
     ],
     "npmRebuild": false,
     "extraMetadata": {

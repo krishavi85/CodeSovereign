@@ -34,7 +34,7 @@ async function run() {
     try { await win.webContents.executeJavaScript("Promise.all([window.desktop.sovereign.stop('sovereignmind'), window.desktop.sovereign.stop('sovereignclaw')]).then(function(){return 1})").catch(() => 0); } catch (_) { /* */ }
     const pass = steps.length > 0 && steps.every((s) => s.ok);
     try {
-      const out = path.join(__dirname, '..', 'docs', 'evidence', 'app', 'electron-acceptance.json');
+      const out = process.env.CS_SOV_EVIDENCE || path.join(__dirname, '..', 'docs', 'evidence', 'app', 'electron-acceptance.json');
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), electron: process.versions.electron, node: process.versions.node, model: MODEL, note: 'Real Electron main, preload, IPC and utilityProcess; real agents and approval panel; real Ollama; throwaway data folder. The native consent dialog was not clicked.', steps }, null, 2));
     } catch (_) { /* */ }
@@ -176,6 +176,15 @@ async function fileAccessAcceptance(h) {
     nextPick = ws;
     const good = await call(S + ".chooseFolder('sovereignmind')");
     rec('a dedicated folder is accepted and shown back (empty)', good.ok && good.candidate && good.candidate.folder.toLowerCase() === fs.realpathSync.native(ws).toLowerCase() && good.candidate.items === 0);
+    if (process.env.CS_SOV_EXPECT_NO_NODE === '1') {
+      // run with Node.js removed from the search path: file access must be refused clearly, and nothing else may break
+      nextConfirm = true;
+      const nn = await call(S + ".enableFileAccess('sovereignmind')");
+      const after = await call(S + ".fileAccess('sovereignmind')");
+      rec('WITHOUT Node.js on this computer, enabling file access is refused with a clear message and nothing is changed', nn.ok === false && /needs Node\.js 22 or newer/.test(nn.error || '') && after.ok && after.access.enabled === false && after.access.live === false, nn.error);
+      rec('the agent keeps running without write tools after the refusal', (await call(S + ".status('sovereignmind')")).agent.state === 'running');
+      return;
+    }
     nextConfirm = false;
     const cancelled = await call(S + ".enableFileAccess('sovereignmind')");
     rec('declining the confirmation dialog leaves file access off', cancelled.ok && cancelled.cancelled === true && (await call(S + ".fileAccess('sovereignmind')")).access.enabled === false);
