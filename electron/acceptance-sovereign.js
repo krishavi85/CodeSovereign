@@ -115,7 +115,7 @@ async function run() {
       const gone = await fetch(origin + '/', { signal: AbortSignal.timeout(1500) }).then(() => false, () => true);
       rec('closing the approval window ends the panel process', gone === true);
     }
-    await fileAccessAcceptance({ call, S, rec, sleep, mindHome, freePort });
+    await fileAccessAcceptance({ call, S, rec, sleep, mindHome, freePort, win });
     const cl = (await call(S + ".status('sovereignclaw')")).agent;
     rec('SovereignClaw ran alongside Mind the whole time and is still running; stopping it does not stop Mind', cl.state === 'running' && (await call(S + ".stop('sovereignclaw')")).agent.state === 'stopped' && (await call(S + ".status('sovereignmind')")).agent.state === 'running');
   } catch (e) {
@@ -148,7 +148,7 @@ function scriptedModel() {
 
 // The write-folder workflow in the real app: native dialogs are answered by the harness (global.__sovUi), everything else is the real bridge, agent, broker, panel and isolated window.
 async function fileAccessAcceptance(h) {
-  const { call, S, rec, sleep, mindHome } = h;
+  const { call, S, rec, sleep, mindHome, win } = h;
   const sm = await scriptedModel();
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-sov-ws-'));
   const ws = path.join(parent, 'dedicated-test-folder'); fs.mkdirSync(ws);
@@ -188,11 +188,17 @@ async function fileAccessAcceptance(h) {
     const CONTENT = 'Hello from SovereignMind \u2713\nSecond line, "quoted" & <tagged>\n';
     const sess = await call(S + ".createSession('sovereignmind', 'File access')");
     sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: CONTENT } }, 'I created hello.txt.');
+    // the person is on the Sovereign chat screen (the page is reloaded so it reads the running agent), nobody clicks Approvals
+    await win.loadFile(RENDERER); await sleep(2500);
+    await win.webContents.executeJavaScript("window.S.screen = 'sovereign'; window.renderAll(); 1"); await sleep(1500);
     const sendA = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(sess.session.id) + ", 'Create hello.txt')");
     const p1 = await pend(1);
     const early = await Promise.race([sendA, sleep(100).then(() => 'still running')]);
     rec('the request appears as a pending approval and nothing is on disk yet', p1.ok && p1.pending.length === 1 && p1.pending[0].tool === 'write_workspace_file' && !fs.existsSync(path.join(ws, 'hello.txt')), p1.pending.length ? undefined : JSON.stringify(early).slice(0, 360));
+    let auto = null; for (let i = 0; i < 60 && !auto; i++) { auto = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().startsWith('http://127.0.0.1:')); if (!auto) await sleep(250); }
+    { const pt = await win.webContents.executeJavaScript('document.body.innerText'); rec('THE APPROVAL WINDOW OPENED BY ITSELF when the request arrived (nobody clicked Approvals), and the chat page shows the waiting banner with a countdown', !!auto && /Waiting for your approval/.test(pt) && /Expires in/.test(pt), 'window ' + !!auto + '; banner ' + /Waiting for your approval/.test(pt) + '; countdown ' + /Expires in/.test(pt) + '; screen text: ' + JSON.stringify(pt.slice(0, 160))); }
     const aw = await panelWin();
+    rec('asking for the window again while it is open brings the same window forward (no second window)', BrowserWindow.getAllWindows().filter((x) => !x.isDestroyed() && x.webContents.getURL().startsWith('http://127.0.0.1:')).length === 1);
     let shown = ''; for (let i = 0; i < 40 && !shown.includes('hello.txt'); i++) { shown = await readText(aw); await sleep(150); }
     rec('the approval window shows the file name in the chosen folder and the exact content, with the approve button', shown.includes('hello.txt') && shown.includes('Hello from SovereignMind') && shown.includes('Approve this exact request'), shown.slice(0, 0));
     rec('clicking "Approve this exact request" in the real window is accepted', await clickBtn(aw, 'Approve this exact request'));

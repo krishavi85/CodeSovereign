@@ -15,7 +15,7 @@
     sovereignmind: 'Memory-backed assistant with approvals and receipts. Chat is available here.',
     sovereignclaw: 'Personal-automation runtime (scheduler, gateway, channels). Status and start/stop only in this version.'
   };
-  var st = { fa: { access: null, candidate: null, problems: [], busy: '' }, approvals: { presenter: false, pending: [] }, receipts: [], poll: null, enabled: false, agents: {}, sessions: [], current: null, transcript: [], busy: false, error: '', draft: '', loaded: false, settingsBusy: '' };
+  var st = { seen: {}, tick: null, fa: { access: null, candidate: null, problems: [], busy: '' }, approvals: { presenter: false, pending: [] }, receipts: [], poll: null, enabled: false, agents: {}, sessions: [], current: null, transcript: [], busy: false, error: '', draft: '', loaded: false, settingsBusy: '' };
 
   function api() { return window.desktop && window.desktop.sovereign ? window.desktop.sovereign : null; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
@@ -149,7 +149,7 @@
   }
   function waitingBanner() {
     var n = st.approvals.pending.length, p = st.approvals.pending[0] || {};
-    return '<div class="sov-wait" role="status"><b>Waiting for your approval.</b> ' + (n === 1 ? 'SovereignMind asked to run ' + esc(p.tool || 'an action') + (p.operation ? ' (' + esc(p.operation) + ')' : '') + '.' : n + ' requests are waiting.') + ' Nothing runs until you approve it. <button class="cs-btn cs-btn-primary sov-btn" data-sovc="approvals">' + (st.approvals.presenter ? 'Open approval window' : 'Set up approvals') + '</button></div>';
+    return '<div class="sov-wait" role="status"><b>Waiting for your approval.</b> ' + (n === 1 ? 'SovereignMind asked to run ' + esc(p.tool || 'an action') + (p.operation ? ' (' + esc(p.operation) + ')' : '') + '.' : n + ' requests are waiting.') + ' Nothing runs until you approve it.<span id="sovCountdown" class="sov-count" data-exp="' + esc(p.expiresAt || '') + '"></span> <button class="cs-btn cs-btn-primary sov-btn" data-sovc="approvals">' + (st.approvals.presenter ? 'Open approval window' : 'Set up approvals') + '</button></div>';
   }
   function receiptsPanel() {
     if (!st.receipts.length) return '';
@@ -160,7 +160,16 @@
       }).join('') + '</section>';
   }
   function loadReceipts() { if (!st.current) { st.receipts = []; return Promise.resolve(); } return api().receipts('sovereignmind', st.current).then(function (r) { st.receipts = r && r.ok ? r.receipts : []; }, function () { st.receipts = []; }); }
-  function loadApprovals() { return api().approvals('sovereignmind').then(function (r) { if (r && r.ok) st.approvals = { presenter: !!r.presenter, pending: r.pending || [] }; }, function () { /* agent not running */ }); }
+  // A request that needs the person must not be missed: the first time a pending request is seen, the approval window opens by itself (once per request). The window is the same isolated
+  // window as the Approvals button; the page still cannot approve anything.
+  function noticeApprovals() {
+    var fresh = st.approvals.pending.filter(function (p) { return p && p.id && !st.seen[p.id]; });
+    fresh.forEach(function (p) { st.seen[p.id] = true; });
+    if (fresh.length && st.approvals.presenter && api() && api().openApprovals) api().openApprovals('sovereignmind').then(function (x) { if (x && !x.ok) { st.error = x.error || 'The approval window could not be opened'; paintChat(); } }, function () { /* shown by the banner */ });
+    return fresh.length;
+  }
+  function tickCountdown() { var el = $('sovCountdown'); if (!el) return; var raw = String(el.getAttribute('data-exp') || ''); var exp = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw); if (!exp) { el.textContent = ''; return; } var s = Math.max(0, Math.round((exp - Date.now()) / 1000)); el.textContent = ' Expires in ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + (s === 0 ? ' (it will be declined)' : '') + '.'; }
+  function loadApprovals() { return api().approvals('sovereignmind').then(function (r) { if (r && r.ok) { st.approvals = { presenter: !!r.presenter, pending: r.pending || [] }; noticeApprovals(); } }, function () { /* agent not running */ }); }
   function startPolling() {
     if (st.poll) return;
     st.poll = setInterval(function () {
@@ -168,8 +177,9 @@
       var before = st.approvals.pending.length;
       loadApprovals().then(function () { if (st.approvals.pending.length !== before) paintChat(); });
     }, 2500);
+    if (!st.tick) st.tick = setInterval(tickCountdown, 1000);
   }
-  function stopPolling() { if (st.poll) { clearInterval(st.poll); st.poll = null; } }
+  function stopPolling() { if (st.poll) { clearInterval(st.poll); st.poll = null; } if (st.tick) { clearInterval(st.tick); st.tick = null; } }
   function chatHtml() {
     var a = st.agents.sovereignmind, run = a && a.state === 'running';
     if (!api()) return '<div class="sov-empty"><h2>Sovereign</h2><p>SovereignMind chat is available in the desktop app.</p></div>';
@@ -188,7 +198,7 @@
   }
   function paintChat() {
     var r = $('sovRoot'); if (!r) return;
-    r.innerHTML = chatHtml(); bindChat();
+    r.innerHTML = chatHtml(); bindChat(); tickCountdown();
     var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight;
   }
   function loadSessions() { return api().sessions('sovereignmind').then(function (r) { if (r && r.ok) st.sessions = r.sessions.filter(function (s, i, arr) { return arr.findIndex(function (x) { return x.id === s.id; }) === i; }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }); }); }
@@ -271,7 +281,7 @@
       '.sov-event{align-self:center;font-size:11.5px;color:var(--muted)}.sov-error{margin:0 28px 8px;padding:9px 12px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid #f87171;font-size:12.5px;color:#fca5a5}' +
       '.sov-comp{display:flex;gap:10px;padding:14px 28px 20px;border-top:1px solid var(--line)}.sov-comp textarea{flex:1;resize:none;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:inherit;padding:10px 12px;font:inherit;font-size:13.5px}' +
       '.sov-head-btns{display:flex;gap:8px;align-items:center}.sov-badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#fff;color:#4c3fd6;font-size:11px;font-weight:700;text-align:center}' +
-      '.sov-wait{align-self:stretch;border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
+      '.sov-count{font-weight:600;margin-left:4px}.sov-wait{align-self:stretch;border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
       '.sov-receipts{border:1px solid #60a5fa;background:rgba(96,165,250,.07);border-radius:10px;padding:10px 12px;font-size:12.5px;align-self:stretch}.sov-receipts-h{font-weight:700;color:#60a5fa;margin-bottom:6px}.sov-rc+.sov-rc{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(96,165,250,.3)}.sov-rc-tool{font-family:ui-monospace,Consolas,monospace}.sov-rc-files{margin:6px 0 0;padding-left:18px}.sov-rc-files li{margin:2px 0;word-break:break-all}' +
       '.sov-rcf-verified,.sov-rc-completed,.sov-rc-verified{color:#34d399;border-color:#34d399}.sov-rcf-not_written,.sov-rc-denied,.sov-rc-failed,.sov-rcf-unknown{color:#f87171;border-color:#f87171}' +
       '.sov-fa{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px}.sov-fa-h{margin-bottom:10px}.sov-fa-folder{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;font-size:12.5px}.sov-fa-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.sov-fa-folder code{background:rgba(255,255,255,.06);padding:3px 8px;border-radius:6px;word-break:break-all}' +
@@ -321,6 +331,6 @@
     }
     refresh().then(function () { if (st.enabled && window.renderAll) renderAll(); });
   }
-  if (window.__SOV_TEST) window.__sovTest = { fileAccessHtml: fileAccessHtml, restoreLast: restoreLast, receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
+  if (window.__SOV_TEST) window.__sovTest = { noticeApprovals: noticeApprovals, tickCountdown: tickCountdown, fileAccessHtml: fileAccessHtml, restoreLast: restoreLast, receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
   install();
 })();

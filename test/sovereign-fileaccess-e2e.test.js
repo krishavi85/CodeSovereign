@@ -89,6 +89,8 @@ module.exports = async function (t) {
     const en = await mgr.enableFileAccess('sovereignmind', ws);
     const c1 = cfg();
     t.ok('file access: enabled for exactly the chosen folder; the agent confirms it now has the write tools', en.enabled === true && en.workspace.toLowerCase() === ws.toLowerCase() && en.live === true);
+    const perm = JSON.parse(fs.readFileSync(path.join(mindHome, 'permissions.json'), 'utf8'));
+    t.ok('file access: the wait for an approval is 5 minutes (bounded; the default 2 minutes was too short for a first-time user), and the running agent uses it', perm.askTimeoutMs === 300000);
     t.ok('file access: the policy grants only the two create tools, on that folder only, approval required, with no overwrite tool and no blanket grant', c1.authz.grants.length === 2 && c1.authz.grants.every((g) => g.approval === 'required' && g.resources.length === 1 && g.resources[0].toLowerCase() === ('file:' + ws.replace(/\\/g, '/') + '/*').toLowerCase() && ['write_workspace_file', 'write_workspace_files'].includes(g.tool)) && c1.fileWrite.allowOverwrite === undefined && c1.fileWrite.targetMode === 'ids' && c1.fileWrite.developmentDirect === undefined);
     const tools = (await (await fetch('http://127.0.0.1:' + port + '/health', { headers: { authorization: 'Bearer ' + fs.readFileSync(path.join(mindHome, 'owner-token'), 'utf8').trim() } })).json()).tools;
     t.ok('file access: the live agent has the create tools and NOT overwrite_workspace_file', tools.includes('write_workspace_file') && tools.includes('write_workspace_files') && !tools.includes('overwrite_workspace_file'));
@@ -98,6 +100,8 @@ module.exports = async function (t) {
     {
       const { s, sent } = await ask(mgr, 'create', 'Create hello.txt', [{ tool: 'write_workspace_file', args: { target: 'T1', content: CONTENT } }, 'Created hello.txt.']);
       await pending(mgr, 1);
+      const rawList = await (await fetch('http://127.0.0.1:' + port + '/v1/approvals', { headers: { authorization: 'Bearer ' + fs.readFileSync(path.join(mindHome, 'owner-token'), 'utf8').trim() } })).json();
+      t.ok('approve: the pending approval really waits 5 minutes before it would be declined (created to expiry)', rawList.pending.length === 1 && Date.parse(rawList.pending[0].expiresAt) - Date.parse(rawList.pending[0].createdAt) === 300000);
       const { pg, item } = await panelItem(mgr);
       const shown = JSON.stringify(item);
       t.ok('approve: the text on the panel screen names the file inside the chosen folder and contains the exact content to be written (escaped as in the bound arguments)', item.ok === true && item.text.includes('hello.txt') && (item.text.includes(JSON.stringify(CONTENT)) || item.text.includes(CONTENT)) && item.fields.targets.some((x) => x.toLowerCase().includes(path.basename(ws).toLowerCase())));
@@ -138,10 +142,12 @@ module.exports = async function (t) {
       const a = await pending(mgr, 1);
       const { pg, item } = await panelItem(mgr);
       let c = { cancelled: false }; for (let i = 0; i < 30 && !c.cancelled; i++) { c = await mgr.cancel('sovereignmind', s.id); if (!c.cancelled) await sleep(100); }
+      const tc = Date.now();
       const ans = await sent;
+      const promptly = Date.now() - tc < 8000;
       const late = await pg.call('POST', '/api/decide', { id: item.id, decision: 'allow', bind: item.bind, textHash: item.textHash }, pg.tok);
       await sleep(600);
-      t.ok('cancel: cancelling the run while an approval is waiting ends the run, and a late approval cannot make the file appear', c.cancelled === true && ans.status === 'cancelled' && !fs.existsSync(path.join(ws, 'cancelled.txt')));
+      t.ok('cancel: cancelling the run while an approval is waiting ends the run PROMPTLY (not at the approval timeout) with status cancelled, drops the approval, and a late approval cannot make the file appear', c.cancelled === true && ans.status === 'cancelled' && promptly && (await mgr.approvals('sovereignmind')).pending.length === 0 && late.status !== 200 && !fs.existsSync(path.join(ws, 'cancelled.txt')));
       mgr.closeApprovals('sovereignmind');
     }
 

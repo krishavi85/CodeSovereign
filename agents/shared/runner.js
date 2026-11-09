@@ -22,8 +22,15 @@ class Runner extends EventEmitter {
 
   isBusy(sessionId) { return this.active.has(sessionId); }
   activeRuns() { return Array.from(this.active.values()).map((a) => ({ runId: a.runId, sessionId: a.sessionId })); }
-  cancel(runId) { for (const a of this.active.values()) if (a.runId === runId) { a.cancelled = true; a.controller.abort(); return true; } return false; }
-  cancelAll() { for (const a of this.active.values()) { a.cancelled = true; a.controller.abort(); } }
+  // A cancelled run must not keep waiting for a person: the approvals it opened are declined at once (the safe direction; never an approval), so Stop ends the run now
+  // instead of when the approval would have timed out.
+  _declineApprovalsOf(runId) {
+    const q = this.approvals;
+    if (!q || typeof q.list !== 'function' || typeof q._settle !== 'function') return;
+    for (const p of q.list()) { const b = p.info && p.info.binding; if ((b && b.runId === runId) || (p.info && p.info.runId === runId)) q._settle(p.id, 'deny', 'the run was cancelled'); }
+  }
+  cancel(runId) { for (const a of this.active.values()) if (a.runId === runId) { a.cancelled = true; a.controller.abort(); this._declineApprovalsOf(runId); return true; } return false; }
+  cancelAll() { for (const a of this.active.values()) { a.cancelled = true; a.controller.abort(); this._declineApprovalsOf(a.runId); } }
 
   // keep the newest messages that fit in the character budget left after the system prompt and tool definitions (which are sent on every call)
   _fit(history, overhead) {

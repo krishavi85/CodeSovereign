@@ -61,6 +61,23 @@ module.exports = async function (t) {
   t.ok('ui: a cancelled run is shown as "Generation stopped." (an event line), not as an error', /status === 'cancelled'/.test(src) && /Generation stopped./.test(src));
   t.ok('ui: the open chat is remembered in storage inside try/catch and reopened only if it still exists on the agent', src.includes("localStorage.setItem('cs.sovereign.lastSession'") && src.includes('/* storage unavailable */') && src.includes('return x.id === last;'));
   t.ok('ui wording: a stored "Cancelled" event reads "Generation stopped." like a live cancel, and a stopped agent says its chats load on Start', on.__sovTest.msgHtml({ role: 'event', text: 'Cancelled' }).includes('Generation stopped.') && /Start SovereignMind to see your chats/.test(stopped.__sovTest.chatHtml()) && /No chats yet/.test(on.__sovTest.chatHtml()));
+  // a pending approval must not be missed (found in the user's real run: a request waited 2 minutes unseen and was declined)
+  let openedCount = 0;
+  const nb = load({ sovereign: { openApprovals: async () => { openedCount++; return { ok: true }; } } });
+  nb.__sovTest.st.enabled = true; nb.__sovTest.st.agents.sovereignmind = { state: 'running' };
+  nb.__sovTest.st.approvals = { presenter: true, pending: [{ id: 'a1', tool: 'write_workspace_file', operation: 'x', expiresAt: Date.now() + 90000 }] };
+  const n1 = nb.__sovTest.noticeApprovals(), n1b = nb.__sovTest.noticeApprovals();
+  nb.__sovTest.st.approvals.pending.push({ id: 'a2', tool: 'write_workspace_file', operation: 'y' });
+  const n2 = nb.__sovTest.noticeApprovals();
+  t.ok('ui approvals: the first time a pending request is seen the approval window is opened by itself, once per request (a second look at the same request does nothing; a new request opens it again)', n1 === 1 && n1b === 0 && n2 === 1 && openedCount === 2);
+  const nb2 = load({ sovereign: { openApprovals: async () => { openedCount++; return { ok: true }; } } });
+  nb2.__sovTest.st.approvals = { presenter: false, pending: [{ id: 'z1' }] };
+  const before = openedCount; nb2.__sovTest.noticeApprovals();
+  t.ok('ui approvals: without approvals set up nothing is opened automatically (the banner says to set up)', openedCount === before);
+  const cd = (v) => { const el = { getAttribute: () => v, textContent: '' }; nb.document.getElementById = (id) => (id === 'sovCountdown' ? el : null); nb.__sovTest.tickCountdown(); return el.textContent; };
+  t.ok('ui approvals: the banner has a countdown element, a ticker updates it every second, and it reads the agent\'s ISO expiry (the form the agent really sends), an epoch number, and an expired time', /id="sovCountdown"/.test(nb.__sovTest.waitingBanner()) && src.includes('setInterval(tickCountdown, 1000)') && /Expires in 4:\d\d\./.test(cd(new Date(Date.now() + 285000).toISOString())) && /Expires in 1:\d\d\./.test(cd(String(Date.now() + 90000))) && /Expires in 0:00 \(it will be declined\)/.test(cd(new Date(Date.now() - 5000).toISOString())) && cd('') === '');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+  t.ok('ui approvals: asking for the window while it is open brings it forward and keeps the same panel (no second panel, no new launch link)', /approvalWin\.show\(\); approvalWin\.focus\(\); return ok\(\);[^\n]*\n\s*const \{ url \} = await sovereign\.openApprovals/.test(mainSrc));
   // file access (Settings)
   const fo = load({ sovereign: {} }); fo.__sovTest.st.enabled = true;
   fo.__sovTest.st.fa.access = { enabled: false, workspace: null, extensions: ['.txt'], maxBytes: 65536, overwrite: false, presenter: true, notice: null };
@@ -100,8 +117,8 @@ module.exports = async function (t) {
   rs.localStorage = { getItem: (k) => mem[k] || null, setItem: (k, v) => { mem[k] = v; } };
   mem['cs.sovereign.lastSession'] = 's2';
   rs.__sovTest.st.sessions = [{ id: 's1' }, { id: 's2' }];
-  const opened = rs.__sovTest.restoreLast();
-  await opened;
+  const reopened = rs.__sovTest.restoreLast();
+  await reopened;
   t.ok('ui persistence: restoreLast reopens the remembered chat when it still exists, loads its transcript, and does nothing for a chat that is gone', rs.__sovTest.st.current === 's2' && rs.__sovTest.st.transcript.length === 1 && (() => { const g = load({ sovereign: {} }); g.localStorage = { getItem: () => 'gone', setItem() {} }; g.__sovTest.st.sessions = [{ id: 's1' }]; return g.__sovTest.restoreLast() === null && g.__sovTest.st.current === null; })());
   t.ok('ui persistence: restoreLast is used after Start in the chat header and at screen load', (src.match(/restoreLast/g) || []).length >= 4);
   const claw = on.__sovTest.settingsHtml();

@@ -58,3 +58,14 @@ With the **real model** (`scripts/app-agents-live-write-check.js`, `qwen2.5:7b-i
 1. Installer testing (build, install, run the acceptance against the packaged app, including the no-Node case).
 2. A broader SovereignClaw / SovereignMind usability audit.
 3. The Windows isolation rehearsal and independent security review remain the release blockers.
+
+## Addendum: defects found in the user's first real run (2026-11-09) and fixed
+
+The user's first real write request ended with "denied and timed out". The agent log showed the approval requested at 16:24:42 and declined at 16:26:42, exactly the 2-minute wait, with no decision. The app had made the waiting request too easy to miss, and further digging found a second defect:
+
+1. **The approval window did not open by itself.** Now the first time a pending request is seen on the chat screen, the existing isolated approval window opens once per request; if it is already open it is brought forward (same panel, no new link). The page still has no approve or deny control.
+2. **No visible deadline.** The "Waiting for your approval" banner now shows a live "Expires in m:ss" countdown. Found by the real run: the agent sends the expiry as an ISO date and the first version only read numbers; fixed and tested with ISO, epoch and expired values.
+3. **The wait was only 2 minutes.** App-managed file access now waits 5 minutes (still bounded, single-use; an expired request is declined, never approved).
+4. **Stop did not end a run that was waiting for approval until the approval timed out** (with the longer wait it ended as `failed: RUN_TIMEOUT`). `Runner.cancel` now declines the approvals that belong to the cancelled run at once, so Stop ends the run promptly with status `cancelled`. This touches `agents/shared/runner.js` (additive; SovereignClaw uses the same file). Tested: cancel while an approval waits returns in under 8 seconds, the approval is gone, and a late approval cannot make the file appear.
+
+Verification: Electron acceptance now **39/39** (new steps: the approval window opened by itself with the banner and countdown shown; asking for it again keeps one window); sovereign file-access end to end 33 checks; UI 40 checks; full suite in `docs/evidence/app/full-suite-approval-visibility.txt`.

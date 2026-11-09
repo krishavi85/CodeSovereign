@@ -776,8 +776,8 @@ function registerIpc() {
   let approvalWin = null;
   ipcMain.handle('sovereign:openApprovals', async (_e, n) => {
     try {
+      if (approvalWin && !approvalWin.isDestroyed()) { if (approvalWin.isMinimized()) approvalWin.restore(); approvalWin.show(); approvalWin.focus(); return ok(); } // already open: bring it forward, keep the same panel
       const { url } = await sovereign.openApprovals(sovName(n));
-      if (approvalWin && !approvalWin.isDestroyed()) approvalWin.destroy();
       const origin = new URL(url).origin;
       approvalWin = new BrowserWindow({ width: 980, height: 740, title: 'Sovereign approvals', parent: win && !win.isDestroyed() ? win : undefined, autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, partition: 'sovereign-approvals' } });
       const wc = approvalWin.webContents;

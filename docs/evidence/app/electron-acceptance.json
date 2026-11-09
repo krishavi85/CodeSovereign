@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-09T13:35:59.464Z",
+  "when": "2026-11-09T16:51:52.825Z",
   "electron": "43.6.0",
   "node": "24.20.0",
   "model": "qwen2.5:7b-instruct",
@@ -25,7 +25,7 @@
     {
       "name": "both agents start through Electron utilityProcess and read running",
       "ok": true,
-      "detail": "mind pid 27304, claw pid 17732, 527 ms"
+      "detail": "mind pid 8924, claw pid 13736, 359 ms"
     },
     {
       "name": "the agents report the real model server as reachable",
@@ -39,7 +39,7 @@
     {
       "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
       "ok": true,
-      "detail": "2893 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+      "detail": "2318 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
     },
     {
       "name": "Stop generating through the bridge cancels the run and the agent keeps running",
@@ -63,7 +63,7 @@
     {
       "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
       "ok": true,
-      "detail": "http://127.0.0.1:58021/"
+      "detail": "http://127.0.0.1:57272/"
     },
     {
       "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
@@ -73,7 +73,7 @@
     {
       "name": "navigating the approval window to another origin is blocked",
       "ok": true,
-      "detail": "http://127.0.0.1:58021/"
+      "detail": "http://127.0.0.1:57272/"
     },
     {
       "name": "window.open from the approval window is denied",
@@ -110,6 +110,15 @@
     },
     {
       "name": "the request appears as a pending approval and nothing is on disk yet",
+      "ok": true
+    },
+    {
+      "name": "THE APPROVAL WINDOW OPENED BY ITSELF when the request arrived (nobody clicked Approvals), and the chat page shows the waiting banner with a countdown",
+      "ok": true,
+      "detail": "window true; banner true; countdown true; screen text: \"C\\nCodeSovereign\\nNo model connected\\nRun Preview\\nExport\\nSovereignMind\\nRunning\\nModel fake:1b · Files: dedicated-test-folder\\nReview approvals\\n1\\nStop\\nNew chat\\nFile a\""
+    },
+    {
+      "name": "asking for the window again while it is open brings the same window forward (no second window)",
       "ok": true
     },
     {

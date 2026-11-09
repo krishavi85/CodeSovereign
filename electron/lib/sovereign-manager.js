@@ -160,6 +160,12 @@ function createManager(o) {
     return out;
   }
 
+  // The default wait for an approval is 2 minutes, which a first-time user can easily miss. App-managed file access waits 5 minutes (still bounded, still single-use, and an expired request is declined, never approved).
+  function ensureAskTimeout(name) {
+    const pf = path.join(homeOf(name), 'permissions.json');
+    const p = readJson(pf) || { version: 1, tools: {}, readRoots: [] };
+    if (!(Number(p.askTimeoutMs) >= 300000)) { p.askTimeoutMs = 300000; const tmpf = pf + '.tmp-' + process.pid; fs.writeFileSync(tmpf, JSON.stringify(p, null, 2), { mode: 0o600 }); fs.renameSync(tmpf, pf); }
+  }
   async function restartIfRunning(name) { const st = await status(name); if (st.state === 'running') { await stop(name); await start(name, { skipRevalidate: true }); } }
 
   async function enableFileAccess(name, folder) {
@@ -179,6 +185,7 @@ function createManager(o) {
       authz: { version: 1, user: 'owner', agents: ['sovereignmind'], sandbox: { effects: ['file'] }, workspace: { roots: [v.real], hosts: [] }, grants: WRITE_TOOLS.map((t) => ({ id: 'app-' + t, tool: t, effect: 'file', resources: ['file:' + ws + '/*'], approval: 'required' })) }
     });
     writeCfg(name, next);
+    ensureAskTimeout(name);
     try {
       await restartIfRunning(name);
       const st = await fileAccess(name);
