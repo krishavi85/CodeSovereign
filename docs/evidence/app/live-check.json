@@ -1,0 +1,81 @@
+{
+  "when": "2026-11-09T01:01:12.479Z",
+  "model": "qwen2.5:7b-instruct",
+  "ollama": "http://127.0.0.1:11434",
+  "note": "Real agent processes and real Ollama, started through electron/lib/sovereign-manager.js under plain Node; not the Electron window.",
+  "steps": [
+    {
+      "name": "both agents start as stopped",
+      "ok": true
+    },
+    {
+      "name": "both start at the same time and report running",
+      "ok": true,
+      "detail": "mind pid 14300 port 55489, claw pid 34096 port 55490, 555 ms"
+    },
+    {
+      "name": "two different processes, ports and model-server reachability",
+      "ok": true,
+      "detail": "mind modelServer reachable, claw modelServer reachable"
+    },
+    {
+      "name": "independent credentials: four distinct tokens, and Mind's token is refused by Claw (and the reverse)",
+      "ok": true
+    },
+    {
+      "name": "Mind answers a real question with the real model",
+      "ok": true,
+      "detail": "answer in 37142 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\"; runtimeNotes 0"
+    },
+    {
+      "name": "Stop generating cancels a long real generation",
+      "ok": true,
+      "detail": "status cancelled, returned 3040 ms after the request"
+    },
+    {
+      "name": "the agent keeps running after the cancel",
+      "ok": true
+    },
+    {
+      "name": "the same chat answers again after a cancel",
+      "ok": true,
+      "detail": "\"ready\""
+    },
+    {
+      "name": "sessions are independent: Mind's chat is not on Claw and Claw's is not on Mind",
+      "ok": true
+    },
+    {
+      "name": "Claw gateway: a client can be created by the owner",
+      "ok": true,
+      "detail": "status 200"
+    },
+    {
+      "name": "Claw gateway: a message sent through the gateway is answered by the real model",
+      "ok": true,
+      "detail": "status 200 in 19236 ms: \"The current time is 22:01 GMT-0300 (Suriname Time) or 01:01 UTC on November 8, 2026.\""
+    },
+    {
+      "name": "Claw gateway: Mind's owner token is refused",
+      "ok": true,
+      "detail": "status 401"
+    },
+    {
+      "name": "stopping Claw leaves Mind running and answering",
+      "ok": true
+    },
+    {
+      "name": "Mind stops",
+      "ok": true
+    },
+    {
+      "name": "after a restart the chat and its turns are restored",
+      "ok": true,
+      "detail": "turns restored: 8"
+    },
+    {
+      "name": "nothing returned to the app contains a token or a folder path",
+      "ok": true
+    }
+  ]
+}
