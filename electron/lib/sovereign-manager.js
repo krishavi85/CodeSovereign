@@ -90,7 +90,9 @@ function createManager(o) {
       if (st.state === 'stopped' && h && h.exited) break;
     }
     try { h.kill(); } catch (_) { /* gone */ } procs.delete(name);
-    throw new Error(s.label + ' did not become ready (last state: ' + st.state + '). See its log in the agent folder.');
+    // the last line of the agent's own log helps explain why (the agent folder path is replaced, so no path reaches the page)
+    let why = ''; try { const lines = fs.readFileSync(path.join(homeOf(name), 'logs', 'agent.log'), 'utf8').trim().split(/\r?\n/); why = lines[lines.length - 1].split(homeOf(name)).join('<agent folder>').slice(0, 300); } catch (_) { /* no log yet */ }
+    throw new Error(s.label + ' did not become ready (last state: ' + st.state + ').' + (why ? ' Last log line: ' + why : ' See its log in the agent folder.'));
   }
 
   async function stop(name) {

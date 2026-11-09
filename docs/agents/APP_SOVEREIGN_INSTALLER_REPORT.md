@@ -42,4 +42,6 @@ The 39 steps are the same as the source run: both agents start together through 
 
 ## Verification of the source tree
 
-Full suite after these changes: **failed: sovereign-manager.test.js (threw)** (`docs/evidence/app/full-suite-installer.txt`).
+Full suite after these changes: **5213 passed, 0 failed** (`docs/evidence/app/full-suite-installer.txt`, second run).
+
+**An intermittent failure was seen and is not explained.** The first full run after these changes ended 5199 passed, 1 failed: `sovereign-manager.test.js` threw "SovereignMind did not become ready (last state: stopped)" in the step that restarts the agent right after its process was killed outright (an earlier version of this report line wrongly quoted that failure as the result; it was committed before the suite finished and is corrected here). The same test then failed once in three isolated reruns and passed in the next six. A separate loop of 12 kill-and-restart cycles, and four such loops in parallel (48 restarts), all succeeded (about 200 ms each). So it is rare, depends on something in the longer test (earlier chats and cancelled runs in the same agent folder), and the cause was **not found**. To make the next occurrence explain itself, the manager's "did not become ready" error now includes the agent's last log line (with the agent folder path replaced). Treat the restart-after-hard-kill path as **possibly flaky** until that line is seen.

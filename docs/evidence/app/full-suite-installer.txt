@@ -682,7 +682,7 @@ agents-m313-origins.test.js
   ✓ telegram path: stamped relayed on the telegram channel, a caller-supplied origin is not read
   ✓ webhook: the event ran
   ✓ webhook: stamped webhook on this webhook's channel, whatever the payload claims
-  ✓ schedule: a job could be created ({"id":"job-afd3081ad8a3619f","name":"daily","schedule":{"type":"every","everyMs":3600000},"prompt":")
+  ✓ schedule: a job could be created ({"id":"job-b3181c4c557a4690","name":"daily","schedule":{"type":"every","everyMs":3600000},"prompt":")
   ✓ schedule: a scheduled job is stamped schedule on its own channel
   ✓ delegation: an event the agent emitted itself is stamped specialist
   ✓ control-API event: source and origin in the body are ignored; the event is stamped unscoped
@@ -949,7 +949,7 @@ agents-m315-race.test.js
   ✓ baseline (no pin, the M3.14 behaviour): the swap goes through and the approved CONTENT is written outside the workspace for a moment, then removed (finding C-F2 reproduced)
   ✓ with the pin: the same swap is refused by the operating system; the content is never written outside, and the write completes in the real folder
   ✓ fail closed: a pin that cannot be taken refuses the write; no temp file, no target
-  attack run: 63 writes succeeded, 57 refused, attacker swaps that went through 10, attacker renames refused by the OS 19, empty files seen outside 0
+  attack run: 75 writes succeeded, 45 refused, attacker swaps that went through 14, attacker renames refused by the OS 22, empty files seen outside 0
   ✓ attack: the attacker really was running (it made swap attempts)
   ✓ attack: NOT ONE write put content outside the workspace
   ✓ attack: every write that reported success exists at the real path with exactly its content
@@ -1510,7 +1510,7 @@ agents-mind-m38.test.js
   ✓ m38 start failure: after repeated failures the client stops retrying
   ✓ m38 crash: a broker killed while idle is restarted for the next write, under a new process id, and the earlier file is intact
   ✓ m38 crash: a broker killed in the middle of a write rejects with BROKER_CRASHED and outcomeUnknown; the target does not exist (no partial file under the real name)
-  observed after the kill: a leftover temporary file (proj/.m37-c8a30122cdc27ef0.tmp, proj/.m37-fc97917bb9cecce6.tmp) remains in the workspace
+  observed after the kill: a leftover temporary file (proj/.m37-c61a12acf71f874f.tmp, proj/.m37-f9800c00152dd772.tmp) remains in the workspace
   ✓ m38 partial write (observed, documented): the only residue of an interrupted write is an unpublished temporary file named .m37-*.tmp in the target folder
   ✓ m38 cancel: a cancellation that arrives before the broker starts the write stops it cleanly (ABORTED) and the broker keeps running
   ✓ m38 cancel: a cancellation during an uninterruptible write waits a short grace, terminates the broker, reports the outcome as unknown, and nothing is published; the call returns long before the write would have finished
@@ -1552,7 +1552,7 @@ agents-mind-m39-spool.test.js
   ✓ m39 spool: garbage, an oversized file, wrongly named files and an order whose name does not match its id are ignored; the broker keeps working and writes nothing for them
   ✓ m39 spool: a spool broker started without the permission model refuses to run (exit 3)
   ✓ m39 spool: a broker killed in the middle of a write is detected by its missing heartbeat; the write rejects with BROKER_CRASHED and outcomeUnknown, the target does not exist
-  observed after the kill: leftover temporary file proj/.m37-7dcb8593ee9b07b4.tmp, proj/.m37-fb3317f8f0729089.tmp
+  observed after the kill: leftover temporary file proj/.m37-019920b067973d59.tmp, proj/.m37-385c959222e194b9.tmp
   ✓ m39 spool: after the broker dies while idle, the next write restarts it through the launcher under a new process id; earlier files are intact
   ✓ m39 spool: a cancellation before the write starts is honoured through a signed cancel marker (ABORTED); nothing is written and the broker keeps running
   ✓ m39 spool: a cancellation during an uninterruptible write waits a short grace, stops the broker task, reports the outcome as unknown, and nothing is published
@@ -5067,10 +5067,20 @@ sovereign-manager.test.js
   ✓ persistence: after stop and start the agent is running again (a new process) and the earlier chat is listed with its title
   ✓ persistence: the earlier conversation (both turns, model words and notes list) is restored from the agent's own store
   ✓ persistence: after the agent process is killed outright, the stale runtime file reads as stopped (not running)
-  ! Error: SovereignMind did not become ready (last state: stopped). See its log in the agent folder.
-    at Object.start (C:\RecoveredProjects\CodeSovereign-app-agents\electron\lib\sovereign-manager.js:93:11)
-    at async module.exports (C:\RecoveredProjects\CodeSovereign-app-agents\test\sovereign-manager.test.js:77:21)
-    at async C:\RecoveredProjects\CodeSovereign-app-agents\test\run.js:68:7
+  ✓ persistence: it can be started again after a hard kill, and the chat is still there
+  ✓ sovereign: only notes marked source "runtime" pass, the legacy joined text is never used, extra fields are dropped
+  ✓ sovereign: requests go to loopback with the agent's own owner token (from its folder), not one supplied by the page
+  ✓ sovereign: transcript notes are filtered the same way
+  ✓ sovereign: an error from the agent becomes an error for the caller, not a fake success
+  ✓ sovereign: a message that is empty or too long is refused before any request
+  ✓ sovereign: when the agent files are not in the build the state is not_installed, with a reason
+  ✓ sovereign: a stale runtime.json from a crashed agent reads as stopped, not running
+  ✓ sovereign: a live process that does not answer reads as unhealthy with a reason
+  ✓ wiring: main registers exactly the seventeen sovereign:* channels, all through the guarded ipcMain.handle
+  ✓ wiring: the preload exposes the same seventeen and no channel that returns a token or path
+  ✓ wiring: the agent names are checked in main before any call, the switch is stored in the app state and defaults to off
+  ✓ wiring: the app launches the agents with utilityProcess (the packaged app has the runAsNode fuse off) and stops them on quit
+  ✓ wiring: the packaged files include the three agent folders and exclude evaluation data and PowerShell provisioning scripts
 
 sovereign-ui.test.js
   ✓ ui wiring: the script is loaded after app.js and app.settings.js
@@ -5927,5 +5937,4 @@ zip.test.js
   ✓ extracted index.html
   ✓ extracted nested file length
 
-5199 passed, 1 failed
-failed: sovereign-manager.test.js (threw)
+5213 passed, 0 failed
