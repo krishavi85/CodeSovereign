@@ -54,6 +54,12 @@ module.exports = async function (t) {
   t.ok('ui: the Settings card carries the honest security note, the experimental switch and one row per agent', /not an isolated sandbox/.test(sh) && /Enable experimental Sovereign agents/.test(sh) && /SovereignMind/.test(sh) && /SovereignClaw/.test(sh));
   const web = load(undefined);
   t.ok('ui: in the browser preview (no desktop bridge) the card and the screen say the agents are desktop-only', /not available here/.test(web.__sovTest.settingsHtml()) && /desktop app/.test(web.__sovTest.chatHtml()));
+  const busy = load({ sovereign: {} }); busy.__sovTest.st.enabled = true; busy.__sovTest.st.agents.sovereignmind = { state: 'running' }; busy.__sovTest.st.busy = true;
+  const bh = busy.__sovTest.chatHtml();
+  t.ok('ui: while a reply is being generated there is a "Stop generating" button, Send is hidden and the box is locked', /data-sovc="cancel"[^>]*>Stop generating/.test(bh) && /data-sovc="send"[^>]*style="display:none"/.test(bh) && /<textarea[^>]*disabled/.test(bh));
+  t.ok('ui: when idle there is no Stop button', !/Stop generating/.test(on.__sovTest.chatHtml()));
+  t.ok('ui: a cancelled run is shown as "Generation stopped." (an event line), not as an error', /status === 'cancelled'/.test(src) && /Generation stopped./.test(src));
+  t.ok('ui: the open chat is remembered in storage inside try/catch and reopened only if it still exists on the agent', src.includes("localStorage.setItem('cs.sovereign.lastSession'") && src.includes('/* storage unavailable */') && src.includes('return x.id === last;'));
   const claw = on.__sovTest.settingsHtml();
   t.ok('ui: SovereignClaw is described as status and start/stop only', /Status and start\/stop only/.test(claw));
 };

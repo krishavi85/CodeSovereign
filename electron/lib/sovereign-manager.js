@@ -118,15 +118,47 @@ function createManager(o) {
     const j = await http(name, 'GET', '/v1/sessions/' + sid(id) + '/transcript');
     return (j.transcript || []).map((e) => e.role === 'assistant' ? { role: 'assistant', modelText: String(e.modelText || ''), runtimeNotes: (e.runtimeNotes || []).filter((n) => n && n.source === 'runtime').map(pickNote) } : { role: e.role, text: String(e.text || '') });
   }
+  const active = new Map(); // 'agent:session' -> runId of the generation in progress (so it can be cancelled without stopping the agent)
+  const pickAnswer = (r) => { const a = r && r.answer; return { status: r && r.status, runId: r && r.runId, modelText: a ? String(a.modelText || '') : '', runtimeNotes: a && Array.isArray(a.runtimeNotes) ? a.runtimeNotes.filter((n) => n && n.source === 'runtime').map(pickNote) : [], error: r && r.error ? { code: r.error.code, message: String(r.error.message || '').slice(0, 300) } : null }; };
+
   // -> { status, runId, modelText, runtimeNotes[], error? }. The legacy `text` field is never read.
+  // Uses the agent's streaming endpoint only to learn the run id early; the answer is taken from its final 'result' event.
   async function send(name, id, text) {
     need(); chatOnly(name);
     if (typeof text !== 'string' || !text.trim() || text.length > 20000) throw new Error('A message of 1 to 20000 characters is required');
-    const r = await http(name, 'POST', '/v1/sessions/' + sid(id) + '/messages', { text }, 10 * 60 * 1000);
-    const a = r && r.answer;
-    return { status: r && r.status, runId: r && r.runId, modelText: a ? String(a.modelText || '') : '', runtimeNotes: a && Array.isArray(a.runtimeNotes) ? a.runtimeNotes.filter((n) => n && n.source === 'runtime').map(pickNote) : [], error: r && r.error ? { code: r.error.code, message: String(r.error.message || '').slice(0, 300) } : null };
+    const key = name + ':' + sid(id);
+    if (active.has(key)) throw new Error('A reply is already being generated in this chat');
+    const info = readJson(path.join(homeOf(name), 'runtime.json'));
+    if (!info || !pidAlive(info.pid)) throw new Error(spec(name).label + ' is not running');
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10 * 60 * 1000);
+    active.set(key, { runId: null });
+    try {
+      const res = await fetchFn('http://127.0.0.1:' + info.port + '/v1/sessions/' + id + '/messages', { method: 'POST', signal: ctl.signal, headers: { authorization: 'Bearer ' + readTok(name), 'content-type': 'application/json' }, body: JSON.stringify({ text, stream: true }) });
+      if (!res.ok) { let j = null; try { j = await res.json(); } catch (_) { /* */ } throw new Error((j && j.error && (j.error.message || j.error)) || ('request failed (' + res.status + ')')); }
+      let result = null, buf = '';
+      const eat = (line) => {
+        if (!line.startsWith('data: ')) return;
+        let e; try { e = JSON.parse(line.slice(6)); } catch (_) { return; }
+        if (e && typeof e.runId === 'string' && /^run-[a-f0-9]{16}$/.test(e.runId)) active.get(key).runId = e.runId;
+        if (e && e.type === 'result') result = e.result;
+      };
+      if (res.body && res.body.getReader) {
+        const rd = res.body.getReader(), dec = new TextDecoder();
+        for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { eat(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); } }
+        if (buf) eat(buf);
+      } else { for (const line of (await res.text()).split('\n')) eat(line.replace(/\r$/, '')); }
+      if (!result) throw new Error('The agent ended the reply without a result');
+      return pickAnswer(result);
+    } finally { clearTimeout(timer); active.delete(key); }
   }
-  async function cancel(name, runId) { need(); chatOnly(name); if (typeof runId !== 'string' || !/^run-[a-f0-9]{16}$/.test(runId)) throw new Error('bad run id'); return http(name, 'POST', '/v1/runs/' + runId + '/cancel', {}); }
+  // Ends the generation in progress in this chat. The agent keeps running. -> { cancelled: boolean }
+  async function cancel(name, id) {
+    need(); chatOnly(name);
+    const cur = active.get(name + ':' + sid(id));
+    if (!cur || !cur.runId) return { cancelled: false };
+    const r = await http(name, 'POST', '/v1/runs/' + cur.runId + '/cancel', {}, 8000);
+    return { cancelled: !!(r && r.cancelled) };
+  }
 
   return { AGENTS, status, start, stop, shutdown, sessions, createSession, transcript, send, cancel };
 }

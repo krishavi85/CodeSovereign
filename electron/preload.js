@@ -140,7 +140,7 @@ contextBridge.exposeInMainWorld('desktop', {
     createSession: (name, title) => invoke('sovereign:createSession', name, title),
     transcript: (name, id) => invoke('sovereign:transcript', name, id),
     send: (name, id, text) => invoke('sovereign:send', name, id, text),
-    cancel: (name, runId) => invoke('sovereign:cancel', name, runId)
+    cancel: (name, sessionId) => invoke('sovereign:cancel', name, sessionId)
   },
 
   hermes: {

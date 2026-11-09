@@ -107,7 +107,7 @@
     var msgs = st.transcript.length ? st.transcript.map(msgHtml).join('') : '<div class="sov-empty"><p>' + (run ? 'Ask SovereignMind something.' : 'Start SovereignMind to begin.') + '</p></div>';
     if (st.busy) msgs += '<div class="sov-msg sov-asst"><div class="sov-who">SovereignMind</div><div class="sov-bubble sov-model sov-typing">Working…</div></div>';
     var err = st.error ? '<div class="sov-error">' + esc(st.error) + '</div>' : '';
-    var comp = '<div class="sov-comp"><textarea id="sovInput" rows="2" placeholder="' + (run ? 'Message SovereignMind' : 'Start SovereignMind first') + '"' + (run && !st.busy ? '' : ' disabled') + '>' + esc(st.draft) + '</textarea><button class="cs-btn cs-btn-primary sov-btn" data-sovc="send"' + (run && !st.busy ? '' : ' disabled') + '>Send</button></div>';
+    var comp = '<div class="sov-comp"><textarea id="sovInput" rows="2" placeholder="' + (run ? 'Message SovereignMind' : 'Start SovereignMind first') + '"' + (run && !st.busy ? '' : ' disabled') + '>' + esc(st.draft) + '</textarea><button class="cs-btn cs-btn-primary sov-btn" data-sovc="send"' + (run && !st.busy ? '' : ' disabled') + (st.busy ? ' style="display:none"' : '') + '>Send</button>' + (st.busy ? '<button class="cs-btn cs-btn-ghost sov-btn" data-sovc="cancel" id="sovCancel">Stop generating</button>' : '') + '</div>';
     return '<div class="sov-wrap">' + head + '<div class="sov-body">' + list + '<div class="sov-main"><div class="sov-scroll" id="sovScroll">' + msgs + '</div>' + err + comp + '</div></div></div>';
   }
   function paintChat() {
@@ -116,14 +116,17 @@
     var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight;
   }
   function loadSessions() { return api().sessions('sovereignmind').then(function (r) { if (r && r.ok) st.sessions = r.sessions.filter(function (s, i, arr) { return arr.findIndex(function (x) { return x.id === s.id; }) === i; }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }); }); }
+  function remember(id) { try { localStorage.setItem('cs.sovereign.lastSession', id || ''); } catch (_) { /* storage unavailable */ } }
+  function recall() { try { return localStorage.getItem('cs.sovereign.lastSession') || ''; } catch (_) { return ''; } }
   function openSession(id) {
+    remember(id);
     st.current = id; st.transcript = []; st.error = ''; paintChat();
     return api().transcript('sovereignmind', id).then(function (r) { if (r && r.ok) st.transcript = r.transcript; else st.error = (r && r.error) || 'Could not load the chat'; paintChat(); });
   }
   function send() {
     var inp = $('sovInput'); var text = inp ? inp.value.trim() : '';
     if (!text || st.busy) return;
-    var go = st.current ? Promise.resolve(st.current) : api().createSession('sovereignmind', text.slice(0, 40)).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Could not create the chat'); st.current = r.session.id; if (!st.sessions.some(function (x) { return x.id === r.session.id; })) st.sessions.unshift(r.session); return r.session.id; });
+    var go = st.current ? Promise.resolve(st.current) : api().createSession('sovereignmind', text.slice(0, 40)).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Could not create the chat'); st.current = r.session.id; remember(st.current); if (!st.sessions.some(function (x) { return x.id === r.session.id; })) st.sessions.unshift(r.session); return r.session.id; });
     st.draft = ''; st.error = ''; st.busy = true;
     go.then(function (id) {
       st.transcript.push({ role: 'user', text: text }); paintChat();
@@ -133,6 +136,7 @@
       if (r && r.ok) {
         var a = r.answer;
         if (a.status === 'done') st.transcript.push({ role: 'assistant', modelText: a.modelText, runtimeNotes: a.runtimeNotes });
+        else if (a.status === 'cancelled') st.transcript.push({ role: 'event', text: 'Generation stopped.' });
         else st.error = 'The run ended with status "' + esc(a.status) + '"' + (a.error && a.error.message ? ': ' + a.error.message : '') + '.';
       } else st.error = (r && r.error) || 'The message failed';
       paintChat();
@@ -146,6 +150,7 @@
       b.onclick = function () {
         var act = b.getAttribute('data-sovc');
         if (act === 'send') { st.draft = inp ? inp.value : st.draft; send(); }
+        else if (act === 'cancel') { b.disabled = true; b.textContent = 'Stopping…'; api().cancel('sovereignmind', st.current); }
         else if (act === 'new') { st.current = null; st.transcript = []; st.error = ''; paintChat(); }
         else if (act === 'settings') { S.screen = 'settings'; S.settingsSection = 'agents'; renderAll(); }
         else if (act === 'start' || act === 'stop') {
@@ -218,7 +223,7 @@
         try { document.body.classList.toggle('sov-screen', !!(window.S && S.screen === 'sovereign')); } catch (_) { /* no DOM */ }
         try {
           if (window.S && S.screen === 'settings') { var h = $('sovAgentsHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
-          if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(paintChat); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
+          if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(function () { var last = recall(); if (!st.current && last && st.sessions.some(function (x) { return x.id === last; })) return openSession(last); paintChat(); }); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
         } catch (_) { /* best effort */ }
         return r;
       };

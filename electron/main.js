@@ -756,7 +756,7 @@ function registerIpc() {
   ipcMain.handle('sovereign:createSession', async (_e, n, title) => { try { return ok({ session: await sovereign.createSession(sovName(n), title) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:transcript', async (_e, n, id) => { try { return ok({ transcript: await sovereign.transcript(sovName(n), id) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:send', async (_e, n, id, text) => { try { return ok({ answer: await sovereign.send(sovName(n), id, text) }); } catch (e) { return fail(e); } });
-  ipcMain.handle('sovereign:cancel', async (_e, n, runId) => { try { await sovereign.cancel(sovName(n), runId); return ok(); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }
   });
