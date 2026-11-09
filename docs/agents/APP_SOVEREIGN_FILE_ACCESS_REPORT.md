@@ -69,3 +69,13 @@ The user's first real write request ended with "denied and timed out". The agent
 4. **Stop did not end a run that was waiting for approval until the approval timed out** (with the longer wait it ended as `failed: RUN_TIMEOUT`). `Runner.cancel` now declines the approvals that belong to the cancelled run at once, so Stop ends the run promptly with status `cancelled`. This touches `agents/shared/runner.js` (additive; SovereignClaw uses the same file). Tested: cancel while an approval waits returns in under 8 seconds, the approval is gone, and a late approval cannot make the file appear.
 
 Verification: Electron acceptance now **39/39** (new steps: the approval window opened by itself with the banner and countdown shown; asking for it again keeps one window); sovereign file-access end to end 33 checks; UI 40 checks; full suite in `docs/evidence/app/full-suite-approval-visibility.txt`.
+
+## Demonstrated by the user, in the real app (2026-11-09, 4:20 PM)
+
+After the approval-visibility fixes, the user ran the workflow by hand in the real application (screenshots supplied by the user, not produced by a harness):
+- the approval window **opened by itself** when the request arrived, over the chat which showed the "Waiting for your approval" banner, a "Review approvals 1" button and "Stop generating";
+- the window showed the exact request: operation `file (write_workspace_file)`, target `file:C:/SovereignTest/notes.txt`, session and run ids, the expiry, the content hash, and the complete arguments (`content: "Hello from my first approved write."`, `target: "T1"`);
+- the user pressed **Approve this exact request**; the chat then showed the model's reply and an **Execution receipts** panel with `write_workspace_file` **verified** and `C:/SovereignTest/notes.txt` **verified**;
+- Windows Explorer showed one file `notes.txt` in `C:\SovereignTest` (09-Nov-26 4:20 PM) and Notepad showed exactly `Hello from my first approved write.` (35 characters, UTF-8), and the user's own `Get-Content` printed the same text.
+
+This is the first end-to-end run of the approve, execute and receipt path by a person. What a person has **not** yet exercised: the deny, duplicate-name, outside-folder, disable and restart cases (covered by the Electron acceptance harness and automated tests), and the native folder-picker and confirmation dialogs were used for set-up in this run but not recorded here.
