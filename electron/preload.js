@@ -140,6 +140,10 @@ contextBridge.exposeInMainWorld('desktop', {
     createSession: (name, title) => invoke('sovereign:createSession', name, title),
     transcript: (name, id) => invoke('sovereign:transcript', name, id),
     send: (name, id, text) => invoke('sovereign:send', name, id, text),
+    receipts: (name, id) => invoke('sovereign:receipts', name, id),
+    approvals: (name) => invoke('sovereign:approvals', name),
+    enableApprovals: (name) => invoke('sovereign:enableApprovals', name),
+    openApprovals: (name) => invoke('sovereign:openApprovals', name),
     cancel: (name, sessionId) => invoke('sovereign:cancel', name, sessionId)
   },
 

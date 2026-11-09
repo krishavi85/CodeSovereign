@@ -28,7 +28,7 @@ function createManager(o) {
   if (!baseHome) throw new Error('baseHome is required');
   const enabled = o.enabled || (() => false);
   // launch(binPath, args, env) -> { pid, kill() }. In the app this is Electron's utilityProcess (it works with the runAsNode fuse off); tests use plain Node.
-  const launch = o.launch || ((bin, args, env) => { const c = cp.spawn(process.execPath, [bin].concat(args), { env, stdio: 'ignore', windowsHide: true }); return { pid: c.pid, kill: () => { try { c.kill(); } catch (_) { /* gone */ } } }; });
+  const launch = o.launch || ((bin, args, env, opt) => { const c = cp.spawn(process.execPath, [bin].concat(args), { env, stdio: ['ignore', opt && opt.pipe ? 'pipe' : 'ignore', 'ignore'], windowsHide: true }); return { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } }, onData: (cb) => { if (c.stdout) c.stdout.on('data', (d) => cb(String(d))); } }; });
   const procs = new Map(); // agents this manager started (an agent the user started elsewhere is still controlled through its API)
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const fetchFn = o.fetch || fetch;
@@ -103,7 +103,64 @@ function createManager(o) {
     return status(name);
   }
 
-  function shutdown() { for (const h of procs.values()) { try { h.kill(); } catch (_) { /* gone */ } } procs.clear(); }
+
+  /* ---------------- approvals and receipts (SovereignMind) ---------------- */
+  const crypto = require('crypto');
+  const panels = new Map(); // agent -> handle of its approval-panel process
+  const presenterOk = (name) => { const j = readJson(path.join(homeOf(name), 'presenters.json')); return Array.isArray(j) && j.some((p) => p && typeof p.id === 'string' && typeof p.key === 'string' && p.key.length >= 32); };
+  const short = (v, n) => String(v == null ? '' : v).slice(0, n);
+
+  // -> { presenter: boolean, pending: [{ id, tool, operation, expiresAt }] }. Summary only: the full request is shown by the approval panel, never here.
+  async function approvals(name) {
+    need(); chatOnly(name);
+    const j = await http(name, 'GET', '/v1/approvals', null, 6000);
+    return { presenter: presenterOk(name), pending: (j.pending || []).slice(0, 50).map((e) => { const d = (e.info && e.info.display) || {}; return { id: short(e.id, 80), tool: short(d.tool || (e.info && e.info.tool), 60), operation: short(d.operation, 80), expiresAt: e.expiresAt }; }) };
+  }
+
+  // Registers a presenter (the key the approval panel uses to attest what was on screen) in the agent's own folder, then restarts the agent so it loads it.
+  // The caller (main process) must have asked the person first. Nothing here weakens the binding or attestation: it only creates the registration the panel already requires.
+  async function enableApprovals(name) {
+    need(); chatOnly(name);
+    if (!presenterOk(name)) {
+      fs.mkdirSync(homeOf(name), { recursive: true });
+      fs.writeFileSync(path.join(homeOf(name), 'presenters.json'), JSON.stringify([{ id: 'codesovereign-app', key: crypto.randomBytes(32).toString('hex') }]), { mode: 0o600 });
+      const st = await status(name);
+      if (st.state === 'running') { await stop(name); await start(name); }
+    }
+    return { presenter: presenterOk(name) };
+  }
+
+  // Starts the approval panel as its own process (it holds the approver secret and the presenter key, not this module) and returns its one-time launch link.
+  // The link is for the main process to load in an isolated window. It must never be returned to the page.
+  async function openApprovals(name) {
+    need(); chatOnly(name);
+    if (!presenterOk(name)) throw new Error('Approvals are not set up for ' + spec(name).label + '. Choose "Set up approvals" first.');
+    const st = await status(name);
+    if (st.state !== 'running') throw new Error(spec(name).label + ' is not running');
+    closeApprovals(name);
+    const panelBin = path.join(agentsDir, 'approval-panel.js');
+    if (!fs.existsSync(panelBin)) throw new Error('The approval panel is not part of this build');
+    const env = Object.assign({}, process.env, o.env || {});
+    const h = launch(panelBin, ['--enable', '--home', homeOf(name), '--port', '0'], env, { pipe: true });
+    panels.set(name, h);
+    const url = await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(() => reject(new Error('The approval panel did not start')), 10000);
+      if (!h.onData) { clearTimeout(timer); return reject(new Error('The approval panel cannot be read in this environment')); }
+      h.onData((d) => { buf += d; const m = /http:\/\/127\.0\.0\.1:\d+\/#[a-f0-9]{12}\.[a-f0-9]{48}/.exec(buf); if (m) { clearTimeout(timer); resolve(m[0]); } });
+    }).catch((e) => { closeApprovals(name); throw e; });
+    return { url };
+  }
+  function closeApprovals(name) { const h = panels.get(name); if (h) { try { h.kill(); } catch (_) { /* gone */ } panels.delete(name); } }
+
+  // -> [{ tool, state, runId, ts, files: [{ target, path, state }] }]: what the application's own ledger recorded for this chat. Never model text.
+  async function receipts(name, id) {
+    need(); chatOnly(name);
+    const j = await http(name, 'GET', '/v1/sessions/' + sid(id) + '/receipts');
+    return (j.receipts || []).slice(-100).map((r) => ({ tool: short(r.tool, 60), state: short(r.state, 30), runId: short(r.runId, 40), ts: short(r.ts, 40), files: (r.files || []).slice(0, 200).map((x) => ({ target: short(x.target, 20), path: short(x.path, 300), state: short(x.state, 20) })) }));
+  }
+
+  function shutdown() { for (const n of Array.from(panels.keys())) closeApprovals(n); for (const h of procs.values()) { try { h.kill(); } catch (_) { /* gone */ } } procs.clear(); }
 
   const chatOnly = (name) => { if (!spec(name).chat) throw new Error(spec(name).label + ' has no chat in this version'); };
   const sid = (v) => { if (typeof v !== 'string' || !SESSION_ID.test(v)) throw new Error('bad session id'); return v; };
@@ -160,7 +217,7 @@ function createManager(o) {
     return { cancelled: !!(r && r.cancelled) };
   }
 
-  return { AGENTS, status, start, stop, shutdown, sessions, createSession, transcript, send, cancel };
+  return { AGENTS, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
 }
 
 module.exports = { createManager, AGENTS };

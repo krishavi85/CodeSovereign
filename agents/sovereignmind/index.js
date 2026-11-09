@@ -221,6 +221,8 @@ const spec = {
     const m = () => rt.extra.memory, sk = () => rt.extra.skills;
     return [
       { method: 'GET', path: '/v1/authz', handler: () => rt.extra.authz.view() },
+      // M3.17: the execution receipts of one session as a client should show them: only what the application's own ledger recorded (tool, state, per-file outcome), never model text.
+      { method: 'GET', path: '/v1/sessions/:id/receipts', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); if (!rt.store.sessionMeta(c.params.id)) throw err('NOT_FOUND', 'session not found'); return { receipts: rt.extra.ledger.forSession(c.params.id).map((r) => ({ tool: r.tool, state: r.state, runId: r.runId, ts: r.ts, files: Array.isArray(r.outcomes) ? r.outcomes.map((o) => ({ target: o.target, path: o.path, state: o.state })) : [] })) }; } },
       // M3.16: a session as a client should display it: the model's words and the runtime's typed notes as separate fields. GET /v1/sessions/:id stays as the raw legacy record.
       { method: 'GET', path: '/v1/sessions/:id/transcript', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); const meta = rt.store.sessionMeta(c.params.id); if (!meta) throw err('NOT_FOUND', 'session not found'); const fmt = c.query.format === 'html' ? 'html' : 'structured'; return { session: meta, format: fmt, transcript: claimsLib.renderTranscript(rt.store.loadMessages(c.params.id), fmt), busy: rt.runner.isBusy(c.params.id) }; } },
       // M3.15: owner-only. Lists (default, dry run) or removes (apply: true) this installation's own orphaned temporary files in the workspace; reports everything it kept and why.

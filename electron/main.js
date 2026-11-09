@@ -756,6 +756,35 @@ function registerIpc() {
   ipcMain.handle('sovereign:createSession', async (_e, n, title) => { try { return ok({ session: await sovereign.createSession(sovName(n), title) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:transcript', async (_e, n, id) => { try { return ok({ transcript: await sovereign.transcript(sovName(n), id) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:send', async (_e, n, id, text) => { try { return ok({ answer: await sovereign.send(sovName(n), id, text) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:receipts', async (_e, n, id) => { try { return ok({ receipts: await sovereign.receipts(sovName(n), id) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:approvals', async (_e, n) => { try { return ok(await sovereign.approvals(sovName(n))); } catch (e) { return fail(e); } });
+  // Registering the approval presenter is a security setting: the person is asked here, in the main process, in a native dialog the page cannot answer for them.
+  ipcMain.handle('sovereign:enableApprovals', async (_e, n) => {
+    try {
+      sovName(n);
+      const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', buttons: ['Set up approvals', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Set up approvals', message: 'Allow SovereignMind to ask for your approval?',
+        detail: 'This creates a presenter key in the agent\'s own folder and restarts the agent. Privileged actions are then shown in a separate approval window, bound to the exact operation, and run only after you approve them there.\n\nThe key is a file readable by programs running as your Windows account. This is not OS isolation.' });
+      if (r.response !== 0) return ok({ presenter: false, cancelled: true });
+      return ok(await sovereign.enableApprovals(n));
+    } catch (e) { return fail(e); }
+  });
+  // The approval panel is its own process; its one-time launch link goes straight into an isolated window and is never returned to the page.
+  let approvalWin = null;
+  ipcMain.handle('sovereign:openApprovals', async (_e, n) => {
+    try {
+      const { url } = await sovereign.openApprovals(sovName(n));
+      if (approvalWin && !approvalWin.isDestroyed()) approvalWin.destroy();
+      const origin = new URL(url).origin;
+      approvalWin = new BrowserWindow({ width: 980, height: 740, title: 'Sovereign approvals', parent: win && !win.isDestroyed() ? win : undefined, autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, partition: 'sovereign-approvals' } });
+      const wc = approvalWin.webContents;
+      wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+      wc.on('will-navigate', (ev, u) => { try { if (new URL(u).origin !== origin) ev.preventDefault(); } catch (_) { ev.preventDefault(); } });
+      wc.session.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+      approvalWin.on('closed', () => { approvalWin = null; sovereign.closeApprovals(sovName(n)); });
+      await approvalWin.loadURL(url);
+      return ok();
+    } catch (e) { return fail(e); }
+  });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }

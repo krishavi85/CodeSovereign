@@ -104,8 +104,8 @@ module.exports = async function (t) {
     const main = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
     const pre = fs.readFileSync(path.join(__dirname, '..', 'electron', 'preload.js'), 'utf8');
     const chans = Array.from(main.matchAll(/ipcMain\.handle\('(sovereign:[a-zA-Z]+)'/g), (m) => m[1]).sort();
-    t.ok('wiring: main registers exactly the nine sovereign:* channels, all through the guarded ipcMain.handle', chans.join() === ['sovereign:cancel', 'sovereign:createSession', 'sovereign:send', 'sovereign:sessions', 'sovereign:setEnabled', 'sovereign:start', 'sovereign:status', 'sovereign:stop', 'sovereign:transcript'].join());
-    t.ok('wiring: the preload exposes the same nine and no channel that returns a token or path', chans.every((c) => pre.includes("'" + c + "'")) && !/token|home/i.test(pre.slice(pre.indexOf('sovereign: {'), pre.indexOf('hermes: {'))));
+    t.ok('wiring: main registers exactly the thirteen sovereign:* channels, all through the guarded ipcMain.handle', chans.join() === ['sovereign:approvals', 'sovereign:cancel', 'sovereign:createSession', 'sovereign:enableApprovals', 'sovereign:openApprovals', 'sovereign:receipts', 'sovereign:send', 'sovereign:sessions', 'sovereign:setEnabled', 'sovereign:start', 'sovereign:status', 'sovereign:stop', 'sovereign:transcript'].join());
+    t.ok('wiring: the preload exposes the same thirteen and no channel that returns a token or path', chans.every((c) => pre.includes("'" + c + "'")) && !/token|home/i.test(pre.slice(pre.indexOf('sovereign: {'), pre.indexOf('hermes: {'))));
     t.ok('wiring: the agent names are checked in main before any call, the switch is stored in the app state and defaults to off', /sovName/.test(main) && /store\.get\('sovereignAgentsEnabled'\) === true/.test(main));
     t.ok('wiring: the app launches the agents with utilityProcess (the packaged app has the runAsNode fuse off) and stops them on quit', /utilityProcess\.fork/.test(main) && /before-quit', \(\) => sovereign\.shutdown\(\)/.test(main));
     const pkg = require('../package.json');
