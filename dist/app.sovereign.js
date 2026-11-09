@@ -148,6 +148,7 @@
   function loadSessions() { return api().sessions('sovereignmind').then(function (r) { if (r && r.ok) st.sessions = r.sessions.filter(function (s, i, arr) { return arr.findIndex(function (x) { return x.id === s.id; }) === i; }).sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }); }); }
   function remember(id) { try { localStorage.setItem('cs.sovereign.lastSession', id || ''); } catch (_) { /* storage unavailable */ } }
   function recall() { try { return localStorage.getItem('cs.sovereign.lastSession') || ''; } catch (_) { return ''; } }
+  function restoreLast() { var last = recall(); if (!st.current && last && st.sessions.some(function (x) { return x.id === last; })) return openSession(last); return null; }
   function openSession(id) {
     remember(id);
     st.current = id; st.transcript = []; st.error = ''; paintChat();
@@ -195,7 +196,7 @@
           api()[act]('sovereignmind').then(function (x) {
             st.settingsBusy = '';
             if (x && x.ok) st.agents.sovereignmind = x.agent; else st.error = (x && x.error) || 'failed';
-            return act === 'start' && x && x.ok ? loadSessions() : null;
+            return act === 'start' && x && x.ok ? loadSessions().then(restoreLast) : null;
           }).then(function () { paintChat(); }, function (e) { st.settingsBusy = ''; st.error = String(e && e.message || e); paintChat(); });
         }
       };
@@ -264,7 +265,7 @@
         try { document.body.classList.toggle('sov-screen', !!(window.S && S.screen === 'sovereign')); } catch (_) { /* no DOM */ }
         try {
           if (window.S && S.screen === 'settings') { var h = $('sovAgentsHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
-          if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running') { loadApprovals().then(paintChat); startPolling(); } if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(function () { var last = recall(); if (!st.current && last && st.sessions.some(function (x) { return x.id === last; })) return openSession(last); paintChat(); }); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
+          if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running') { loadApprovals().then(paintChat); startPolling(); } if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(function () { return restoreLast() || paintChat(); }); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
         } catch (_) { /* best effort */ }
         return r;
       };
@@ -272,6 +273,6 @@
     }
     refresh().then(function () { if (st.enabled && window.renderAll) renderAll(); });
   }
-  if (window.__SOV_TEST) window.__sovTest = { receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
+  if (window.__SOV_TEST) window.__sovTest = { restoreLast: restoreLast, receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
   install();
 })();

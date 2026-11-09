@@ -74,6 +74,15 @@ module.exports = async function (t) {
   t.ok('ui receipts: each file shows its recorded state, and paths are escaped', /sov-rcf-verified">verified/.test(rp) && /sov-rcf-not_written">not_written/.test(rp) && !/<i>a<\/i>/.test(rp) && rp.includes('&lt;i&gt;a'));
   ap.__sovTest.st.receipts = [];
   t.ok('ui receipts: no panel when the ledger has nothing for the chat', ap.__sovTest.receiptsPanel() === '');
+  // restart, press Start: the last open chat is reopened (reported from the real app: the list came back but no chat was open)
+  const mem = {}; const rs = load({ sovereign: { transcript: async () => ({ ok: true, transcript: [{ role: 'user', text: 'hi' }] }), receipts: async () => ({ ok: true, receipts: [] }) } });
+  rs.localStorage = { getItem: (k) => mem[k] || null, setItem: (k, v) => { mem[k] = v; } };
+  mem['cs.sovereign.lastSession'] = 's2';
+  rs.__sovTest.st.sessions = [{ id: 's1' }, { id: 's2' }];
+  const opened = rs.__sovTest.restoreLast();
+  await opened;
+  t.ok('ui persistence: restoreLast reopens the remembered chat when it still exists, loads its transcript, and does nothing for a chat that is gone', rs.__sovTest.st.current === 's2' && rs.__sovTest.st.transcript.length === 1 && (() => { const g = load({ sovereign: {} }); g.localStorage = { getItem: () => 'gone', setItem() {} }; g.__sovTest.st.sessions = [{ id: 's1' }]; return g.__sovTest.restoreLast() === null && g.__sovTest.st.current === null; })());
+  t.ok('ui persistence: restoreLast is used after Start in the chat header and at screen load', (src.match(/restoreLast/g) || []).length >= 4);
   const claw = on.__sovTest.settingsHtml();
   t.ok('ui: SovereignClaw is described as status and start/stop only', /Status and start\/stop only/.test(claw));
 };
