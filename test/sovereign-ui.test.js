@@ -12,7 +12,7 @@ function load(desktop) {
   if (desktop && desktop.sovereign) desktop = { sovereign: Object.assign({ status: async () => ({ ok: false }) }, desktop.sovereign) };
   const win = { __SOV_TEST: true, S: { screen: 'sovereign' }, desktop };
   win.window = win;
-  win.document = { getElementById: () => null, createElement: () => ({}), head: { appendChild: (e) => styles.push(e) }, querySelectorAll: () => [] };
+  win.document = { body: { classList: { toggle() {} } }, getElementById: () => null, createElement: () => ({}), head: { appendChild: (e) => styles.push(e) }, querySelectorAll: () => [] };
   win.renderSettings = () => '<div class="card"><h3>Integrations</h3></div>';
   win.renderAll = () => '';
   win.renderRail = () => '<div style="flex:1"></div>';

@@ -181,7 +181,7 @@
       '.sov-notes{border:1px solid #2dd4bf;background:rgba(45,212,191,.07);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}.sov-notes-h{font-weight:700;color:#2dd4bf;margin-bottom:6px}.sov-notes-sub{font-weight:400;color:var(--muted);margin-left:6px}.sov-note-item+.sov-note-item{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(45,212,191,.3)}' +
       '.sov-event{align-self:center;font-size:11.5px;color:var(--muted)}.sov-error{margin:0 28px 8px;padding:9px 12px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid #f87171;font-size:12.5px;color:#fca5a5}' +
       '.sov-comp{display:flex;gap:10px;padding:14px 28px 20px;border-top:1px solid var(--line)}.sov-comp textarea{flex:1;resize:none;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:inherit;padding:10px 12px;font:inherit;font-size:13.5px}' +
-      '.sov-empty{margin:auto;text-align:center;color:var(--muted);padding:40px}.sov-empty h2{color:var(--text,#e6e9f2)}.sov-btn[disabled]{opacity:.5;cursor:not-allowed}';
+      'body.sov-screen #csDesktopBanner{display:none!important}.sov-empty{margin:auto;text-align:center;color:var(--muted);padding:40px}.sov-empty h2{color:var(--text,#e6e9f2)}.sov-btn[disabled]{opacity:.5;cursor:not-allowed}';
     document.head.appendChild(s);
   }
 
@@ -215,6 +215,7 @@
       var ra = window.renderAll;
       window.renderAll = function () {
         var r = ra.apply(this, arguments);
+        try { document.body.classList.toggle('sov-screen', !!(window.S && S.screen === 'sovereign')); } catch (_) { /* no DOM */ }
         try {
           if (window.S && S.screen === 'settings') { var h = $('sovAgentsHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
           if (window.S && S.screen === 'sovereign') { bindChat(); if (api() && st.enabled && st.agents.sovereignmind && st.agents.sovereignmind.state === 'running' && !st.sessions.length) loadSessions().then(paintChat); var sc = $('sovScroll'); if (sc) sc.scrollTop = sc.scrollHeight; }
