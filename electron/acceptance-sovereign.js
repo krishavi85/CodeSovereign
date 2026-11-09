@@ -15,6 +15,8 @@ const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
+const http = require('http');
 
 const RENDERER = path.join(__dirname, '..', 'dist', 'index.html');
 const MODEL = process.env.CS_SOV_MODEL || 'qwen2.5:7b-instruct';
@@ -113,6 +115,7 @@ async function run() {
       const gone = await fetch(origin + '/', { signal: AbortSignal.timeout(1500) }).then(() => false, () => true);
       rec('closing the approval window ends the panel process', gone === true);
     }
+    await fileAccessAcceptance({ call, S, rec, sleep, mindHome, freePort });
     const cl = (await call(S + ".status('sovereignclaw')")).agent;
     rec('SovereignClaw ran alongside Mind the whole time and is still running; stopping it does not stop Mind', cl.state === 'running' && (await call(S + ".stop('sovereignclaw')")).agent.state === 'stopped' && (await call(S + ".status('sovereignmind')")).agent.state === 'running');
   } catch (e) {
@@ -120,5 +123,154 @@ async function run() {
   }
   await finish();
 }
+
+
+// A deterministic stand-in for Ollama, used only for the file-access workflow so the tool call is exact. (The real model answers the earlier steps.)
+function scriptedModel() {
+  const queue = [];
+  const srv = http.createServer((req, res) => {
+    const send = (st, j) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (req.url === '/api/version') return send(200, { version: '0.0.0-fake' });
+    if (req.url === '/api/ps') return send(200, { models: [] });
+    if (req.url === '/api/tags') return send(200, { models: [{ name: 'fake:1b', digest: 'sha256:fake' }] });
+    if (req.url === '/api/show') return send(200, { model_info: { 'fake.context_length': 4096 }, capabilities: ['tools'], details: { family: 'fake', parameter_size: '1B', quantization_level: 'Q0' } });
+    if (req.url !== '/api/chat') return send(404, { error: 'nope' });
+    req.on('data', () => {}); req.on('end', () => {
+      const next = queue.length ? queue.shift() : 'ok';
+      res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+      const msg = typeof next === 'string' ? { role: 'assistant', content: next } : { role: 'assistant', content: '', tool_calls: [{ function: { name: next.tool, arguments: next.args } }] };
+      res.write(JSON.stringify({ model: 'fake:1b', message: msg, done: false }) + '\n');
+      res.end(JSON.stringify({ model: 'fake:1b', message: { role: 'assistant', content: '' }, done: true, prompt_eval_count: 10, eval_count: 5, total_duration: 1e6, load_duration: 0 }) + '\n');
+    });
+  });
+  return new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve({ url: 'http://127.0.0.1:' + srv.address().port, queue, close: () => new Promise((r) => { srv.close(() => r()); if (srv.closeAllConnections) srv.closeAllConnections(); }) })));
+}
+
+// The write-folder workflow in the real app: native dialogs are answered by the harness (global.__sovUi), everything else is the real bridge, agent, broker, panel and isolated window.
+async function fileAccessAcceptance(h) {
+  const { call, S, rec, sleep, mindHome } = h;
+  const sm = await scriptedModel();
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-sov-ws-'));
+  const ws = path.join(parent, 'dedicated-test-folder'); fs.mkdirSync(ws);
+  let nextPick = null, nextConfirm = false;
+  global.__sovUi = { pickFolder: async () => nextPick, confirm: async () => nextConfirm };
+  const readText = (w) => w.webContents.executeJavaScript('document.body ? document.body.innerText : \'\'');
+  const clickBtn = async (w, label) => { for (let i = 0; i < 80; i++) { const r = await w.webContents.executeJavaScript('(function(){var b=[].slice.call(document.querySelectorAll("button")).filter(function(x){return x.textContent.indexOf(' + JSON.stringify(label) + ')===0})[0]; if(!b) return "none"; b.click(); return "clicked"; })()').catch(() => 'err'); if (r === 'clicked') return true; await sleep(150); } return false; };
+  const panelWin = async () => { await call(S + ".openApprovals('sovereignmind')"); for (let i = 0; i < 40; i++) { const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().startsWith('http://127.0.0.1:')); if (w) return w; await sleep(150); } return null; };
+  const pend = async (n) => { for (let i = 0; i < 100; i++) { const a = await call(S + ".approvals('sovereignmind')"); if (a.ok && a.pending.length >= n) return a; await sleep(150); } return call(S + ".approvals('sovereignmind')"); };
+  const closePanel = async () => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && w.webContents.getURL().startsWith('http://127.0.0.1:')) w.close(); await sleep(500); };
+  try {
+    // point Mind at the scripted model for this part
+    await call(S + ".stop('sovereignmind')");
+    const cfgFile = path.join(mindHome, 'config.json');
+    fs.writeFileSync(cfgFile, JSON.stringify({ model: 'fake:1b', ollamaUrl: sm.url, numCtx: 8192, capabilities: false, memory: { embedder: { type: 'hashing' } } }));
+    const st = await call(S + ".start('sovereignmind')");
+    rec('file access: Mind restarted against a scripted model for the exact tool calls (the earlier steps used the real model)', st.ok && st.agent.state === 'running');
+
+    const fa0 = await call(S + ".fileAccess('sovereignmind')");
+    rec('file access is OFF by default, with no folder, overwrite off, and the mode stated as not OS isolation', fa0.ok && fa0.access.enabled === false && fa0.access.workspace === null && fa0.access.overwrite === false && /not OS isolation/.test(fa0.access.mode) && fa0.access.live === false);
+
+    nextPick = os.homedir();
+    const bad = await call(S + ".chooseFolder('sovereignmind')");
+    rec('the native picker is used, and a broad folder (the user profile) is refused with reasons and not remembered', bad.ok && bad.candidate === null && bad.problems.length > 0, bad.problems && bad.problems[0]);
+    nextPick = ws;
+    const good = await call(S + ".chooseFolder('sovereignmind')");
+    rec('a dedicated folder is accepted and shown back (empty)', good.ok && good.candidate && good.candidate.folder.toLowerCase() === fs.realpathSync.native(ws).toLowerCase() && good.candidate.items === 0);
+    nextConfirm = false;
+    const cancelled = await call(S + ".enableFileAccess('sovereignmind')");
+    rec('declining the confirmation dialog leaves file access off', cancelled.ok && cancelled.cancelled === true && (await call(S + ".fileAccess('sovereignmind')")).access.enabled === false);
+    nextPick = ws; await call(S + ".chooseFolder('sovereignmind')");
+    nextConfirm = true;
+    const en = await call(S + ".enableFileAccess('sovereignmind')");
+    rec('confirming enables file access for exactly the chosen folder, and the running agent now has the create tools', en.ok && en.access.enabled === true && en.access.live === true && en.access.workspace.toLowerCase() === fs.realpathSync.native(ws).toLowerCase());
+
+    /* ---- approve: the exact operation, the exact content ---- */
+    const CONTENT = 'Hello from SovereignMind \u2713\nSecond line, "quoted" & <tagged>\n';
+    const sess = await call(S + ".createSession('sovereignmind', 'File access')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: CONTENT } }, 'I created hello.txt.');
+    const sendA = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(sess.session.id) + ", 'Create hello.txt')");
+    const p1 = await pend(1);
+    const early = await Promise.race([sendA, sleep(100).then(() => 'still running')]);
+    rec('the request appears as a pending approval and nothing is on disk yet', p1.ok && p1.pending.length === 1 && p1.pending[0].tool === 'write_workspace_file' && !fs.existsSync(path.join(ws, 'hello.txt')), p1.pending.length ? undefined : JSON.stringify(early).slice(0, 360));
+    const aw = await panelWin();
+    let shown = ''; for (let i = 0; i < 40 && !shown.includes('hello.txt'); i++) { shown = await readText(aw); await sleep(150); }
+    rec('the approval window shows the file name in the chosen folder and the exact content, with the approve button', shown.includes('hello.txt') && shown.includes('Hello from SovereignMind') && shown.includes('Approve this exact request'), shown.slice(0, 0));
+    rec('clicking "Approve this exact request" in the real window is accepted', await clickBtn(aw, 'Approve this exact request'));
+    const ra = await sendA;
+    const disk = fs.existsSync(path.join(ws, 'hello.txt')) ? fs.readFileSync(path.join(ws, 'hello.txt')) : null;
+    rec('THE FILE ON DISK IS BYTE-FOR-BYTE THE APPROVED CONTENT', ra.ok && ra.answer.status === 'done' && disk && Buffer.compare(disk, Buffer.from(CONTENT, 'utf8')) === 0, disk ? disk.length + ' bytes' : 'no file');
+    const rc = await call(S + ".receipts('sovereignmind', " + JSON.stringify(sess.session.id) + ')');
+    rec('the receipt lists the file as verified (from the ledger, apart from the model words) and no runtime note was raised', rc.ok && rc.receipts.length === 1 && rc.receipts[0].files[0].state === 'verified' && ra.answer.runtimeNotes.length === 0 && /hello\.txt$/i.test(rc.receipts[0].files[0].path));
+    await closePanel();
+
+    /* ---- deny ---- */
+    const s2 = await call(S + ".createSession('sovereignmind', 'Deny')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'no' } }, 'I created denied.txt.');
+    const sendD = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(s2.session.id) + ", 'Create denied.txt')");
+    await pend(1); const dw = await panelWin();
+    const denied = await clickBtn(dw, 'Deny'); const rd = await sendD;
+    rec('denying in the real window writes nothing, and the false "created" claim raises a typed runtime note', denied && !fs.existsSync(path.join(ws, 'denied.txt')) && rd.ok && rd.answer.runtimeNotes.length >= 1);
+    await closePanel();
+
+    /* ---- duplicate ---- */
+    const s3 = await call(S + ".createSession('sovereignmind', 'Duplicate')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'OVERWRITE' } }, 'Done.');
+    await call(S + ".send('sovereignmind', " + JSON.stringify(s3.session.id) + ", 'Create hello.txt')");
+    rec('a duplicate file name does not overwrite: the existing bytes are unchanged and no approval was asked', Buffer.compare(fs.readFileSync(path.join(ws, 'hello.txt')), Buffer.from(CONTENT, 'utf8')) === 0 && (await call(S + ".approvals('sovereignmind')")).pending.length === 0);
+
+    /* ---- outside the workspace ---- */
+    const outside = path.join(parent, 'escape.txt');
+    const s4 = await call(S + ".createSession('sovereignmind', 'Outside')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'x' } }, { tool: 'write_workspace_file', args: { path: outside, content: 'y' } }, 'Done.');
+    await call(S + ".send('sovereignmind', " + JSON.stringify(s4.session.id) + ", 'Create ../escape.txt and C:/Windows/Temp/sov-accept-x.txt')");
+    rec('requests for files outside the chosen folder write nothing and ask for no approval', !fs.existsSync(outside) && !fs.existsSync('C:/Windows/Temp/sov-accept-x.txt') && (await call(S + ".approvals('sovereignmind')")).pending.length === 0);
+
+    /* ---- cancel while an approval waits ---- */
+    const s5 = await call(S + ".createSession('sovereignmind', 'Cancel')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'late' } }, 'ok');
+    const sendC = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(s5.session.id) + ", 'Create cancelled.txt')");
+    await pend(1);
+    let cc = { cancelled: false }; for (let i = 0; i < 30 && !cc.cancelled; i++) { cc = await call(S + ".cancel('sovereignmind', " + JSON.stringify(s5.session.id) + ')'); if (!cc.cancelled) await sleep(150); }
+    const rcn = await sendC; await sleep(600);
+    rec('cancelling while an approval is waiting ends the run and no file appears', cc.cancelled === true && rcn.ok && rcn.answer.status === 'cancelled' && !fs.existsSync(path.join(ws, 'cancelled.txt')));
+    await closePanel();
+
+    /* ---- disable: pending approvals are invalidated ---- */
+    const s6 = await call(S + ".createSession('sovereignmind', 'Disable')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'p' } }, 'ok');
+    const sendP2 = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(s6.session.id) + ", 'Create pending.txt')");
+    await pend(1);
+    const off = await call(S + ".disableFileAccess('sovereignmind')");
+    await sendP2.catch(() => 0);
+    rec('Disable file access turns it off, removes the grants, leaves the agent without write tools, and drops the waiting approval', off.ok && off.access.enabled === false && off.access.live === false && (await call(S + ".approvals('sovereignmind')")).pending.length === 0 && !fs.existsSync(path.join(ws, 'pending.txt')) && !('authz' in JSON.parse(fs.readFileSync(path.join(mindHome, 'config.json'), 'utf8'))));
+    const s7 = await call(S + ".createSession('sovereignmind', 'After')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'x' } }, 'I could not.');
+    await call(S + ".send('sovereignmind', " + JSON.stringify(s7.session.id) + ", 'Create after.txt')");
+    rec('a new write request after disabling is blocked (no file, no approval)', !fs.existsSync(path.join(ws, 'after.txt')) && (await call(S + ".approvals('sovereignmind')")).pending.length === 0);
+
+    /* ---- restart: saved policy comes back, nothing is pre-approved ---- */
+    nextPick = ws; await call(S + ".chooseFolder('sovereignmind')"); nextConfirm = true; await call(S + ".enableFileAccess('sovereignmind')");
+    await call(S + ".stop('sovereignmind')");
+    const stopped = await call(S + ".fileAccess('sovereignmind')");
+    await call(S + ".start('sovereignmind')");
+    const back = await call(S + ".fileAccess('sovereignmind')");
+    rec('after a stop and start the saved folder policy is restored as it was (same folder, create tools only) and nothing new was granted', stopped.access.enabled === true && stopped.access.live === null && back.access.enabled === true && back.access.live === true && back.access.workspace === stopped.access.workspace && back.access.overwrite === false);
+    const s8 = await call(S + ".createSession('sovereignmind', 'Restart')");
+    sm.queue.push({ tool: 'write_workspace_file', args: { target: 'T1', content: 'a' } }, 'ok');
+    const sendR = win_exec(h, S + ".send('sovereignmind', " + JSON.stringify(s8.session.id) + ", 'Create again.txt')");
+    const pr = await pend(1);
+    rec('after the restart a write still waits for a fresh approval (nothing is pre-approved)', pr.pending.length === 1 && !fs.existsSync(path.join(ws, 'again.txt')));
+    const rw = await panelWin(); await clickBtn(rw, 'Deny'); await sendR; await closePanel();
+    await call(S + ".disableFileAccess('sovereignmind')");
+  } catch (e) {
+    rec('file access acceptance: unexpected error', false, String(e && e.message || e));
+  } finally {
+    global.__sovUi = undefined;
+    await sm.close();
+    try { fs.rmSync(parent, { recursive: true, force: true }); } catch (_) { /* */ }
+  }
+}
+// run a bridge call in the page without waiting for it, and parse its result later
+function win_exec(h, expr) { return h.call(expr); }
 
 module.exports = { run };

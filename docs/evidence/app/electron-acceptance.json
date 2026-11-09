@@ -1,14 +1,14 @@
 {
-  "when": "2026-11-09T01:08:14.476Z",
+  "when": "2026-11-09T13:35:59.464Z",
   "electron": "43.6.0",
   "node": "24.20.0",
   "model": "qwen2.5:7b-instruct",
   "note": "Real Electron main, preload, IPC and utilityProcess; real agents and approval panel; real Ollama; throwaway data folder. The native consent dialog was not clicked.",
   "steps": [
     {
-      "name": "the preload exposes the sovereign bridge to the page (13 calls, none named for tokens or paths)",
+      "name": "the preload exposes the sovereign bridge to the page (17 calls, none that takes a path, token or url)",
       "ok": true,
-      "detail": "approvals,cancel,createSession,enableApprovals,openApprovals,receipts,send,sessions,setEnabled,start,status,stop,transcript"
+      "detail": "approvals,cancel,chooseFolder,createSession,disableFileAccess,enableApprovals,enableFileAccess,fileAccess,openApprovals,receipts,send,sessions,setEnabled,start,status,stop,transcript"
     },
     {
       "name": "a fresh data folder: SovereignMind reads stopped and the experimental switch is off",
@@ -25,7 +25,7 @@
     {
       "name": "both agents start through Electron utilityProcess and read running",
       "ok": true,
-      "detail": "mind pid 32696, claw pid 33228, 526 ms"
+      "detail": "mind pid 27304, claw pid 17732, 527 ms"
     },
     {
       "name": "the agents report the real model server as reachable",
@@ -39,7 +39,7 @@
     {
       "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
       "ok": true,
-      "detail": "2392 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+      "detail": "2893 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
     },
     {
       "name": "Stop generating through the bridge cancels the run and the agent keeps running",
@@ -63,7 +63,7 @@
     {
       "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
       "ok": true,
-      "detail": "http://127.0.0.1:52884/"
+      "detail": "http://127.0.0.1:58021/"
     },
     {
       "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
@@ -73,7 +73,7 @@
     {
       "name": "navigating the approval window to another origin is blocked",
       "ok": true,
-      "detail": "http://127.0.0.1:52884/"
+      "detail": "http://127.0.0.1:58021/"
     },
     {
       "name": "window.open from the approval window is denied",
@@ -81,6 +81,85 @@
     },
     {
       "name": "closing the approval window ends the panel process",
+      "ok": true
+    },
+    {
+      "name": "file access: Mind restarted against a scripted model for the exact tool calls (the earlier steps used the real model)",
+      "ok": true
+    },
+    {
+      "name": "file access is OFF by default, with no folder, overwrite off, and the mode stated as not OS isolation",
+      "ok": true
+    },
+    {
+      "name": "the native picker is used, and a broad folder (the user profile) is refused with reasons and not remembered",
+      "ok": true,
+      "detail": "Choose a dedicated sub-folder, not C:\\Users\\krish itself."
+    },
+    {
+      "name": "a dedicated folder is accepted and shown back (empty)",
+      "ok": true
+    },
+    {
+      "name": "declining the confirmation dialog leaves file access off",
+      "ok": true
+    },
+    {
+      "name": "confirming enables file access for exactly the chosen folder, and the running agent now has the create tools",
+      "ok": true
+    },
+    {
+      "name": "the request appears as a pending approval and nothing is on disk yet",
+      "ok": true
+    },
+    {
+      "name": "the approval window shows the file name in the chosen folder and the exact content, with the approve button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clicking \"Approve this exact request\" in the real window is accepted",
+      "ok": true
+    },
+    {
+      "name": "THE FILE ON DISK IS BYTE-FOR-BYTE THE APPROVED CONTENT",
+      "ok": true,
+      "detail": "62 bytes"
+    },
+    {
+      "name": "the receipt lists the file as verified (from the ledger, apart from the model words) and no runtime note was raised",
+      "ok": true
+    },
+    {
+      "name": "denying in the real window writes nothing, and the false \"created\" claim raises a typed runtime note",
+      "ok": true
+    },
+    {
+      "name": "a duplicate file name does not overwrite: the existing bytes are unchanged and no approval was asked",
+      "ok": true
+    },
+    {
+      "name": "requests for files outside the chosen folder write nothing and ask for no approval",
+      "ok": true
+    },
+    {
+      "name": "cancelling while an approval is waiting ends the run and no file appears",
+      "ok": true
+    },
+    {
+      "name": "Disable file access turns it off, removes the grants, leaves the agent without write tools, and drops the waiting approval",
+      "ok": true
+    },
+    {
+      "name": "a new write request after disabling is blocked (no file, no approval)",
+      "ok": true
+    },
+    {
+      "name": "after a stop and start the saved folder policy is restored as it was (same folder, create tools only) and nothing new was granted",
+      "ok": true
+    },
+    {
+      "name": "after the restart a write still waits for a fresh approval (nothing is pre-approved)",
       "ok": true
     },
     {

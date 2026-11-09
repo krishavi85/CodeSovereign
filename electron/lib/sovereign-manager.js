@@ -112,6 +112,20 @@ function createManager(o) {
   //   fileWrite: targetMode 'ids' (the model can only name application-issued target ids taken from files the USER named, all inside the folder), the existing broker, no overwrite tool;
   //   authz: a grant for the two create tools on that folder only, approval 'required' (each write goes through the operation-bound approval panel).
   // Application-level controls only: the agent, broker and panel run as the signed-in Windows user. This is not OS isolation.
+  // The file broker runs under Node's permission model, so it needs a real Node.js (22 or newer). Under plain Node that is the current executable; inside the app it is the
+  // node on this computer (never Electron's own executable). Not found: file access cannot be enabled, with a clear reason. There is no fallback to direct writes.
+  function findNode() {
+    if (o.nodeForBroker) return o.nodeForBroker();
+    if (!process.versions.electron) return { ok: true, path: process.execPath };
+    const r = cp.spawnSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    for (const line of String(r.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
+      if (!path.isAbsolute(line) || !/node(\.exe)?$/i.test(line)) continue;
+      const v = cp.spawnSync(line, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+      const m = /^v(\d+)\./.exec(String(v.stdout || '').trim());
+      if (m && Number(m[1]) >= 22) return { ok: true, path: line, version: String(v.stdout).trim() };
+    }
+    return { ok: false, reason: 'File access needs Node.js 22 or newer installed on this computer (the file broker runs under Node\'s permission model). Install Node.js, then try again.' };
+  }
   const cfgFile = (name) => path.join(homeOf(name), 'config.json');
   const readCfg = (name) => readJson(cfgFile(name)) || {};
   const writeCfg = (name, c) => { fs.mkdirSync(homeOf(name), { recursive: true }); const tmpf = cfgFile(name) + '.tmp-' + process.pid; fs.writeFileSync(tmpf, JSON.stringify(c, null, 2), { mode: 0o600 }); fs.renameSync(tmpf, cfgFile(name)); };
@@ -142,7 +156,7 @@ function createManager(o) {
     chatOnly(name);
     const c = readCfg(name), fw = c.fileWrite || {};
     const out = { enabled: fw.enabled === true && c.appFileAccess === true, workspace: fw.enabled === true && c.appFileAccess === true ? String(fw.workspace || '') : null, extensions: EXT.slice(), maxBytes: MAX_BYTES, overwrite: false, mode: 'application-level controls; runs as your Windows account; not OS isolation', presenter: presenterOk(name), notice: c.appFileAccessNotice || null, customPolicy: !!(c.authz && c.appFileAccess !== true), live: null };
-    try { const st = await status(name); if (st.state === 'running') { const h = await http(name, 'GET', '/health', null, 4000); out.live = WRITE_TOOLS.some((t) => (h.tools || []).includes(t)); } } catch (_) { /* not running */ }
+    try { const st = await status(name); if (st.state === 'running') { const j = await http(name, 'GET', '/v1/files/status', null, 4000); out.live = j.enabled === true && WRITE_TOOLS.every((t) => (j.tools || []).includes(t)) && !!(j.broker && j.broker.running && j.broker.confined) && !j.error; if (j.error) out.problem = String(j.error).slice(0, 200); else if (j.enabled && !(j.broker && j.broker.running)) out.problem = 'the file broker is not running'; else if (j.enabled && !(j.broker && j.broker.confined)) out.problem = 'the file broker is not confined'; } } catch (_) { /* not running */ }
     return out;
   }
 
@@ -155,18 +169,20 @@ function createManager(o) {
     if (!presenterOk(name)) throw new Error('Set up approvals first: every write needs an approval in the approval window.');
     const v = validateFolder(folder);
     if (!v.ok) throw new Error(v.problems.join(' '));
+    const nd = findNode();
+    if (!nd.ok) throw new Error(nd.reason);
     const prev = JSON.stringify(c);
     const ws = fwd(v.real);
     const next = Object.assign({}, c, {
       appFileAccess: true, appFileAccessNotice: undefined,
-      fileWrite: { enabled: true, workspace: v.real, maxBytes: MAX_BYTES, extensions: EXT, targetMode: 'ids', allowBatch: true },
+      fileWrite: { enabled: true, workspace: v.real, maxBytes: MAX_BYTES, extensions: EXT, targetMode: 'ids', allowBatch: true, broker: { nodePath: nd.path } },
       authz: { version: 1, user: 'owner', agents: ['sovereignmind'], sandbox: { effects: ['file'] }, workspace: { roots: [v.real], hosts: [] }, grants: WRITE_TOOLS.map((t) => ({ id: 'app-' + t, tool: t, effect: 'file', resources: ['file:' + ws + '/*'], approval: 'required' })) }
     });
     writeCfg(name, next);
     try {
       await restartIfRunning(name);
       const st = await fileAccess(name);
-      if (st.live === false) throw new Error('The agent did not turn file writing on. Nothing was changed.');
+      if (st.live !== true) throw new Error('File writing did not start' + (st.problem ? ': ' + st.problem : '') + '. Nothing was changed.');
       return st;
     } catch (e) { fs.writeFileSync(cfgFile(name), prev, { mode: 0o600 }); try { await restartIfRunning(name); } catch (_) { /* best effort */ } throw e; }
   }

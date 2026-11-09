@@ -75,6 +75,16 @@ module.exports = async function (t) {
     await mgr.enableApprovals('sovereignmind');
     t.ok('file access: enabling with a refused folder changes nothing', await mgr.enableFileAccess('sovereignmind', os.homedir()).then(() => false, () => true) && cfg().fileWrite === undefined);
 
+    {
+      // inside the app there is no Node of its own: a missing or broken Node must stop the enable cleanly (no fallback to direct writes)
+      const mkNode = (fn) => createManager({ baseHome: base, agentsDir: AGENTS, enabled: () => true, ports: { sovereignmind: port }, timeoutMs: 40000, nodeForBroker: fn });
+      const before = fs.readFileSync(path.join(mindHome, 'config.json'), 'utf8');
+      const r1 = await mkNode(() => ({ ok: false, reason: 'File access needs Node.js 22 or newer installed on this computer.' })).enableFileAccess('sovereignmind', ws).then(() => 'enabled', (e) => e.message);
+      t.ok('file access: with no usable Node.js the enable is refused with a clear reason and nothing is changed', /needs Node\.js 22/.test(r1) && fs.readFileSync(path.join(mindHome, 'config.json'), 'utf8') === before);
+      const r2 = await mkNode(() => ({ ok: true, path: path.join(parent, 'no-such-node.exe') })).enableFileAccess('sovereignmind', ws).then(() => 'enabled', (e) => e.message);
+      t.ok('file access: a Node path that cannot start the broker is detected (the agent reports the broker is not running), the config is restored, and the agent keeps running without write tools', /did not start/.test(r2) && fs.readFileSync(path.join(mindHome, 'config.json'), 'utf8') === before && (await mgr.fileAccess('sovereignmind')).enabled === false && (await mgr.status('sovereignmind')).state === 'running' && (await mgr.fileAccess('sovereignmind')).live === false);
+    }
+
     /* ---- 3. enable ---- */
     const en = await mgr.enableFileAccess('sovereignmind', ws);
     const c1 = cfg();

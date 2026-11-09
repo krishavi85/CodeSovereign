@@ -84,7 +84,7 @@
       '<div class="sov-desc" style="margin-bottom:12px">Local agents that run on this computer. Off by default. When turned on they start only when you press Start, and they stop when you quit the app.</div>' +
       '<label class="sov-toggle"><input type="checkbox" id="sovEnable"' + (st.enabled ? ' checked' : '') + '><span>Enable experimental Sovereign agents</span></label>' +
       '<div class="sov-rows">' + NAMES.map(agentRow).join('') + '</div>' + fileAccessHtml() +
-      '<div class="sov-note"><b>Security note.</b> These agents run as your Windows account. Other programs running as you can read their files and credentials, so this is not an isolated sandbox. File writing, Telegram and webhooks stay off. They need a local model server (Ollama) to answer.</div>' +
+      '<div class="sov-note"><b>Security note.</b> These agents run as your Windows account. Other programs running as you can read their files and credentials, so this is not an isolated sandbox. File writing is off unless you turn on File access below; Telegram and webhooks stay off. They need a local model server (Ollama) to answer.</div>' +
       '</div></div>';
   }
   function paintSettings() {
