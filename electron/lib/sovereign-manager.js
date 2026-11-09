@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
+const os = require('os');
 
 const AGENTS = {
   sovereignmind: { label: 'SovereignMind', bin: ['sovereignmind', 'bin.js'], port: 47602, chat: true },
@@ -69,8 +70,9 @@ function createManager(o) {
     } catch (e) { return Object.assign(base, { state: 'unhealthy', pid: info.pid, port: info.port, reason: 'The agent process is running but did not answer: ' + String(e.message).slice(0, 120) }); }
   }
 
-  async function start(name) {
+  async function start(name, opt) {
     need(); const s = spec(name);
+    if (s.chat && !(opt && opt.skipRevalidate)) { const c = readCfg(name); if (c.appFileAccess === true && c.fileWrite && c.fileWrite.enabled === true) { const v = validateFolder(c.fileWrite.workspace); if (!v.ok || v.real.toLowerCase() !== String(c.fileWrite.workspace).toLowerCase()) { const next = Object.assign({}, c, { fileWrite: Object.assign({}, c.fileWrite, { enabled: false }), appFileAccess: false, appFileAccessNotice: 'File access was switched off because the write folder is no longer valid: ' + (v.ok ? 'its location changed' : v.problems.join(' ')) }); delete next.authz; writeCfg(name, next); } } }
     if (!fs.existsSync(binOf(name))) throw new Error(s.label + ' is not part of this build');
     const cur = await status(name);
     if (cur.state === 'running') return cur;
@@ -103,6 +105,85 @@ function createManager(o) {
     return status(name);
   }
 
+
+
+  /* ---------------- file access (SovereignMind write folder) ---------------- */
+  // Off by default. The person picks ONE folder (native dialog in the main process; the page never supplies a path). Enabling writes the agent's own config:
+  //   fileWrite: targetMode 'ids' (the model can only name application-issued target ids taken from files the USER named, all inside the folder), the existing broker, no overwrite tool;
+  //   authz: a grant for the two create tools on that folder only, approval 'required' (each write goes through the operation-bound approval panel).
+  // Application-level controls only: the agent, broker and panel run as the signed-in Windows user. This is not OS isolation.
+  const cfgFile = (name) => path.join(homeOf(name), 'config.json');
+  const readCfg = (name) => readJson(cfgFile(name)) || {};
+  const writeCfg = (name, c) => { fs.mkdirSync(homeOf(name), { recursive: true }); const tmpf = cfgFile(name) + '.tmp-' + process.pid; fs.writeFileSync(tmpf, JSON.stringify(c, null, 2), { mode: 0o600 }); fs.renameSync(tmpf, cfgFile(name)); };
+  const WRITE_TOOLS = ['write_workspace_file', 'write_workspace_files'];
+  const EXT = ['.txt', '.md', '.json', '.csv'], MAX_BYTES = 65536;
+  const fwd = (p) => String(p).replace(/\\/g, '/');
+  const under = (a, b) => { const r = path.relative(a, b); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+
+  // -> { ok, real?, items?, problems: [] }. Refuses broad, system, profile and application folders. The agent checks again when it starts (a failed check disables writing; there is no fallback).
+  function validateFolder(folder) {
+    const problems = [];
+    if (typeof folder !== 'string' || !path.isAbsolute(folder) || /^[\\/]{2}/.test(folder)) return { ok: false, problems: ['Choose a folder on a local drive.'] };
+    let real;
+    try { real = fs.realpathSync.native(folder); if (!fs.statSync(real).isDirectory()) return { ok: false, problems: ['That is not a folder.'] }; } catch (_) { return { ok: false, problems: ['That folder does not exist or cannot be read.'] }; }
+    if (path.dirname(real) === real) problems.push('A whole drive cannot be the write folder.');
+    const env = process.env, hm = os.homedir();
+    const banned = [env.SystemRoot, env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData, path.dirname(hm), hm, env.APPDATA, env.LOCALAPPDATA, path.join(hm, 'Desktop'), path.join(hm, 'Documents'), path.join(hm, 'Downloads')].filter(Boolean);
+    for (const b of banned) { let rb; try { rb = fs.realpathSync.native(b); } catch (_) { rb = path.resolve(b); } if (real.toLowerCase() === rb.toLowerCase()) problems.push('Choose a dedicated sub-folder, not ' + rb + ' itself.'); else if (rb.toLowerCase().startsWith(real.toLowerCase() + path.sep)) problems.push('That folder contains protected folders (' + rb + '). Choose a narrower one.'); }
+    for (const sys of [env.SystemRoot, env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].filter(Boolean)) { let rs; try { rs = fs.realpathSync.native(sys); } catch (_) { rs = path.resolve(sys); } if (under(rs, real) && real.toLowerCase() !== rs.toLowerCase()) problems.push('Folders inside ' + rs + ' are not allowed.'); }
+    const appDir = path.resolve(agentsDir, '..');
+    for (const guarded of [appDir, baseHome]) { let g; try { g = fs.realpathSync.native(guarded); } catch (_) { g = path.resolve(guarded); } if (under(real, g) || under(g, real)) problems.push('That folder overlaps the application or its agent data.'); }
+    let items = 0; try { items = fs.readdirSync(real).length; } catch (_) { problems.push('That folder cannot be read.'); }
+    return { ok: problems.length === 0, real, items, problems };
+  }
+
+  // -> the file-access state for the page: never a token; the folder path is the person's own choice and is shown to them.
+  async function fileAccess(name) {
+    chatOnly(name);
+    const c = readCfg(name), fw = c.fileWrite || {};
+    const out = { enabled: fw.enabled === true && c.appFileAccess === true, workspace: fw.enabled === true && c.appFileAccess === true ? String(fw.workspace || '') : null, extensions: EXT.slice(), maxBytes: MAX_BYTES, overwrite: false, mode: 'application-level controls; runs as your Windows account; not OS isolation', presenter: presenterOk(name), notice: c.appFileAccessNotice || null, customPolicy: !!(c.authz && c.appFileAccess !== true), live: null };
+    try { const st = await status(name); if (st.state === 'running') { const h = await http(name, 'GET', '/health', null, 4000); out.live = WRITE_TOOLS.some((t) => (h.tools || []).includes(t)); } } catch (_) { /* not running */ }
+    return out;
+  }
+
+  async function restartIfRunning(name) { const st = await status(name); if (st.state === 'running') { await stop(name); await start(name, { skipRevalidate: true }); } }
+
+  async function enableFileAccess(name, folder) {
+    need(); chatOnly(name);
+    const c = readCfg(name);
+    if (c.authz && c.appFileAccess !== true) throw new Error('This agent already has its own authorization policy. The app will not change it.');
+    if (!presenterOk(name)) throw new Error('Set up approvals first: every write needs an approval in the approval window.');
+    const v = validateFolder(folder);
+    if (!v.ok) throw new Error(v.problems.join(' '));
+    const prev = JSON.stringify(c);
+    const ws = fwd(v.real);
+    const next = Object.assign({}, c, {
+      appFileAccess: true, appFileAccessNotice: undefined,
+      fileWrite: { enabled: true, workspace: v.real, maxBytes: MAX_BYTES, extensions: EXT, targetMode: 'ids', allowBatch: true },
+      authz: { version: 1, user: 'owner', agents: ['sovereignmind'], sandbox: { effects: ['file'] }, workspace: { roots: [v.real], hosts: [] }, grants: WRITE_TOOLS.map((t) => ({ id: 'app-' + t, tool: t, effect: 'file', resources: ['file:' + ws + '/*'], approval: 'required' })) }
+    });
+    writeCfg(name, next);
+    try {
+      await restartIfRunning(name);
+      const st = await fileAccess(name);
+      if (st.live === false) throw new Error('The agent did not turn file writing on. Nothing was changed.');
+      return st;
+    } catch (e) { fs.writeFileSync(cfgFile(name), prev, { mode: 0o600 }); try { await restartIfRunning(name); } catch (_) { /* best effort */ } throw e; }
+  }
+
+  // Stops new writes and drops every pending approval (a restarted agent holds none). The grants are removed from the policy, not just switched off.
+  async function disableFileAccess(name, notice) {
+    need(); chatOnly(name);
+    const c = readCfg(name);
+    if (c.appFileAccess === true) {
+      const next = Object.assign({}, c, { fileWrite: Object.assign({}, c.fileWrite || {}, { enabled: false }), appFileAccess: false, appFileAccessNotice: notice || undefined });
+      delete next.authz;
+      writeCfg(name, next);
+    }
+    closeApprovals(name);
+    await restartIfRunning(name);
+    return fileAccess(name);
+  }
 
   /* ---------------- approvals and receipts (SovereignMind) ---------------- */
   const crypto = require('crypto');
@@ -217,7 +298,7 @@ function createManager(o) {
     return { cancelled: !!(r && r.cancelled) };
   }
 
-  return { AGENTS, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
+  return { AGENTS, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
 }
 
 module.exports = { createManager, AGENTS };

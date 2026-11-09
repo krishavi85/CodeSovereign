@@ -57,7 +57,7 @@ async function run() {
     const S = 'window.desktop.sovereign';
 
     const keys = await call('Object.keys(' + S + ').sort()');
-    rec('the preload exposes the sovereign bridge to the page (13 calls, none named for tokens or paths)', Array.isArray(keys) && keys.length === 13 && !keys.some((k) => /token|home|path|secret|url/i.test(k)), keys.join(','));
+    rec('the preload exposes the sovereign bridge to the page (17 calls, none that takes a path, token or url)', Array.isArray(keys) && keys.length === 17 && !keys.some((k) => /token|home|path|secret|url/i.test(k)), keys.join(','));
     const s0 = await call(S + ".status('sovereignmind')");
     rec('a fresh data folder: SovereignMind reads stopped and the experimental switch is off', s0.ok && s0.agent.state === 'stopped' && s0.agent.enabled === false);
     const off = await call(S + ".start('sovereignmind')");

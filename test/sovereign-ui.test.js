@@ -61,6 +61,26 @@ module.exports = async function (t) {
   t.ok('ui: a cancelled run is shown as "Generation stopped." (an event line), not as an error', /status === 'cancelled'/.test(src) && /Generation stopped./.test(src));
   t.ok('ui: the open chat is remembered in storage inside try/catch and reopened only if it still exists on the agent', src.includes("localStorage.setItem('cs.sovereign.lastSession'") && src.includes('/* storage unavailable */') && src.includes('return x.id === last;'));
   t.ok('ui wording: a stored "Cancelled" event reads "Generation stopped." like a live cancel, and a stopped agent says its chats load on Start', on.__sovTest.msgHtml({ role: 'event', text: 'Cancelled' }).includes('Generation stopped.') && /Start SovereignMind to see your chats/.test(stopped.__sovTest.chatHtml()) && /No chats yet/.test(on.__sovTest.chatHtml()));
+  // file access (Settings)
+  const fo = load({ sovereign: {} }); fo.__sovTest.st.enabled = true;
+  fo.__sovTest.st.fa.access = { enabled: false, workspace: null, extensions: ['.txt'], maxBytes: 65536, overwrite: false, presenter: true, notice: null };
+  const offH = fo.__sovTest.fileAccessHtml();
+  t.ok('ui file access: shown as Off by default, with a Choose folder button and Enable disabled until a folder is chosen', /File access <span class="sov-chip ">Off/.test(offH) && /data-sovfa="choose"/.test(offH) && /data-sovfa="enable"[^>]*disabled/.test(offH) && /cannot create files right now/.test(offH));
+  fo.__sovTest.st.fa.candidate = { folder: 'C:\\Work\\<b>x</b>', items: 3 }; fo.__sovTest.st.fa.problems = ['Choose a dedicated sub-folder.'];
+  const candH = fo.__sovTest.fileAccessHtml();
+  t.ok('ui file access: a chosen folder is shown (escaped) with its item count and the never-overwritten promise; problems are shown; Enable is available', candH.includes('&lt;b&gt;x') && !/<b>x<\/b>/.test(candH) && /3 items already inside/.test(candH) && /Choose a dedicated sub-folder/.test(candH) && !/data-sovfa="enable"[^>]*disabled/.test(candH));
+  fo.__sovTest.st.fa.access.presenter = false;
+  t.ok('ui file access: without approvals set up, Enable stays disabled and the page says why', /data-sovfa="enable"[^>]*disabled/.test(fo.__sovTest.fileAccessHtml()) && /First set up approvals/.test(fo.__sovTest.fileAccessHtml()));
+  fo.__sovTest.st.fa.access = { enabled: true, workspace: 'C:\\Work\\test-folder', extensions: ['.txt', '.md'], maxBytes: 65536, overwrite: false, presenter: true };
+  const onH = fo.__sovTest.fileAccessHtml();
+  t.ok('ui file access: when On it shows the folder, what it can and cannot do, that every file needs approval, the security mode (not OS isolation), and a Disable button', /sov-chip sov-good">On/.test(onH) && onH.includes('test-folder') && /Every file needs your approval/.test(onH) && /Cannot:<\/b> overwrite, read, move or delete/.test(onH) && /not OS-level isolation/.test(onH) && /data-sovfa="disable"/.test(onH) && /Stops new writes and cancels any approval/.test(onH));
+  fo.__sovTest.st.fa.access = { enabled: false, notice: 'File access was switched off because the write folder is no longer valid: x', extensions: [], presenter: true };
+  t.ok('ui file access: a notice explaining why access was switched off is shown', /switched off because the write folder is no longer valid/.test(fo.__sovTest.fileAccessHtml()));
+  fo.__sovTest.st.fa.access = { enabled: true, workspace: 'C:\\Work\\test-folder', customPolicy: true, extensions: [] };
+  t.ok('ui file access: an agent with its own policy is left alone (no enable or disable buttons)', !/data-sovfa=/.test(fo.__sovTest.fileAccessHtml()) && /own authorization policy/.test(fo.__sovTest.fileAccessHtml()));
+  const srcMain = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8'), srcPre = fs.readFileSync(path.join(__dirname, '..', 'electron', 'preload.js'), 'utf8');
+  t.ok('ui file access: no call from the page takes a folder: chooseFolder and enableFileAccess carry only the agent name, and the page code has no way to submit a path', /chooseFolder: \(name\) =>/.test(srcPre) && /enableFileAccess: \(name\) =>/.test(srcPre) && /ipcMain\.handle\('sovereign:fileAccessEnable', async \(_e, n\) =>/.test(srcMain) && !/enableFileAccess\('sovereignmind',/.test(src));
+  t.ok('ui file access: enabling needs a second native confirmation in the main process, and the folder comes from the dialog result held by the main process', /sovConfirm\(\{ yes: 'Enable file access'/.test(srcMain) && /sovCandidate = v\.ok \?/.test(srcMain) && /if \(!sovCandidate\) throw new Error\('Choose a folder first\.'\)/.test(srcMain));
   // approvals and receipts
   const ap = load({ sovereign: {} }); ap.__sovTest.st.enabled = true; ap.__sovTest.st.agents.sovereignmind = { state: 'running' };
   ap.__sovTest.st.approvals = { presenter: false, pending: [] };

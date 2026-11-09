@@ -789,6 +789,36 @@ function registerIpc() {
       return ok();
     } catch (e) { return fail(e); }
   });
+  /* ---- Mind file access. The page cannot name a folder: the person picks it in a native dialog owned by the main process, the main process keeps the choice, and the
+     page can only ask to enable "the folder chosen just now". Enabling needs a second native confirmation. (The acceptance run replaces the two dialogs through global.__sovUi.) ---- */
+  let sovCandidate = null; // { real, at } chosen by the person in the dialog, held here only
+  const sovUi = () => global.__sovUi || {};
+  const sovPick = async () => { if (sovUi().pickFolder) return sovUi().pickFolder(); const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: 'Choose the one folder SovereignMind may create files in', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose this folder' }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; };
+  const sovConfirm = async (o) => { if (sovUi().confirm) return sovUi().confirm(o); const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [o.yes, 'Cancel'], defaultId: 1, cancelId: 1, title: o.title, message: o.message, detail: o.detail }); return r.response === 0; };
+  ipcMain.handle('sovereign:fileAccess', async (_e, n) => { try { return ok({ access: await sovereign.fileAccess(sovName(n)), candidate: sovCandidate ? { folder: sovCandidate.real, items: sovCandidate.items } : null }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:fileAccessChoose', async (_e, n) => {
+    try {
+      sovName(n);
+      const picked = await sovPick();
+      if (!picked) return ok({ candidate: sovCandidate ? { folder: sovCandidate.real, items: sovCandidate.items } : null, cancelled: true });
+      const v = sovereign.validateFolder(picked);
+      sovCandidate = v.ok ? { real: v.real, items: v.items } : null;
+      return ok({ candidate: sovCandidate ? { folder: v.real, items: v.items } : null, problems: v.problems });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('sovereign:fileAccessEnable', async (_e, n) => {
+    try {
+      sovName(n);
+      if (!sovCandidate) throw new Error('Choose a folder first.');
+      const f = sovCandidate;
+      const yes = await sovConfirm({ yes: 'Enable file access', title: 'Enable file access', message: 'Allow SovereignMind to create new files in this folder?',
+        detail: f.real + '\n\nSovereignMind can ask to create new text files (.txt, .md, .json, .csv; up to 64 KB each) inside this folder only. Every file must be approved by you in the approval window, which shows the exact file and content first. It cannot overwrite, read, move or delete files, and it cannot write anywhere else.\n\nThis uses application-level controls. The agent runs as your Windows account, so this is not OS-level isolation. Use a dedicated folder.' });
+      if (!yes) return ok({ cancelled: true });
+      sovCandidate = null;
+      return ok({ access: await sovereign.enableFileAccess(sovName(n), f.real) });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('sovereign:fileAccessDisable', async (_e, n) => { try { sovCandidate = null; return ok({ access: await sovereign.disableFileAccess(sovName(n)) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }

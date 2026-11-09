@@ -15,7 +15,7 @@
     sovereignmind: 'Memory-backed assistant with approvals and receipts. Chat is available here.',
     sovereignclaw: 'Personal-automation runtime (scheduler, gateway, channels). Status and start/stop only in this version.'
   };
-  var st = { approvals: { presenter: false, pending: [] }, receipts: [], poll: null, enabled: false, agents: {}, sessions: [], current: null, transcript: [], busy: false, error: '', draft: '', loaded: false, settingsBusy: '' };
+  var st = { fa: { access: null, candidate: null, problems: [], busy: '' }, approvals: { presenter: false, pending: [] }, receipts: [], poll: null, enabled: false, agents: {}, sessions: [], current: null, transcript: [], busy: false, error: '', draft: '', loaded: false, settingsBusy: '' };
 
   function api() { return window.desktop && window.desktop.sovereign ? window.desktop.sovereign : null; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
@@ -25,7 +25,7 @@
   function refresh() {
     var a = api();
     if (!a) return Promise.resolve();
-    return Promise.all(NAMES.map(function (n) { return a.status(n).then(function (r) { if (r && r.ok) { st.agents[n] = r.agent; st.enabled = !!r.agent.enabled; } }, function () { /* ignore */ }); })).then(function () { st.loaded = true; });
+    return Promise.all(NAMES.map(function (n) { return a.status(n).then(function (r) { if (r && r.ok) { st.agents[n] = r.agent; st.enabled = !!r.agent.enabled; } }, function () { /* ignore */ }); })).then(function () { return a.fileAccess ? a.fileAccess('sovereignmind').then(function (r) { if (r && r.ok) { st.fa.access = r.access; if (!r.candidate) st.fa.candidate = null; } }, function () { /* not available */ }) : null; }).then(function () { st.loaded = true; });
   }
   function repaint() {
     if (window.S && S.screen === 'settings') paintSettings();
@@ -51,12 +51,39 @@
       : '<button class="cs-btn cs-btn-primary sov-btn" data-sov="start" data-name="' + n + '"' + (busy || !st.enabled ? ' disabled' : '') + ' title="' + (st.enabled ? '' : 'Turn on the experimental switch first') + '">' + (busy ? 'Starting…' : 'Start') + '</button>');
     return '<div class="sov-row"><div class="sov-row-main"><div class="sov-name">' + esc(LABEL[n]) + ' ' + chip(a) + '</div><div class="sov-desc">' + esc(BLURB[n]) + '</div>' + (detail ? '<div class="sov-detail">' + detail + '</div>' : '') + '</div><div>' + btn + '</div></div>';
   }
+  function faBasename(p) { var s = String(p || '').replace(/[\\/]+$/, ''); var i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')); return i >= 0 ? s.slice(i + 1) : s; }
+  function fileAccessHtml() {
+    var fa = st.fa, a = fa.access;
+    if (!a) return '';
+    var on = a.enabled === true, busy = !!fa.busy;
+    var head = '<div class="sov-fa-h"><div class="sov-name">File access <span class="sov-chip ' + (on ? 'sov-good' : '') + '">' + (on ? 'On' : 'Off') + '</span></div><div class="sov-desc">Lets SovereignMind create new text files in one folder you choose. Off by default.</div></div>';
+    var notice = a.notice ? '<div class="sov-warnbox">' + esc(a.notice) + '</div>' : '';
+    if (a.customPolicy) return '<div class="sov-fa">' + head + '<div class="sov-warnbox">This agent has its own authorization policy, so the app does not manage file access for it.</div></div>';
+    var body;
+    if (on) {
+      body = '<div class="sov-fa-folder"><span class="sov-fa-label">Folder</span><code>' + esc(a.workspace) + '</code></div>' +
+        '<ul class="sov-fa-list"><li><b>Can:</b> create new files ending in ' + esc((a.extensions || []).join(', ')) + ', up to ' + Math.round((a.maxBytes || 65536) / 1024) + ' KB each, inside this folder only.</li>' +
+        '<li><b>Every file needs your approval</b> in the approval window, which shows the exact file and content first.</li>' +
+        '<li><b>Cannot:</b> overwrite, read, move or delete files, or write anywhere else. Existing files are never replaced.</li>' +
+        '<li><b>Security mode:</b> application-level controls. The agent runs as your Windows account, so this is not OS-level isolation. Use a dedicated folder.</li></ul>' +
+        '<div class="sov-fa-actions"><button class="cs-btn cs-btn-ghost sov-btn sov-danger" data-sovfa="disable"' + (busy ? ' disabled' : '') + '>' + (fa.busy === 'disable' ? 'Disabling…' : 'Disable file access') + '</button><span class="sov-desc">Stops new writes and cancels any approval that is waiting.</span></div>';
+    } else {
+      var c = fa.candidate;
+      var probs = fa.problems && fa.problems.length ? '<div class="sov-warnbox">' + fa.problems.map(esc).join('<br>') + '</div>' : '';
+      var cand = c ? '<div class="sov-fa-folder"><span class="sov-fa-label">Chosen</span><code>' + esc(c.folder) + '</code><span class="sov-desc">' + (c.items ? c.items + ' items already inside; they will never be overwritten.' : 'Empty folder.') + '</span></div>' : '';
+      var need = !a.presenter ? '<div class="sov-desc">First set up approvals (in the Sovereign chat header): every write needs one.</div>' : '';
+      body = '<div class="sov-desc">SovereignMind cannot create files right now.</div>' + cand + probs + need +
+        '<div class="sov-fa-actions"><button class="cs-btn cs-btn-ghost sov-btn" data-sovfa="choose"' + (busy ? ' disabled' : '') + '>' + (c ? 'Choose a different folder…' : 'Choose folder…') + '</button>' +
+        '<button class="cs-btn cs-btn-primary sov-btn" data-sovfa="enable"' + (!c || !a.presenter || busy ? ' disabled' : '') + '>' + (fa.busy === 'enable' ? 'Enabling…' : 'Enable file access…') + '</button></div>';
+    }
+    return '<div class="sov-fa">' + head + notice + body + '</div>';
+  }
   function settingsHtml() {
     if (!api()) return '<div id="sovAgentsHost"><div class="card sov-card"><h3 class="cs-h3">Sovereign agents (experimental)</h3><div class="sov-desc">SovereignMind and SovereignClaw run in the desktop app. This is the browser preview, so they are not available here.</div></div></div>';
     return '<div id="sovAgentsHost"><div class="card sov-card"><h3 class="cs-h3">Sovereign agents (experimental)</h3>' +
       '<div class="sov-desc" style="margin-bottom:12px">Local agents that run on this computer. Off by default. When turned on they start only when you press Start, and they stop when you quit the app.</div>' +
       '<label class="sov-toggle"><input type="checkbox" id="sovEnable"' + (st.enabled ? ' checked' : '') + '><span>Enable experimental Sovereign agents</span></label>' +
-      '<div class="sov-rows">' + NAMES.map(agentRow).join('') + '</div>' +
+      '<div class="sov-rows">' + NAMES.map(agentRow).join('') + '</div>' + fileAccessHtml() +
       '<div class="sov-note"><b>Security note.</b> These agents run as your Windows account. Other programs running as you can read their files and credentials, so this is not an isolated sandbox. File writing, Telegram and webhooks stay off. They need a local model server (Ollama) to answer.</div>' +
       '</div></div>';
   }
@@ -71,6 +98,25 @@
     var h = $('sovAgentsHost'); if (!h) return;
     var en = $('sovEnable');
     if (en) en.onchange = function () { api().setEnabled(en.checked).then(function () { return refresh(); }).then(repaint); };
+    Array.prototype.forEach.call(h.querySelectorAll('[data-sovfa]'), function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-sovfa'), a = api();
+        if (act === 'choose') {
+          a.chooseFolder('sovereignmind').then(function (r) { if (r && r.ok) { st.fa.candidate = r.candidate; st.fa.problems = r.problems || []; } else if (window.toast) toast((r && r.error) || 'Could not open the folder picker', '#f59e0b'); paintSettings(); });
+        } else if (act === 'enable') {
+          st.fa.busy = 'enable'; paintSettings();
+          a.enableFileAccess('sovereignmind').then(function (r) {
+            st.fa.busy = '';
+            if (r && r.ok && r.access) { st.fa.access = r.access; st.fa.candidate = null; st.fa.problems = []; if (window.toast) toast('File access is on for the folder you chose', '#34d399'); }
+            else if (r && !r.ok && window.toast) toast(r.error || 'File access was not enabled', '#f59e0b');
+            return refresh();
+          }).then(repaint, function () { st.fa.busy = ''; repaint(); });
+        } else if (act === 'disable') {
+          st.fa.busy = 'disable'; paintSettings();
+          a.disableFileAccess('sovereignmind').then(function (r) { st.fa.busy = ''; if (r && r.ok) { st.fa.access = r.access; if (window.toast) toast('File access is off. Pending approvals were cancelled.', '#34d399'); } else if (window.toast) toast((r && r.error) || 'Could not disable file access', '#f59e0b'); return refresh(); }).then(repaint, function () { st.fa.busy = ''; repaint(); });
+        }
+      };
+    });
     Array.prototype.forEach.call(h.querySelectorAll('[data-sov]'), function (b) {
       b.onclick = function () {
         var n = b.getAttribute('data-name'), act = b.getAttribute('data-sov');
@@ -127,7 +173,7 @@
   function chatHtml() {
     var a = st.agents.sovereignmind, run = a && a.state === 'running';
     if (!api()) return '<div class="sov-empty"><h2>Sovereign</h2><p>SovereignMind chat is available in the desktop app.</p></div>';
-    var head = '<div class="sov-head"><div><div class="sov-title">SovereignMind ' + chip(a) + '</div><div class="sov-sub">' + (run ? (a.model ? 'Model ' + esc(a.model) : 'Running') + (a.modelServer === 'unreachable' ? ' · <span class="sov-warn">model server not reachable</span>' : '') : 'Experimental agent. Start it to chat.') + '</div></div>' +
+    var head = '<div class="sov-head"><div><div class="sov-title">SovereignMind ' + chip(a) + '</div><div class="sov-sub">' + (run ? (a.model ? 'Model ' + esc(a.model) : 'Running') + (st.fa.access && st.fa.access.enabled ? ' · <span class="sov-chip sov-good">Files: ' + esc(faBasename(st.fa.access.workspace)) + '</span>' : '') + (a.modelServer === 'unreachable' ? ' · <span class="sov-warn">model server not reachable</span>' : '') : 'Experimental agent. Start it to chat.') + '</div></div>' +
       '<div class="sov-head-btns">' + (run ? approvalsBtn() + '<button class="cs-btn cs-btn-ghost sov-btn" data-sovc="stop">Stop</button>' : '<button class="cs-btn cs-btn-primary sov-btn" data-sovc="start"' + (st.settingsBusy === 'sovereignmind' ? ' disabled' : '') + '>' + (st.settingsBusy === 'sovereignmind' ? 'Starting…' : 'Start SovereignMind') + '</button>') + '</div></div>';
     if (!st.enabled) return '<div class="sov-wrap">' + head + '<div class="sov-empty"><p>The experimental Sovereign agents are turned off.</p><button class="cs-btn cs-btn-primary" data-sovc="settings">Open Settings</button></div></div>';
     var list = '<div class="sov-side"><button class="cs-btn cs-btn-primary sov-btn" data-sovc="new"' + (run ? '' : ' disabled') + '>New chat</button><div class="sov-sessions">' +
@@ -228,6 +274,8 @@
       '.sov-wait{align-self:stretch;border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}' +
       '.sov-receipts{border:1px solid #60a5fa;background:rgba(96,165,250,.07);border-radius:10px;padding:10px 12px;font-size:12.5px;align-self:stretch}.sov-receipts-h{font-weight:700;color:#60a5fa;margin-bottom:6px}.sov-rc+.sov-rc{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(96,165,250,.3)}.sov-rc-tool{font-family:ui-monospace,Consolas,monospace}.sov-rc-files{margin:6px 0 0;padding-left:18px}.sov-rc-files li{margin:2px 0;word-break:break-all}' +
       '.sov-rcf-verified,.sov-rc-completed,.sov-rc-verified{color:#34d399;border-color:#34d399}.sov-rcf-not_written,.sov-rc-denied,.sov-rc-failed,.sov-rcf-unknown{color:#f87171;border-color:#f87171}' +
+      '.sov-fa{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px}.sov-fa-h{margin-bottom:10px}.sov-fa-folder{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;font-size:12.5px}.sov-fa-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.sov-fa-folder code{background:rgba(255,255,255,.06);padding:3px 8px;border-radius:6px;word-break:break-all}' +
+      '.sov-fa-list{margin:8px 0 12px;padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--muted)}.sov-fa-list b{color:inherit}.sov-fa-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.sov-warnbox{margin:8px 0;padding:8px 12px;border-radius:8px;border:1px solid #f59e0b;background:rgba(245,158,11,.08);font-size:12.5px}.sov-danger{color:#f87171;border-color:#f87171}' +
       'body.sov-screen #csDesktopBanner{display:none!important}.sov-empty{margin:auto;text-align:center;color:var(--muted);padding:40px}.sov-empty h2{color:var(--text,#e6e9f2)}.sov-btn[disabled]{opacity:.5;cursor:not-allowed}';
     document.head.appendChild(s);
   }
@@ -273,6 +321,6 @@
     }
     refresh().then(function () { if (st.enabled && window.renderAll) renderAll(); });
   }
-  if (window.__SOV_TEST) window.__sovTest = { restoreLast: restoreLast, receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
+  if (window.__SOV_TEST) window.__sovTest = { fileAccessHtml: fileAccessHtml, restoreLast: restoreLast, receiptsPanel: receiptsPanel, waitingBanner: waitingBanner, approvalsBtn: approvalsBtn, st: st, msgHtml: msgHtml, noteBox: noteBox, chatHtml: chatHtml, settingsHtml: settingsHtml };
   install();
 })();
