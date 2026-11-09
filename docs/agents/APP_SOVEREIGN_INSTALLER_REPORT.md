@@ -65,3 +65,11 @@ The user installed the NSIS installer (`CodeSovereign-0.1.0-alpha.5-x64.exe`, pe
 - The uninstall ran and the install folder was removed (`Install folder removed: True`).
 
 This closes the gap named earlier: the installer is now proven to install, upgrade (14/14) and uninstall on a real machine, **and** the Sovereign workflow is proven to run from an installed copy. Still true: the native dialogs were answered by the harness; the builds are unsigned; file access needs Node.js 22+ on the computer; and the intermittent restart-after-kill test failure is unexplained.
+
+## Addendum: rebuild after the usability audit (2026-11-10)
+
+The installer and portable executables were rebuilt from the committed code including the usability fixes (`f214e8a`). New SHA-256 (these replace the hashes above):
+- x64 installer `bdc3b72754795508afafc6660dcc06161538fc5cd66536a4b9b0134ca5b6e296` (118,752,430 bytes)
+- portable `43ca5c0008e19a85a558f8ba202e990f17987934b7f341014d920a541f41d2b4` (118,522,429 bytes)
+
+The packaged `app.asar` was checked for the new code (status poll, "Stop agent", keyboard-reachable chat list, "Set up approvals…", elapsed-time text, plain-words errors, hidden model chip). The acceptance run inside the **rebuilt portable executable passed 39/39** (`docs/evidence/app/portable-acceptance-rebuilt.json`, run without installing). The rebuilt **installer** has not yet been installed and run on the user's computer; the earlier 14/14 lifecycle and 39/39 installed-copy results were for the previous build.
