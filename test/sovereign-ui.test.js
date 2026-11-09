@@ -60,6 +60,20 @@ module.exports = async function (t) {
   t.ok('ui: when idle there is no Stop button', !/Stop generating/.test(on.__sovTest.chatHtml()));
   t.ok('ui: a cancelled run is shown as "Generation stopped." (an event line), not as an error', /status === 'cancelled'/.test(src) && /Generation stopped./.test(src));
   t.ok('ui: the open chat is remembered in storage inside try/catch and reopened only if it still exists on the agent', src.includes("localStorage.setItem('cs.sovereign.lastSession'") && src.includes('/* storage unavailable */') && src.includes('return x.id === last;'));
+  // approvals and receipts
+  const ap = load({ sovereign: {} }); ap.__sovTest.st.enabled = true; ap.__sovTest.st.agents.sovereignmind = { state: 'running' };
+  ap.__sovTest.st.approvals = { presenter: false, pending: [] };
+  t.ok('ui approvals: before set-up the button says "Set up approvals"', /Set up approvals/.test(ap.__sovTest.approvalsBtn()));
+  ap.__sovTest.st.approvals = { presenter: true, pending: [{ id: 'a1', tool: 'write_workspace_files', operation: '<b>write</b>' }] };
+  const wb = ap.__sovTest.waitingBanner();
+  t.ok('ui approvals: a pending request shows a count badge and a "Waiting for your approval" banner that says nothing runs until approved; text is escaped', /sov-badge">1</.test(ap.__sovTest.approvalsBtn()) && /Waiting for your approval/.test(wb) && /Nothing runs until you approve/.test(wb) && !/<b>write/.test(wb) && wb.includes('&lt;b&gt;write'));
+  t.ok('ui approvals: the page never shows an approval\'s details itself: it has no approve or deny control, only a button that opens the separate window', !/data-sovc="(allow|deny|approve)/.test(src) && /openApprovals\('sovereignmind'\)/.test(src));
+  ap.__sovTest.st.receipts = [{ tool: 'write_workspace_files', state: 'completed', files: [{ target: 'T1', path: 'C:/w/<i>a</i>.txt', state: 'verified' }, { target: 'T2', path: 'C:/w/b.txt', state: 'not_written' }] }];
+  const rp = ap.__sovTest.receiptsPanel();
+  t.ok('ui receipts: receipts are in their own labelled panel (data-source ledger), apart from the model bubble and from the runtime notes box', /<section class="sov-receipts" data-source="ledger">/.test(rp) && /not written by the model/.test(rp) && !/sov-notes/.test(rp) && !/sov-model/.test(rp));
+  t.ok('ui receipts: each file shows its recorded state, and paths are escaped', /sov-rcf-verified">verified/.test(rp) && /sov-rcf-not_written">not_written/.test(rp) && !/<i>a<\/i>/.test(rp) && rp.includes('&lt;i&gt;a'));
+  ap.__sovTest.st.receipts = [];
+  t.ok('ui receipts: no panel when the ledger has nothing for the chat', ap.__sovTest.receiptsPanel() === '');
   const claw = on.__sovTest.settingsHtml();
   t.ok('ui: SovereignClaw is described as status and start/stop only', /Status and start\/stop only/.test(claw));
 };

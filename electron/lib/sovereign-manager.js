@@ -34,7 +34,7 @@ function createManager(o) {
   const fetchFn = o.fetch || fetch;
   const pidAlive = o.pidAlive || ((pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } });
   const timeoutMs = o.timeoutMs || 20000;
-  const ports = Object.assign({}, o.ports);
+  const ports = o.ports || {}; // read at start time, so a caller may fill it in later
 
   const spec = (name) => { if (!Object.prototype.hasOwnProperty.call(AGENTS, name)) throw new Error('unknown agent'); return AGENTS[name]; };
   const homeOf = (name) => path.join(baseHome, spec(name).bin[0]);

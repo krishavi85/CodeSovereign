@@ -42,10 +42,13 @@ const SMOKE_OBSERVER = process.argv.includes('--smoke-observer');
 const ACCEPTANCE = process.argv.includes('--acceptance');
 const ACCEPTANCE_BUILD = process.argv.includes('--acceptance-build');
 const ACCEPTANCE_AGENT = process.argv.includes('--acceptance-agent');
+const ACCEPTANCE_SOVEREIGN = process.argv.includes('--acceptance-sovereign');
 const RENDERER = path.join(__dirname, '..', 'dist', 'index.html');
 
 // The headless checks run on CI runners with no GPU / no desktop session.
-if (SMOKE || SMOKE_OBSERVER || ACCEPTANCE || ACCEPTANCE_BUILD || ACCEPTANCE_AGENT) {
+// the Sovereign acceptance run uses its own throwaway data folder, so it never touches the user's agent folders, settings or a running copy of the app
+if (ACCEPTANCE_SOVEREIGN) app.setPath('userData', require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'cs-sov-accept-')));
+if (SMOKE || SMOKE_OBSERVER || ACCEPTANCE || ACCEPTANCE_BUILD || ACCEPTANCE_AGENT || ACCEPTANCE_SOVEREIGN) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch('disable-gpu');
   app.commandLine.appendSwitch('in-process-gpu');
@@ -744,8 +747,9 @@ function registerIpc() {
   /* ---- Sovereign agents (SovereignMind chat, SovereignClaw status): experimental, off until the user turns them on in Settings.
      electron/lib/sovereign-manager.js starts the headless agents and bridges chat; no token, token path or home path is returned to the page,
      and an answer is returned as { modelText, runtimeNotes } (never the legacy joined text). They run as the signed-in Windows user: this is not OS isolation. */
-  const sovereign = require('./lib/sovereign-manager').createManager({ baseHome: path.join(app.getPath('userData'), 'agents'), enabled: () => store.get('sovereignAgentsEnabled') === true,
-    launch: (bin, args, env) => { const c = utilityProcess.fork(bin, args, { env, stdio: 'ignore', serviceName: 'sovereign-agent' }); const h = { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } } }; c.on('exit', () => { h.exited = true; }); return h; } });
+  const sovereign = require('./lib/sovereign-manager').createManager({ baseHome: path.join(app.getPath('userData'), 'agents'), ports: (global.__sovPorts = {}),
+    enabled: () => store.get('sovereignAgentsEnabled') === true,
+    launch: (bin, args, env, opt) => { const c = utilityProcess.fork(bin, args, { env, stdio: opt && opt.pipe ? 'pipe' : 'ignore', serviceName: 'sovereign-agent' }); const h = { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } }, onData: (cb) => { if (c.stdout) c.stdout.on('data', (d) => cb(String(d))); } }; c.on('exit', () => { h.exited = true; }); return h; } });
   app.on('before-quit', () => sovereign.shutdown());
   const sovName = (n) => (n === 'sovereignmind' || n === 'sovereignclaw' ? n : (() => { throw new Error('unknown agent'); })());
   ipcMain.handle('sovereign:status', async (_e, n) => { try { return ok({ agent: await sovereign.status(sovName(n)) }); } catch (e) { return fail(e); } });
@@ -973,6 +977,7 @@ if (!app.requestSingleInstanceLock()) {
     if (ACCEPTANCE) { require('./acceptance').run(); return; }
     if (ACCEPTANCE_BUILD) { require('./acceptance-build').run(); return; }
     if (ACCEPTANCE_AGENT) { require('./acceptance-agent').run(); return; }
+    if (ACCEPTANCE_SOVEREIGN) { require('./acceptance-sovereign').run(); return; }
 
     createWindow();
 

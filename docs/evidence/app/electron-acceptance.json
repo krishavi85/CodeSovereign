@@ -1,0 +1,91 @@
+{
+  "when": "2026-11-09T01:08:14.476Z",
+  "electron": "43.6.0",
+  "node": "24.20.0",
+  "model": "qwen2.5:7b-instruct",
+  "note": "Real Electron main, preload, IPC and utilityProcess; real agents and approval panel; real Ollama; throwaway data folder. The native consent dialog was not clicked.",
+  "steps": [
+    {
+      "name": "the preload exposes the sovereign bridge to the page (13 calls, none named for tokens or paths)",
+      "ok": true,
+      "detail": "approvals,cancel,createSession,enableApprovals,openApprovals,receipts,send,sessions,setEnabled,start,status,stop,transcript"
+    },
+    {
+      "name": "a fresh data folder: SovereignMind reads stopped and the experimental switch is off",
+      "ok": true
+    },
+    {
+      "name": "start is refused while the switch is off",
+      "ok": true
+    },
+    {
+      "name": "the switch can be turned on through the bridge and is stored by the main process",
+      "ok": true
+    },
+    {
+      "name": "both agents start through Electron utilityProcess and read running",
+      "ok": true,
+      "detail": "mind pid 32696, claw pid 33228, 526 ms"
+    },
+    {
+      "name": "the agents report the real model server as reachable",
+      "ok": true,
+      "detail": "model qwen2.5:7b-instruct"
+    },
+    {
+      "name": "nothing returned over the bridge contains a token or the agent folder path",
+      "ok": true
+    },
+    {
+      "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
+      "ok": true,
+      "detail": "2392 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+    },
+    {
+      "name": "Stop generating through the bridge cancels the run and the agent keeps running",
+      "ok": true,
+      "detail": "status cancelled"
+    },
+    {
+      "name": "after stop and start the chat is restored from the agent store",
+      "ok": true,
+      "detail": "turns 4"
+    },
+    {
+      "name": "approvals summary reads from the running agent (presenter registered, nothing pending)",
+      "ok": true,
+      "detail": "presenter registered by the harness (the consent dialog cannot be clicked here)"
+    },
+    {
+      "name": "openApprovals opens the isolated window and returns no launch link to the page",
+      "ok": true
+    },
+    {
+      "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
+      "ok": true,
+      "detail": "http://127.0.0.1:52884/"
+    },
+    {
+      "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
+      "ok": true,
+      "detail": "{\"desktop\":\"undefined\",\"req\":\"undefined\",\"proc\":\"undefined\",\"hash\":\"\",\"ready\":\"complete\",\"text\":\"Approval panel\\n\\nLocal, first-party prototype. It shows exactly what the agent's record binds; it does"
+    },
+    {
+      "name": "navigating the approval window to another origin is blocked",
+      "ok": true,
+      "detail": "http://127.0.0.1:52884/"
+    },
+    {
+      "name": "window.open from the approval window is denied",
+      "ok": true
+    },
+    {
+      "name": "closing the approval window ends the panel process",
+      "ok": true
+    },
+    {
+      "name": "SovereignClaw ran alongside Mind the whole time and is still running; stopping it does not stop Mind",
+      "ok": true
+    }
+  ]
+}
