@@ -56,3 +56,12 @@ The user ran `scripts/installer-lifecycle.js` on their own computer, with the al
 Read-only checks afterwards showed the scratch app folder, the marker file and the Start Menu shortcut gone and no CodeSovereign process running. The script deliberately leaves its scratch project folder; an empty `C:\cs-install-test` folder from an interrupted manual install attempt was left for the user to delete.
 
 This is the first proof that the **NSIS installer** installs, upgrades and uninstalls cleanly on a real machine. It does **not** show that the Sovereign agents work from an *installed* copy (the 39/39 acceptance was run in the unpacked and portable executables); that check is still pending. The builds remain unsigned (SmartScreen will warn).
+
+## Addendum: the Sovereign acceptance inside an installed copy, run by the user (2026-11-09)
+
+The user installed the NSIS installer (`CodeSovereign-0.1.0-alpha.5-x64.exe`, per user, silent) into a scratch folder under `%TEMP%`, ran `CodeSovereign.exe --acceptance-sovereign` from that installed copy (throwaway data folder, the user's real Ollama with `qwen2.5:7b-instruct`), and uninstalled. The output was pasted back:
+
+- **39/39 steps passed**, app exit code 0 (`docs/evidence/app/installed-acceptance.json`): both agents through `utilityProcess` from the installed files, a real model answer (41 s on that run), Stop generating, restore after restart, the approval panel in its isolated window (no bridge, navigation and `window.open` blocked), file access off by default, a refused broad folder, the byte-for-byte approved write, deny, duplicate, outside-folder, cancel, disable, restart, and Claw alongside Mind.
+- The uninstall ran and the install folder was removed (`Install folder removed: True`).
+
+This closes the gap named earlier: the installer is now proven to install, upgrade (14/14) and uninstall on a real machine, **and** the Sovereign workflow is proven to run from an installed copy. Still true: the native dialogs were answered by the harness; the builds are unsigned; file access needs Node.js 22+ on the computer; and the intermittent restart-after-kill test failure is unexplained.
