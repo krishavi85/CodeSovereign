@@ -618,11 +618,13 @@ function registerIpc() {
       return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
     },
     // approvals are granted only after THIS native dialog, whose text the main process builds from the stored job parameters
-    confirm: async (o) => (await dialog.showMessageBox(win, { type: 'question', noLink: true, title: o.title, message: o.message, detail: o.detail, buttons: ['Approve', 'Deny'], defaultId: 1, cancelId: 1 })).response === 0,
+    // fail-closed native confirmation (lib/modelstudio/native-confirm.js): Approve + the read-it checkbox + a human-plausible delay, else a denial.
+    // The only knob is a SHORTER timeout (CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS); nothing in the environment can approve.
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win, timeoutMs: Number(process.env.CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS) || undefined }),
     // the mock training worker runs as a separate utility process with an empty environment; the program is a fixed file chosen in lib/modelstudio, never by the page
     launchWorker: ({ script, env }) => {
       const c = utilityProcess.fork(script, [], { env: env || {}, stdio: 'ignore', serviceName: 'sms-worker' });
-      return { pid: c.pid, send: (m) => c.postMessage(m), onMessage: (cb) => c.on('message', cb), onExit: (cb) => c.on('exit', (code) => cb(code, null)), kill: () => { try { c.kill(); } catch (_) { /* gone */ } } };
+      return { get pid() { return c.pid; }, send: (m) => c.postMessage(m), onMessage: (cb) => c.on('message', cb), onExit: (cb) => c.on('exit', (code) => cb(code, null)), kill: () => { try { c.kill(); } catch (_) { /* gone */ } } };
     }
   });
   app.on('before-quit', () => { try { modelStudio.internal.abandonWorkers(); } catch (_) { /* nothing running */ } });

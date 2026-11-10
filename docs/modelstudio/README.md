@@ -25,8 +25,8 @@ Off by default. Either Settings -> "Model Studio" -> switch, or the developer va
 * Main process: `electron/lib/modelstudio/` (`controller`, `ipc`, `policy`, `dataset-service`, `model-registry`, `migrations`,
   `experiment-store`, `artifact-store`, `audit`, `capability`, `state-machine`, `schema`, `stubs`, `dataset/*`, `schemas/*.json`).
 * Page: `dist/app.modelstudio.js`, `dist/modelstudio/view.js`.
-* Bridge: `window.desktop.modelStudio` (preload) -> channels `modelstudio:*` (21), guarded and schema-validated.
-* Tests: `node test/run.js modelstudio` (`modelstudio-foundation`, `modelstudio-ipc` incl. the page/flag-off checks, `modelstudio-dataset`, `modelstudio-trainjobs`).
+* Bridge: `window.desktop.modelStudio` (preload) -> channels `modelstudio:*` (22), guarded and schema-validated.
+* Tests: `node test/run.js modelstudio` (`modelstudio-foundation`, `modelstudio-ipc` incl. the page/flag-off checks, `modelstudio-dataset`, `modelstudio-trainjobs`, `modelstudio-authz`).
 
 ## Documents
 
@@ -34,6 +34,6 @@ Off by default. Either Settings -> "Model Studio" -> switch, or the developer va
 * [SECURITY_AND_THREAT_MODEL.md](SECURITY_AND_THREAT_MODEL.md)
 * [HARDWARE_CAPABILITY_MATRIX.md](HARDWARE_CAPABILITY_MATRIX.md)
 * [JOB_STATE_MACHINE.md](JOB_STATE_MACHINE.md), [REGISTRY_SCHEMA.md](REGISTRY_SCHEMA.md)
-* [DATASET_FACTORY.md](DATASET_FACTORY.md) (PR 2), [TRAINING_JOBS.md](TRAINING_JOBS.md) (PR 3), [ACCEPTANCE_PR1_PR2.md](ACCEPTANCE_PR1_PR2.md)
+* [DATASET_FACTORY.md](DATASET_FACTORY.md) (PR 2), [TRAINING_JOBS.md](TRAINING_JOBS.md) (PR 3), [ACCEPTANCE_PR1_PR2.md](ACCEPTANCE_PR1_PR2.md), [ACCEPTANCE_PR3_1.md](ACCEPTANCE_PR3_1.md)
 * [adr/](adr/) decision records 0001-0012
 * [REPORT_PR1_PR2.md](REPORT_PR1_PR2.md): what was demonstrated vs. only tested vs. only designed, and what is missing.

@@ -28,7 +28,7 @@ module.exports = async function (t) {
     const studio = makeStudio(dir);
     const channels = ipc.register((ch, fn) => ipcMain.handle(ch, fn), studio);
     t.deepEqual('every Model Studio channel got registered', Object.keys(handlers).sort(), channels.slice().sort());
-    t.ok('channels are all namespaced modelstudio:', channels.every((c) => /^modelstudio:[A-Za-z]+$/.test(c)) && channels.length === 21);
+    t.ok('channels are all namespaced modelstudio:', channels.every((c) => /^modelstudio:[A-Za-z]+$/.test(c)) && channels.length === 22);
     const good = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: null } };
     const evil = { senderFrame: { url: 'https://evil.example/x.html', parent: null } };
     const sub = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: {} } };

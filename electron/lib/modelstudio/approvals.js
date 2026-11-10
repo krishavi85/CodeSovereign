@@ -32,6 +32,11 @@ function summarize(scope, p) {
 function createApprovals({ db, audit, confirm, ttlMs }) {
   const ttl = ttlMs == null ? TTL_MS : ttlMs;
   const nowIso = () => db.now();
+  const inflight = new Set();            // one dialog per request at a time
+  function record(hash, decision, source, ev, pending) {
+    ev = ev || {};
+    db.run('INSERT INTO approval_decisions(params_hash, decision, source, dialog_id, outcome, shown_at, answered_at, elapsed_ms, response, checkbox, scopes, approval_ids, decided_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', hash, decision, source, ev.dialogId || null, ev.outcome || null, ev.shownAt || null, ev.answeredAt || null, ev.elapsedMs == null ? null : ev.elapsedMs, ev.response == null ? null : ev.response, ev.checkbox == null ? null : (ev.checkbox ? 1 : 0), JSON.stringify(pending.map((r) => r.action)), JSON.stringify(pending.map((r) => r.approval_id)), nowIso());
+  }
 
   // create (or return) the pending approvals for these exact parameters
   function prepare(params, scopes) {
@@ -59,16 +64,25 @@ function createApprovals({ db, audit, confirm, ttlMs }) {
     if (!pending.length) { const e = new Error('nothing is waiting for approval for these parameters'); e.code = 'NO_PENDING_APPROVAL'; throw e; }
     const params = JSON.parse(pending[0].params_json);                      // built from what was STORED, never from the page
     if (decision === 'denied') {
-      db.tx(() => { for (const r of pending) db.run("UPDATE approvals SET state = 'denied', decided_by = 'user', decided_at = ? WHERE approval_id = ?", nowIso(), r.approval_id); audit.append('user', 'approval.denied', 'approval', paramsHash.slice(0, 16), { scopes: pending.map((r) => r.action) }); });
+      db.tx(() => { for (const r of pending) db.run("UPDATE approvals SET state = 'denied', decided_by = 'user', decided_at = ? WHERE approval_id = ?", nowIso(), r.approval_id); record(paramsHash, 'denied', 'user_denial', { outcome: 'denied_by_user' }, pending); audit.append('user', 'approval.denied', 'approval', paramsHash.slice(0, 16), { scopes: pending.map((r) => r.action) }); });
       return { decided: 'denied', scopes: pending.map((r) => r.action) };
     }
-    if (typeof confirm !== 'function') { const e = new Error('no native confirmation is available, so nothing can be approved'); e.code = 'NO_CONFIRMATION'; throw e; }
+    if (typeof confirm !== 'function') { record(paramsHash, 'declined', 'no_confirmation', { outcome: 'no_confirmation_available' }, pending); const e = new Error('no native confirmation is available, so nothing can be approved'); e.code = 'NO_CONFIRMATION'; throw e; }
+    if (inflight.has(paramsHash)) { const e = new Error('an approval dialog for these settings is already open'); e.code = 'DIALOG_ALREADY_OPEN'; throw e; }
+    inflight.add(paramsHash);
     const detail = pending.map((r) => '• ' + r.action.replace(/_/g, ' ') + ': ' + summarize(r.action, params)).join('\n');
-    const yes = await confirm({ title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?', detail: detail + '\n\nEach approval works once, for these exact settings, for 30 minutes.' });
-    if (yes !== true) return { decided: 'declined', scopes: pending.map((r) => r.action) };
+    let answer;
+    try { answer = await confirm({ title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?', detail: detail + '\n\nEach approval works once, for these exact settings, for 30 minutes.' }); }
+    catch (_) { answer = { granted: false, evidence: { source: 'native_dialog', outcome: 'error' } }; }
+    finally { inflight.delete(paramsHash); }
+    // a bare boolean can only come from a test double injected into create(); the native dialog returns { granted, evidence }
+    const granted = typeof answer === 'boolean' ? answer === true : !!answer && answer.granted === true;
+    const ev = typeof answer === 'boolean' ? { source: 'injected_confirm', outcome: answer ? 'approved' : 'denied_button' } : (answer && answer.evidence) || {};
+    const source = ev.source === 'native_dialog' ? 'native_dialog' : 'injected_confirm';
+    if (!granted) { record(paramsHash, 'declined', source, ev, pending); audit.append('user', 'approval.declined', 'approval', paramsHash.slice(0, 16), { outcome: ev.outcome || 'declined', dialog: ev.dialogId || null }); return { decided: 'declined', scopes: pending.map((r) => r.action), outcome: ev.outcome || 'declined' }; }
     const expires = new Date(Date.parse(nowIso()) + ttl).toISOString();
-    db.tx(() => { for (const r of pending) db.run("UPDATE approvals SET state = 'granted', decided_by = 'user', decided_at = ?, expires_at = ? WHERE approval_id = ? AND state = 'pending'", nowIso(), expires, r.approval_id); audit.append('user', 'approval.granted', 'approval', paramsHash.slice(0, 16), { scopes: pending.map((r) => r.action), expires }); });
-    return { decided: 'granted', scopes: pending.map((r) => r.action), expires };
+    db.tx(() => { for (const r of pending) db.run("UPDATE approvals SET state = 'granted', decided_by = 'user', decided_at = ?, expires_at = ? WHERE approval_id = ? AND state = 'pending'", nowIso(), expires, r.approval_id); record(paramsHash, 'granted', source, ev, pending); audit.append('user', 'approval.granted', 'approval', paramsHash.slice(0, 16), { scopes: pending.map((r) => r.action), expires, source, dialog: ev.dialogId || null, elapsedMs: ev.elapsedMs == null ? null : ev.elapsedMs }); });
+    return { decided: 'granted', scopes: pending.map((r) => r.action), expires, outcome: ev.outcome || 'approved', source };
   }
 
   // which required scopes have a granted, unexpired, unused approval for exactly this parameter hash?
@@ -91,7 +105,8 @@ function createApprovals({ db, audit, confirm, ttlMs }) {
   }
   const list = () => db.all('SELECT approval_id, action AS scope, state, requested_at, decided_at, expires_at, consumed_job_id, params_hash FROM approvals ORDER BY requested_at DESC LIMIT 100').map((r) => Object.assign(r, { params_hash: r.params_hash ? r.params_hash.slice(0, 16) : null }));
 
-  return { prepare, decide, missing, consume, list, summarize, paramsHashOf, SCOPES: APPROVAL_SCOPES };
+  const decisions = () => db.all('SELECT decision_id, substr(params_hash,1,16) AS params, decision, source, dialog_id, outcome, shown_at, answered_at, elapsed_ms, response, checkbox, scopes, decided_at FROM approval_decisions ORDER BY decision_id DESC LIMIT 100');
+  return { prepare, decide, missing, consume, list, decisions, summarize, paramsHashOf, SCOPES: APPROVAL_SCOPES };
 }
 
 module.exports = { createApprovals, paramsHashOf, summarize, TTL_MS };

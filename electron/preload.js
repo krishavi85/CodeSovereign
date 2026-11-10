@@ -181,6 +181,7 @@ contextBridge.exposeInMainWorld('desktop', {
     approvalList: () => invoke('modelstudio:approvalList', {}),
     jobCancel: (req) => invoke('modelstudio:jobCancel', req),
     jobResume: (req) => invoke('modelstudio:jobResume', req),
+    jobVerify: (req) => invoke('modelstudio:jobVerify', req),
     jobLogs: (req) => invoke('modelstudio:jobLogs', req),
     resources: () => invoke('modelstudio:resources', {}),
     jobs: () => invoke('modelstudio:jobs', {}),

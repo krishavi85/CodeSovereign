@@ -110,7 +110,19 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
       return Object.assign({ jobId, state: 'BLOCKED', remediation: [].concat(...blockers.map((b) => b.fix)), estimate: a.estimate, resource: { ok: a.check.ok, reasons: a.check.reasons } }, v);
     }
 
-    db.tx(() => { approvals.consume(r.hash, r.adapter.requires, jobId); fs.mkdirSync(store.abs(r.params.outputRel), { recursive: true }); });
+    try {
+      db.tx(() => {
+        approvals.consume(r.hash, r.adapter.requires, jobId);
+        fs.mkdirSync(path.dirname(store.abs(r.params.outputRel)), { recursive: true });
+        fs.mkdirSync(store.abs(r.params.outputRel));                       // NOT recursive: an existing folder (a concurrent job with the same label) fails here
+      });
+    } catch (e) {
+      const code = e.code === 'EEXIST' ? BLOCK.POLICY : BLOCK.PERMISSION;
+      const reason = e.code === 'EEXIST' ? 'the output location was taken by another job at the same moment' : 'the approvals were used by another job at the same moment';
+      experiments.transition(jobId, 'BLOCKED', { code, reason });
+      log(jobId, null, 'warn', 'supervisor', 'blocked at the last step: ' + reason, { code });
+      return { jobId, state: 'BLOCKED', code, codes: [code], reason, remediation: ['Prepare and approve again for these settings.'], estimate: a.estimate, resource: { ok: a.check.ok, reasons: a.check.reasons } };
+    }
     experiments.transition(jobId, 'QUEUED');
     log(jobId, null, 'info', 'supervisor', 'queued (all approvals matched these exact settings and were used up)', { params: r.hash.slice(0, 16) });
     schedule();
@@ -130,18 +142,44 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
   function lastCheckpointStep(jobId) { const r = db.get("SELECT MAX(step) s FROM checkpoints WHERE job_id = ? AND status = 'valid'", jobId); return (r && r.s) || 0; }
   const row = (jobId) => db.get('SELECT * FROM training_jobs WHERE job_id = ?', jobId);
 
+  /* Before any process exists: is what is about to run still exactly what was approved? The job's specification is immutable in the
+   * database (trigger); this re-derives the parameter hash from it and compares it with the approvals consumed for THIS job, re-verifies
+   * the dataset (a different or modified dataset after approval is refused) and re-checks the output location binding. */
+  function authorizationProblem(job, adapter, cfg) {
+    const params = Object.assign({}, cfg); delete params.test;
+    const hash = approvals.paramsHashOf(params);
+    const used = db.all('SELECT action, params_hash FROM approvals WHERE consumed_job_id = ?', job.job_id);
+    for (const scope of adapter.requires) {
+      const a = used.find((u) => u.action === scope);
+      if (!a || a.params_hash !== hash) return { code: 'AUTHORIZATION_MISMATCH', reason: 'the approval for ' + scope + ' does not match this job\'s exact settings' };
+    }
+    if (params.datasetManifestHash !== job.dataset_manifest_hash) return { code: 'DATASET_CHANGED', reason: 'the dataset manifest in the job specification differs from the one the job was bound to' };
+    try { const ds = datasets.resolveTrainingManifest(params.datasetId); if (ds.manifestHash !== job.dataset_manifest_hash) return { code: 'DATASET_CHANGED', reason: 'the dataset is no longer the one that was approved' }; }
+    catch (e) { return { code: 'DATASET_CHANGED', reason: 'the approved dataset no longer passes its integrity check (' + e.code + ')' }; }
+    if (params.outputRel !== job.output_rel || !/^outputs\/[a-z0-9][a-z0-9-]{0,39}$/.test(params.outputRel)) return { code: 'AUTHORIZATION_MISMATCH', reason: 'the output location differs from the approved one' };
+    return null;
+  }
+
   function startAttempt(jobId) {
     const job = row(jobId); const adapter = adapters.get(job.adapter); const cfg = JSON.parse(job.config_json);
+    const bad = adapter ? authorizationProblem(job, adapter, cfg) : { code: 'AUTHORIZATION_MISMATCH', reason: 'unknown adapter' };
+    if (bad) {
+      try { experiments.transition(jobId, 'FAILED', { code: bad.code, reason: bad.reason }); } catch (_) { /* */ }
+      log(jobId, job.current_attempt_id, 'evidence', 'supervisor', 'refused to start: ' + bad.reason, { code: bad.code });
+      audit.append('system', 'job.start_refused', 'job', jobId, { code: bad.code });
+      return;
+    }
     experiments.transition(jobId, 'STARTING');
     const attemptId = row(jobId).current_attempt_id; const startStep = lastCheckpointStep(jobId);
     db.run('UPDATE job_attempts SET start_step = ?, started_at = ?, heartbeat_at = ? WHERE attempt_id = ?', startStep, db.now(), db.now(), attemptId);
-    const st = { attemptId, handle: null, cancelRequested: false, finalized: false, killReason: null, lastStep: startStep, timers: [] };
+    const st = { attemptId, handle: null, cancelRequested: false, finalized: false, killReason: null, lastStep: startStep, startStep, timers: [] };
     active.set(jobId, st);
     log(jobId, attemptId, 'info', 'supervisor', 'starting attempt (resume from step ' + startStep + ')', { startStep });
     let handle;
     try {
       if (typeof launch !== 'function') throw new Error('no worker launcher is available');
       if (!adapter || !adapter.available || !adapter.script) throw new Error('adapter unavailable');
+      st.programSha = sha256buf(fs.readFileSync(adapter.script));
       handle = launch({ script: adapter.script, env: {} });
     } catch (e) { return finish(jobId, st, 'FAILED', 'LAUNCH_FAILED', 'the worker could not be started: ' + e.message); }
     st.handle = handle;
@@ -162,9 +200,14 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
     switch (m.type) {
       case 'ready': {
         if (st.ready) return; st.ready = true;
+        try { db.run('UPDATE job_attempts SET pid = ? WHERE attempt_id = ?', st.handle.pid || null, st.attemptId); } catch (_) { /* best effort evidence */ }   // the pid is only known once the process is up
         experiments.transition(jobId, 'RUNNING');
         const test = cfg.test || {};
-        st.handle.send({ type: 'start', spec: { jobId, outDir: store.abs(cfg.outputRel), steps: cfg.workload.steps, startStep, attemptNo: db.get('SELECT COUNT(*) n FROM job_attempts WHERE job_id = ?', jobId).n, seed: parseInt(sha(jobId).slice(0, 6), 16), mode: test.mode || 'normal', modeAt: test.modeAt || 0, stepDelayMs: test.stepDelayMs == null ? o.stepDelayMs : test.stepDelayMs, maxBytes: cfg.budget.maxDiskMB * 1048576 } });
+        const spec = { jobId, outputRel: cfg.outputRel, steps: cfg.workload.steps, startStep, attemptNo: db.get('SELECT COUNT(*) n FROM job_attempts WHERE job_id = ?', jobId).n, seed: parseInt(sha(jobId).slice(0, 6), 16), mode: test.mode || 'normal', modeAt: test.modeAt || 0, stepDelayMs: test.stepDelayMs == null ? o.stepDelayMs : test.stepDelayMs, maxBytes: cfg.budget.maxDiskMB * 1048576 };
+        st.specHash = sha(JSON.stringify(Object.keys(spec).sort().map((k) => [k, spec[k]])));
+        db.run('UPDATE job_attempts SET spec_hash = ?, program_sha256 = ? WHERE attempt_id = ?', st.specHash, st.programSha, st.attemptId);
+        log(jobId, st.attemptId, 'info', 'supervisor', 'executing: the specification and the program that were sent to the worker', { specHash: st.specHash.slice(0, 16), programSha256: st.programSha.slice(0, 16), outputRel: cfg.outputRel, steps: spec.steps, environmentVariables: 0 });
+        st.handle.send({ type: 'start', spec: Object.assign({}, spec, { outDir: store.abs(cfg.outputRel) }) });
         return;
       }
       case 'log': log(jobId, st.attemptId, ['info', 'warn', 'error'].includes(m.level) ? m.level : 'info', 'worker', m.message); return;
@@ -197,6 +240,7 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
     const mm = NAME_RE.exec(String(m.name));
     if (!mm) return { code: 'OUTPUT_INVALID', reason: 'the worker reported a checkpoint with an unacceptable name' };
     const step = Number(mm[1]);
+    if (step < 1 || step > cfg.workload.steps || step <= st.startStep) return { code: 'OUTPUT_INVALID', reason: 'the worker reported a checkpoint at step ' + step + ', outside the approved range (' + (st.startStep + 1) + ' to ' + cfg.workload.steps + ')' };
     let buf;
     try { buf = fs.readFileSync(policy.resolveInside(store.root, cfg.outputRel + '/' + m.name)); } catch (_) { return { code: 'OUTPUT_INVALID', reason: 'a reported checkpoint file does not exist' }; }
     const total = (db.get('SELECT COALESCE(SUM(size_bytes),0) s FROM checkpoints WHERE job_id = ?', jobId).s) + buf.length;
@@ -236,11 +280,15 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
     try { experiments.transition(jobId, to, { code, reason }); } catch (e) { log(jobId, st.attemptId, 'error', 'supervisor', 'could not move to ' + to + ': ' + e.message); }
     log(jobId, st.attemptId, to === 'COMPLETED' ? 'info' : 'error', 'supervisor', reason, code ? { code } : {});
     if (to === 'FAILED') db.run('UPDATE job_attempts SET error_code = ?, error_text = ? WHERE attempt_id = ?', code, String(reason).slice(0, 300), st.attemptId);
-    safeKill(st); active.delete(jobId); setImmediate(schedule);
+    // Single concurrency is about PROCESSES, not just job states: the next job starts only after this worker has really exited.
+    // (A launcher that never reports an exit is released after a bounded wait so the queue cannot stall forever.)
+    safeKill(st);
+    st.reap = () => { if (active.get(jobId) === st) { active.delete(jobId); setImmediate(schedule); } };
+    setTimeout(st.reap, Math.max(500, o.graceMs * 2));
   }
 
   function onExit(jobId, st, code, signal) {
-    if (st.finalized) { active.delete(jobId); return; }
+    if (st.finalized) { if (st.reap) st.reap(); else active.delete(jobId); return; }
     clearTimers(st);
     const cur = row(jobId);
     if (st.cancelRequested || cur.state === 'CANCEL_REQUESTED') {
@@ -267,6 +315,7 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
   function cancel(jobId) {
     const job = row(jobId); if (!job) throw policy.err('NO_SUCH_JOB', 'no such job');
     const st = active.get(jobId);
+    if (job.state === 'CANCEL_REQUESTED') return { jobId, state: 'CANCEL_REQUESTED' };                // repeated cancel is harmless
     if (['QUEUED', 'RECOVERABLE', 'PAUSED'].includes(job.state)) { experiments.transition(jobId, 'CANCELLED'); log(jobId, job.current_attempt_id, 'info', 'supervisor', 'cancelled while ' + job.state); return { jobId, state: 'CANCELLED' }; }
     if (['STARTING', 'RUNNING', 'VALIDATING', 'PAUSE_REQUESTED'].includes(job.state)) {
       experiments.transition(jobId, 'CANCEL_REQUESTED');
@@ -309,6 +358,28 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
     return out;
   }
 
+  /* Re-check, now, what the registry says about a job's outputs: every registered checkpoint must exist inside the approved output
+   * folder with the recorded hash and a valid header, and nothing else may be in that folder. Read-only; writes only an evidence row. */
+  function verifyOutputs(jobId) {
+    const job = row(jobId); if (!job) throw policy.err('NO_SUCH_JOB', 'no such job');
+    const problems = []; let checked = 0;
+    for (const c of db.all('SELECT * FROM checkpoints WHERE job_id = ? ORDER BY step', jobId)) {
+      checked++;
+      let buf; try { buf = fs.readFileSync(policy.resolveInside(store.root, c.rel_path)); } catch (_) { problems.push('step ' + c.step + ': the file is missing'); continue; }
+      if (c.rel_path.indexOf(job.output_rel + '/') !== 0) problems.push('step ' + c.step + ': registered outside the approved output folder');
+      if (sha256buf(buf) !== c.sha256) problems.push('step ' + c.step + ': the file no longer matches its recorded sha256');
+      else if (buf.length !== c.size_bytes) problems.push('step ' + c.step + ': the size changed');
+      const bad = safetensorsProblem(buf); if (bad) problems.push('step ' + c.step + ': ' + bad);
+    }
+    if (job.output_rel) {
+      let names = []; try { names = fs.readdirSync(store.abs(job.output_rel)); } catch (_) { if (checked) problems.push('the output folder is missing'); }
+      const known = new Set(db.all('SELECT rel_path FROM checkpoints WHERE job_id = ?', jobId).map((r) => r.rel_path.split('/').pop()));
+      for (const n of names) if (!known.has(n)) problems.push('an unregistered file is in the output folder: ' + n);
+    }
+    log(jobId, null, problems.length ? 'evidence' : 'info', 'supervisor', problems.length ? 'output verification FAILED: ' + problems[0] : 'output verification passed (' + checked + ' checkpoints)', { checked, problems: problems.length });
+    return { intact: problems.length === 0, problems: problems.slice(0, 20), checked };
+  }
+
   // stop supervising without writing anything (used by shutdown and by tests that simulate a crash of the application itself)
   function abandon() { stopped = true; for (const [, st] of active) { st.finalized = true; clearTimers(st); safeKill(st); } active.clear(); }
 
@@ -330,7 +401,7 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
   }
   function logs(jobId, limit) { const n = Math.max(1, Math.min(500, Number(limit) | 0 || 100)); return db.all('SELECT log_id, ts, level, source, message FROM job_logs WHERE job_id = ? ORDER BY log_id DESC LIMIT ?', jobId, n).reverse(); }
 
-  return { prepare, submit, cancel, resume, recover, abandon, list, get, logs, schedule, MAX_ATTEMPTS, active };
+  return { prepare, submit, cancel, resume, recover, abandon, verifyOutputs, list, get, logs, schedule, MAX_ATTEMPTS, active };
 }
 
 module.exports = { createTrainingManager, MAX_ATTEMPTS, DEFAULT_BUDGET };

@@ -287,10 +287,41 @@ CREATE TRIGGER job_logs_no_update BEFORE UPDATE ON job_logs BEGIN SELECT RAISE(A
 CREATE TRIGGER job_logs_no_delete BEFORE DELETE ON job_logs BEGIN SELECT RAISE(ABORT, 'job logs are append-only'); END;
 `;
 
+const M4_AUTHORIZATION_EVIDENCE = `
+-- every approval decision, with how it was reached (dialog lifecycle evidence); append-only
+CREATE TABLE approval_decisions (
+  decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  params_hash TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK (decision IN ('granted','denied','declined')),
+  source TEXT NOT NULL CHECK (source IN ('native_dialog','injected_confirm','user_denial','no_confirmation')),
+  dialog_id TEXT,
+  outcome TEXT,
+  shown_at TEXT,
+  answered_at TEXT,
+  elapsed_ms INTEGER,
+  response INTEGER,
+  checkbox INTEGER,
+  scopes TEXT NOT NULL,
+  approval_ids TEXT NOT NULL,
+  decided_at TEXT NOT NULL
+);
+CREATE INDEX idx_decisions_hash ON approval_decisions(params_hash);
+CREATE TRIGGER decisions_no_update BEFORE UPDATE ON approval_decisions BEGIN SELECT RAISE(ABORT, 'approval decisions are append-only'); END;
+CREATE TRIGGER decisions_no_delete BEFORE DELETE ON approval_decisions BEGIN SELECT RAISE(ABORT, 'approval decisions are append-only'); END;
+
+-- what ACTUALLY executed: the hash of the specification sent to the worker and of the worker program file
+ALTER TABLE job_attempts ADD COLUMN spec_hash TEXT;
+ALTER TABLE job_attempts ADD COLUMN program_sha256 TEXT;
+
+-- the approved specification of a job can never be edited after creation
+CREATE TRIGGER jobs_spec_fixed BEFORE UPDATE OF config_json, output_rel, adapter ON training_jobs BEGIN SELECT RAISE(ABORT, 'the approved specification of a job is fixed'); END;
+`;
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
   { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
-  { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL }
+  { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL },
+  { version: 4, name: 'authorization_evidence', sql: M4_AUTHORIZATION_EVIDENCE }
 ];
 
 module.exports = { MIGRATIONS };

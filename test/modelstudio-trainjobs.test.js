@@ -177,8 +177,9 @@ module.exports = async function (t) {
       t.equal('the queued job then ran to COMPLETED', x.state(b.jobId), 'COMPLETED');
       // cancelling something that is still queued never starts a process
       const q1 = x.req({ outputLabel: 'cancel-3', workload: { steps: 300 }, budget: { maxSteps: 300 } }), q2 = x.req({ outputLabel: 'cancel-4' }); await x.approve(q1); await x.approve(q2);
-      const j1 = await c.jobCreate(q1), j2 = await c.jobCreate(q2); const before = x.spy.length;
+      const j1 = await c.jobCreate(q1), j2 = await c.jobCreate(q2);
       await x.wait(j1.jobId, ['RUNNING']);
+      const before = x.spy.length;      // taken once j1's worker is up: j1 may legitimately wait for the previous worker's process to exit first
       await c.jobCancel(j2.jobId);
       t.ok('cancelling a QUEUED job is immediate and no worker was ever started for it', x.state(j2.jobId) === 'CANCELLED' && x.spy.length === before);
       await c.jobCancel(j1.jobId); await x.wait(j1.jobId, ['CANCELLED']);
@@ -389,7 +390,7 @@ module.exports = async function (t) {
       function walk2(p) { if (fs.existsSync(p) && /training-manager|jobCreate|modelStudio|modelstudio/.test(fs.readFileSync(p, 'utf8'))) hits.push(path.relative(root, p)); }
       t.deepEqual('SovereignMind, SovereignClaw and the coding agent have no reference to the job control plane or its approvals', hits, []);
       const mainSrc = fs.readFileSync(path.join(root, 'electron', 'main.js'), 'utf8');
-      t.ok('main.js supplies the launcher as a utility process with an empty environment and the confirmation as a native dialog', /serviceName: 'sms-worker'/.test(mainSrc) && /env: env \|\| \{\}/.test(mainSrc) && /Approve', 'Deny'/.test(mainSrc));
+      t.ok('main.js supplies the launcher as a utility process with an empty environment and the confirmation as a native dialog', /serviceName: 'sms-worker'/.test(mainSrc) && /env: env \|\| \{\}/.test(mainSrc) && /createNativeConfirm\(\{ dialog, getWindow/.test(mainSrc) && /buttons: \['Approve', 'Deny'\]/.test(fs.readFileSync(path.join(root, 'electron', 'lib', 'modelstudio', 'native-confirm.js'), 'utf8')));
     }
   } finally {
     for (const x of studios) { try { x.c.internal.close(); } catch (_) { /* */ } }

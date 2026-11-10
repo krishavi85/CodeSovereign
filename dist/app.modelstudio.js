@@ -91,10 +91,13 @@
   }
   function detail(id) { var a = api(); if (!a) return; a.jobGet({ jobId: id }).then(function (d) { if (d && d.ok) st.detail = d.job; }).then(repaint, repaint); }
   // while the screen is open and something is running, the real state is re-read every second (progress, state, logs)
+  var tick = 0;
   setInterval(function () {
     if (!window.S || S.screen !== 'modelstudio' || !st.enabled || !api()) return;
+    tick++;
     var live = (st.jobs || []).some(function (j) { return ['QUEUED', 'STARTING', 'RUNNING', 'VALIDATING', 'CANCEL_REQUESTED'].indexOf(j.state) >= 0; });
-    if (live) refreshJobs().then(repaint);
+    // while something runs: every second; otherwise every third second, so a job submitted from anywhere else still shows up
+    if (live || tick % 3 === 0) refreshJobs().then(function () { var a = document.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; repaint(); });
   }, 1000);
 
   // one delegated listener: the page is re-rendered often, so no per-element binding

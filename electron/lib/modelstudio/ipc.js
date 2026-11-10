@@ -36,6 +36,7 @@ const REQ = {
   approvalList: OBJ({}),
   jobCancel: OBJ({ jobId: ID('job') }, ['jobId']),
   jobResume: OBJ({ jobId: ID('job') }, ['jobId']),
+  jobVerify: OBJ({ jobId: ID('job') }, ['jobId']),
   jobLogs: OBJ({ jobId: ID('job'), limit: { type: 'integer', minimum: 1, maximum: 500 } }, ['jobId']),
   resources: OBJ({}),
   jobs: OBJ({}),
@@ -63,9 +64,10 @@ const RES = {
   jobCreate: RES_OK(['jobId', 'state', 'code', 'reason', 'remediation'], { jobId: S, state: S, remediation: { type: 'array', items: S } }),
   jobPrepare: RES_OK(['paramsHash', 'adapter', 'params', 'estimate', 'resource', 'required', 'approvals'], { paramsHash: S, approvals: { type: 'array' }, required: { type: 'array', items: S } }),
   approvalDecide: RES_OK(['decided', 'scopes'], { decided: { enum: ['granted', 'denied', 'declined'] }, scopes: { type: 'array', items: S } }),
-  approvalList: RES_OK(['approvals'], { approvals: { type: 'array' } }),
+  approvalList: RES_OK(['approvals', 'decisions'], { approvals: { type: 'array' }, decisions: { type: 'array' } }),
   jobCancel: RES_OK(['jobId', 'state'], { jobId: S, state: S }),
   jobResume: RES_OK(['jobId', 'state'], { jobId: S, state: S }),
+  jobVerify: RES_OK(['intact', 'problems', 'checked'], { intact: { type: 'boolean' }, problems: { type: 'array', items: S } }),
   jobLogs: RES_OK(['logs'], { logs: { type: 'array' } }),
   resources: RES_OK(['host', 'limits', 'adapters'], { host: { type: 'object' }, limits: { type: 'object' }, adapters: { type: 'array' } }),
   jobs: RES_OK(['jobs'], { jobs: { type: 'array' } }),
@@ -83,7 +85,7 @@ const RES = {
 const TABLE = [
   ['modelstudio:status', 'status', true], ['modelstudio:setEnabled', 'setEnabled', true],
   ['modelstudio:capability', 'capability'], ['modelstudio:baseModels', 'baseModels'],
-  ['modelstudio:jobCreate', 'jobCreate'], ['modelstudio:jobPrepare', 'jobPrepare'], ['modelstudio:approvalDecide', 'approvalDecide'], ['modelstudio:approvalList', 'approvalList'], ['modelstudio:jobCancel', 'jobCancel'], ['modelstudio:jobResume', 'jobResume'], ['modelstudio:jobLogs', 'jobLogs'], ['modelstudio:resources', 'resources'], ['modelstudio:jobs', 'jobs'], ['modelstudio:jobGet', 'jobGet'], ['modelstudio:audit', 'audit'],
+  ['modelstudio:jobCreate', 'jobCreate'], ['modelstudio:jobPrepare', 'jobPrepare'], ['modelstudio:approvalDecide', 'approvalDecide'], ['modelstudio:approvalList', 'approvalList'], ['modelstudio:jobCancel', 'jobCancel'], ['modelstudio:jobResume', 'jobResume'], ['modelstudio:jobVerify', 'jobVerify'], ['modelstudio:jobLogs', 'jobLogs'], ['modelstudio:resources', 'resources'], ['modelstudio:jobs', 'jobs'], ['modelstudio:jobGet', 'jobGet'], ['modelstudio:audit', 'audit'],
   ['modelstudio:datasetPickSource', 'datasetPickSource'], ['modelstudio:datasetSources', 'datasetSources'], ['modelstudio:datasetImport', 'datasetImport'],
   ['modelstudio:datasets', 'datasets'], ['modelstudio:datasetGet', 'datasetGet'], ['modelstudio:datasetVerify', 'datasetVerify']
 ];
@@ -98,7 +100,7 @@ function leaksPath(v, depth) {
   return Object.keys(v).some((k) => PATHY.test(k) || leaksPath(v[k], depth + 1));
 }
 const argsFor = {
-  status: () => [], setEnabled: (p) => [p.enabled], capability: (p) => [p], baseModels: () => [], jobCreate: (p) => [p], jobPrepare: (p) => [p], approvalDecide: (p) => [p.paramsHash, p.decision], approvalList: () => [], jobCancel: (p) => [p.jobId], jobResume: (p) => [p.jobId], jobLogs: (p) => [p.jobId, p.limit], resources: () => [], jobs: () => [], jobGet: (p) => [p.jobId], audit: (p) => [p.limit],
+  status: () => [], setEnabled: (p) => [p.enabled], capability: (p) => [p], baseModels: () => [], jobCreate: (p) => [p], jobPrepare: (p) => [p], approvalDecide: (p) => [p.paramsHash, p.decision], approvalList: () => [], jobCancel: (p) => [p.jobId], jobResume: (p) => [p.jobId], jobVerify: (p) => [p.jobId], jobLogs: (p) => [p.jobId, p.limit], resources: () => [], jobs: () => [], jobGet: (p) => [p.jobId], audit: (p) => [p.limit],
   datasetPickSource: () => [], datasetSources: () => [], datasetImport: (p) => [p], datasets: () => [], datasetGet: (p) => [p.datasetId], datasetVerify: (p) => [p.datasetId]
 };
 
