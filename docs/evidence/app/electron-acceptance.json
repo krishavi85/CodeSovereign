@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-10T12:25:53.737Z",
+  "when": "2026-11-10T14:06:49.717Z",
   "electron": "43.6.0",
   "node": "24.20.0",
   "model": "qwen2.5:7b-instruct",
@@ -25,7 +25,7 @@
     {
       "name": "both agents start through Electron utilityProcess and read running",
       "ok": true,
-      "detail": "mind pid 23612, claw pid 1948, 533 ms"
+      "detail": "mind pid 22296, claw pid 25872, 844 ms"
     },
     {
       "name": "the agents report the real model server as reachable",
@@ -39,7 +39,7 @@
     {
       "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
       "ok": true,
-      "detail": "39996 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+      "detail": "37243 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
     },
     {
       "name": "Stop generating through the bridge cancels the run and the agent keeps running",
@@ -63,7 +63,7 @@
     {
       "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
       "ok": true,
-      "detail": "http://127.0.0.1:52883/"
+      "detail": "http://127.0.0.1:64532/"
     },
     {
       "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
@@ -73,7 +73,7 @@
     {
       "name": "navigating the approval window to another origin is blocked",
       "ok": true,
-      "detail": "http://127.0.0.1:52883/"
+      "detail": "http://127.0.0.1:64532/"
     },
     {
       "name": "window.open from the approval window is denied",
@@ -177,6 +177,16 @@
       "detail": "audit,brief,decideNote,flags,notes,plan,remember,reminders,report,requests,resolve,schedule,setFlag,unschedule"
     },
     {
+      "name": "ipc guard (live): a window with the preload showing a data: page is refused on every probed channel (app info, recents, builder flags/audit/notes, sovereign status)",
+      "ok": true,
+      "detail": "{\"info\":\"Error invoking remote method 'app:info': Error: IPC refused: app:info is available to the application window only\",\"recents\":\"Error invoking remote method 'app:recents': Error: IPC refused: app:recents is available to the application window only\",\"builderFlags\":\"Error invoking remote method"
+    },
+    {
+      "name": "ipc guard (live): the same channel still answers the real application page",
+      "ok": true,
+      "detail": "{\"app\":\"0.1.0-alpha.5\",\"electron\":\"43.6.0\",\"chrome\":\"150.0.7871.250\",\"node\":\"24."
+    },
+    {
       "name": "builder: every flag is off on a fresh data folder, and there is no audit file",
       "ok": true
     },
@@ -208,12 +218,12 @@
     {
       "name": "builder: a real brief comes back from the real model, labelled \"Planner notes (model-generated)\" (25 s; structured: true)",
       "ok": true,
-      "detail": "{\"ok\":true,\"status\":\"done\",\"advice\":{\"structured\":true,\"questions\":[\"What database will be used to store notes?\",\"How will user authentication be handled?\",\"What tags functionality is required?\",\"How will the app be deployed?\",\"What are the security concerns?\"],\"risks\":[\"Potential data loss if no backup strategy is in place.\",\"Security risks if API key is exposed.\",\"Lack of user authentication could lead to unauthorized access.\"],\"remembered\":[],\"outline\":[\"Define project scope and requirements."
+      "detail": "{\"ok\":true,\"status\":\"done\",\"advice\":{\"structured\":true,\"questions\":[\"What database will be used to store notes?\",\"How will user authentication be handled?\",\"What tags system will be implemented?\",\"How will the app handle tag searches?\",\"What is the expected user flow for adding and viewing notes?\"],\"risks\":[\"Security concerns with the API key exposure\",\"Potential data loss if no backup or persistence mechanism is in place\",\"Complexity in implementing a robust tag system and search functionality\""
     },
     {
       "name": "builder: the call is audited with sizes and a SHA-256 fingerprint; the audit holds no request text, no file name and no secret, and the reply holds no secret",
       "ok": true,
-      "detail": "{\"t\":\"2026-11-10T12:23:07.648Z\",\"kind\":\"brief\",\"outcome\":\"done\",\"ms\":24615,\"sha256\":\"8b403338d3c46002283c153849a2ea239e6921d7fae41c6d4bbf221f4b948a6a\",\"stats\":{\"files\":2,\"droppedFiles\":2,\"deps\":1,\"readmeChars\":46,\"requestChars\":55},\"structured\":true,\"origin\":\"relayed\"}"
+      "detail": "{\"t\":\"2026-11-10T14:05:09.770Z\",\"kind\":\"brief\",\"outcome\":\"done\",\"ms\":24642,\"sha256\":\"8b403338d3c46002283c153849a2ea239e6921d7fae41c6d4bbf221f4b948a6a\",\"stats\":{\"files\":2,\"droppedFiles\":2,\"deps\":1,\"readmeChars\":46,\"requestChars\":55},\"structured\":true,\"origin\":\"relayed\"}"
     },
     {
       "name": "builder: a brief creates no memory proposal and no approval request (read-only by construction)",
@@ -232,7 +242,7 @@
     {
       "name": "builder: clicking the button in the real page shows the labelled notes panel",
       "ok": true,
-      "detail": "Planner notes (model-generated)\nAdvice from a local model. It may be wrong, and it does not change the plan or the checks.\nQuestions to consider\nWhat specific features should the tags functionality include?\nHow will the tags be applied and displayed in the app?\nWhat is the expected user interaction "
+      "detail": "Planner notes (model-generated)\nAdvice from a local model. It may be wrong, and it does not change the plan or the checks.\nQuestions to consider\nWhat specific features should the tags functionality include?\nHow will the tags be used within the app?\nAre there any specific styling considerations for t"
     },
     {
       "name": "builder: nothing was written to the project by showing the notes",
@@ -251,9 +261,9 @@
       "ok": true
     },
     {
-      "name": "plan: a real proposal comes back from the real model, validated: only allowed specialists, labelled model-generated (46 s; 12 kept, 0 discarded)",
+      "name": "plan: a real proposal comes back from the real model, validated: only allowed specialists, labelled model-generated (26 s; 7 kept, 0 discarded)",
       "ok": true,
-      "detail": "{\"ok\":true,\"status\":\"done\",\"plan\":{\"tasks\":[{\"id\":\"a\",\"name\":\"Define project structure\",\"agent\":\"scaffold\",\"dependsOn\":[]},{\"id\":\"b\",\"name\":\"Set up Express server\",\"agent\":\"product\",\"dependsOn\":[\"a\"]},{\"id\":\"c\",\"name\":\"Create notes model\",\"agent\":\"design\",\"dependsOn\":[\"b\"]},{\"id\":\"d\",\"name\":\"Implement CRUD operations\",\"agent\":\"integration\",\"dependsOn\":[\"c\"]},{\"id\":\"e\",\"name\":\"Add tags functionality\",\"agent\":\"design\",\"dependsOn\":[\"d\"]},{\"id\":\"f\",\"name\":\"Implement tag handling in API\",\"agent\":\"integration\",\"dependsOn\":[\"e\"]},{\"id\":\"g\",\"name\":\"Write tests for API endpoints\",\"agent\":\"test\",\"dependsOn\":[\"f\"]},{\"id\":\"h\",\"name\":\"Secure API endpoints\",\"agent\":\"security\",\"dependsOn\":[\"g\"]},{\"id\":\"i\","
+      "detail": "{\"ok\":true,\"status\":\"done\",\"plan\":{\"tasks\":[{\"id\":\"a\",\"name\":\"Define project scope\",\"agent\":\"product\",\"dependsOn\":[]},{\"id\":\"b\",\"name\":\"Design database schema\",\"agent\":\"design\",\"dependsOn\":[\"a\"]},{\"id\":\"c\",\"name\":\"Implement tag functionality\",\"agent\":\"scaffold\",\"dependsOn\":[\"b\"]},{\"id\":\"d\",\"name\":\"Integrate with Express\",\"agent\":\"integration\",\"dependsOn\":[\"c\"]},{\"id\":\"e\",\"name\":\"Write tests for tags\",\"agent\":\"test\",\"dependsOn\":[\"d\"]},{\"id\":\"f\",\"name\":\"Verify functionality\",\"agent\":\"verify\",\"dependsOn\":[\"e\"]},{\"id\":\"g\",\"name\":\"Document tag implementation\",\"agent\":\"docs\",\"dependsOn\":[\"f\"]}],\"dropped\":[],\"ignored\":[],\"truncated\":false},\"label\":\"Proposed plan (model-generated)\"}"
     },
     {
       "name": "plan: audited with counts and a fingerprint, no step names or request text, and no token in the reply",
@@ -267,7 +277,7 @@
     {
       "name": "plan: only after the click does the builder run; the page then shows each step's status as the builder reported it (no claim of its own), and the Run button is gone",
       "ok": true,
-      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Define project scope (Product (contract)) | Identify user stories (Product (contract); after a) | Design UI/UX (UI / design system; after b) | Scaffold project structure (Scaffold (DB, backend, auth, frontend); after c) | Implement basic UI (Scaffold (DB, backend, auth, frontend); after d) | Add chart functionality (Integrations; after e) | Implement activity tracking (Integrations; after f) | Style with dark theme (Scaffold (DB, backend, auth, frontend); after g) | Add tagging feature (UI / design system; after h) | Write unit tests (Testing; after i) | Secure application (Security; after j) | Verify functionality (Verify (build, run, observe); after k) | 1 proposed step was discarded: more than 12 tasks | Contract derived from your request: note, tag; 8 requirements. The checks below measure this contract. | Result, as reported by the builder's own checks | Define project scope: ALREADY_MET | Identify user stories: ALREADY_MET | Design UI/UX: COMPLETE | Scaffold project structure: COMPLETE | Implement basic UI: ALREADY_MET | Add chart functionality: ALREADY_MET | Implement activity tracking: ALREADY_MET | Style with dark theme: ALREADY_MET | Add tagging feature: COMPLETE | Write unit tests: ALREADY_MET | Secure application: ALREADY_MET | Verify functionality: FAILED | Definition-of-Done: 9 of 14 checks met | Dismiss"
+      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Define project scope (Product (contract)) | Create basic HTML structure (Scaffold (DB, backend, auth, frontend); after a) | Add CSS for dark theme (Scaffold (DB, backend, auth, frontend); after b) | Implement JavaScript for app logic (Scaffold (DB, backend, auth, frontend); after c) | Add tagging functionality (Integrations; after d) | Test tagging functionality (Testing; after e) | Document tagging process (Documentation; after f) | Contract derived from your request: note, tag; 8 requirements. The checks below measure this contract. | Result, as reported by the builder's own checks | Define project scope: ALREADY_MET | Create basic HTML structure: COMPLETE | Add CSS for dark theme: ALREADY_MET | Implement JavaScript for app logic: ALREADY_MET | Add tagging functionality: ALREADY_MET | Test tagging functionality: ALREADY_MET | Document tagging process: ALREADY_MET | Definition-of-Done: 9 of 14 checks met | Dismiss"
     },
     {
       "name": "plan: turning the plan flag off refuses further proposals, and the channel stays because the brief flag still needs it",

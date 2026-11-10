@@ -301,6 +301,16 @@ async function builderAcceptance(h) {
   try {
     const keys = await call('Object.keys(' + B + ').sort()');
     rec('builder: the preload exposes fourteen builder calls (flags, setFlag, brief, plan, remember, notes, decideNote, report, requests, resolve, reminders, schedule, unschedule, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,decideNote,flags,notes,plan,remember,reminders,report,requests,resolve,schedule,setFlag,unschedule', keys.join(','));
+    // A hostile page that somehow gets the preload (here: a second window with the same preload, showing a data: page) must be refused by the MAIN process on every channel.
+    // REA's static pass reported "0 sender validations" for main.js because the check is a wrapper (electron/lib/ipc-guard.js), not a per-handler call; this proves it live.
+    const hostile = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    try {
+      await hostile.loadURL('data:text/html,<p>hostile page</p>');
+      const probe = await hostile.webContents.executeJavaScript('(async function(){ var out = {}; var calls = { info: function(){ return window.desktop.info(); }, recents: function(){ return window.desktop.app.recents(); }, builderFlags: function(){ return window.desktop.builder.flags(); }, builderAudit: function(){ return window.desktop.builder.audit(); }, builderNotes: function(){ return window.desktop.builder.notes(); }, sovStatus: function(){ return window.desktop.sovereign.status("sovereignmind"); } }; for (var k in calls) { try { await calls[k](); out[k] = "ANSWERED"; } catch (e) { out[k] = String(e && e.message || e); } } return JSON.stringify(out); })()').then(JSON.parse);
+      rec('ipc guard (live): a window with the preload showing a data: page is refused on every probed channel (app info, recents, builder flags/audit/notes, sovereign status)', Object.keys(probe).length === 6 && Object.values(probe).every((v) => /IPC refused/.test(v)), JSON.stringify(probe).slice(0, 300));
+      const same = await call('window.desktop.info()');
+      rec('ipc guard (live): the same channel still answers the real application page', !!same && same.thrown === undefined, JSON.stringify(same).slice(0, 80));
+    } finally { try { hostile.destroy(); } catch (_) { /* gone */ } }
     const f0 = await call(B + '.flags()');
     rec('builder: every flag is off on a fresh data folder, and there is no audit file', f0.ok && f0.flags.mindBrief === false && f0.flags.mindPlan === false && !fs.existsSync(auditFile));
     const input = { project: 'Notes', request: 'Build a small notes app with tags. My key is ' + SECRET, context: { files: ['index.html', 'src/app.js', '.env', 'keys/id_rsa'], deps: ['express'], readme: '# Notes\nA tiny notes app.\napi_key = ' + SECRET + '\n' } };
