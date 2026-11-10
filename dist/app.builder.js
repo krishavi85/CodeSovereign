@@ -158,7 +158,7 @@
   }
   function runHtml(r) {
     if (r.error) return '<div class="bld-err">The run stopped: ' + esc(r.error) + '</div>';
-    return '<div class="bld-sec"><div class="bld-sec-h">Result, as reported by the builder\'s own checks</div><ul>' + r.tasks.map(function (t) { return '<li>' + esc(t.name) + ': <b>' + esc(t.status) + '</b></li>'; }).join('') + '</ul>' +
+    return '<div class="bld-sec">' + (r.contract ? '<div class="bld-desc">Contract derived from your request: ' + (r.contract.entities.length ? esc(r.contract.entities.join(', ')) : 'no entities') + '; ' + r.contract.requirements + ' requirements. The checks below measure this contract.</div>' : '') + '<div class="bld-sec-h">Result, as reported by the builder\'s own checks</div><ul>' + r.tasks.map(function (t) { return '<li>' + esc(t.name) + ': <b>' + esc(t.status) + '</b></li>'; }).join('') + '</ul>' +
       (r.dod ? '<div class="bld-desc">Definition-of-Done: ' + esc(r.dod) + '</div>' : '') + '</div>';
   }
   function paintPlan() {
@@ -206,12 +206,23 @@
     st.planRunning = true; st.planRun = null; paintPlan();
     var tasks = v.tasks.map(function (t) { return { id: t.id, name: t.name, agent: t.agent, dependsOn: t.dependsOn.slice() }; });
     var done = function (res) { st.planRunning = false; st.planRun = res; paintPlan(); };
+    // The checks must measure the app that was ASKED for. Derive the Product Contract from the typed request first (the same deterministic step the normal Generate path starts with);
+    // it is stored, so the builder's gates read it, and its scaffold spec is handed to the specialists. If the request cannot be turned into a buildable contract, nothing runs:
+    // running anyway would build the builder's default app and report its checks as if they were about this request.
+    var C = window.Engine && Engine.Contract, SC = window.Engine && Engine.Scaffold;
+    if (!(C && C.deriveFromPrompt && SC && SC.specFromContract)) { done({ error: 'The builder cannot turn the request into a contract on this page, so nothing was run.' }); return; }
+    var contract, spec;
     try {
-      Promise.resolve(Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest } })).then(function (rec) {
-        var out = { tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
+      Promise.resolve(C.deriveFromPrompt(st.planRequest, { useLLM: false })).then(function (c) {
+        var ents = (c && c.entities) || [];
+        if (!c || c.verdict !== 'buildable' || (c.target || 'web') !== 'web' || !ents.length) throw new Error('The builder could not derive a buildable contract from this request' + (c && c.verdict ? ' (verdict: ' + c.verdict + ')' : '') + ', so nothing was run. Describe the app with its main things (for example notes, tags) and try again.');
+        contract = c; spec = SC.specFromContract(c);
+        return Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest, spec: spec, contract: contract } });
+      }).then(function (rec) {
+        var out = { contract: { entities: ((contract && contract.entities) || []).map(function (e) { return String(e.name); }).slice(0, 8), requirements: ((contract && contract.requirements) || []).length }, tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
         try { var d = Engine.DoD && Engine.DoD.load(); if (d && d.criteria) { var ks = Object.keys(d.criteria); out.dod = ks.filter(function (k) { return !!d.criteria[k]; }).length + ' of ' + ks.length + ' checks met'; } } catch (_) { /* no DoD yet */ }
         done(out);
-      }, function (e) { done({ error: String(e && e.message || e).slice(0, 200) }); });
+      }).then(null, function (e) { done({ error: String(e && e.message || e).slice(0, 300) }); });
     } catch (e) { done({ error: String(e && e.message || e).slice(0, 200) }); }
   }
 

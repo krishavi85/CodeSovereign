@@ -39,3 +39,18 @@ This is a limit of how S2 hands work to the builder, not a model hallucination, 
 ## Recommended next step (needs your decision)
 
 Make the request reach the contract: on "Run this plan", derive the contract from the typed request first (`Engine.Contract.derive` with the prompt), so the gates measure the app that was asked for. This changes how the builder derives its contract, so I have not done it; it would also close the same gap for the normal Generate path only if that path is already doing this (not checked here).
+
+---
+
+## Update: the request now reaches the contract (fix, re-run 12/12)
+
+**Change.** On "Run this plan" the page first derives the Product Contract from the typed request (`Engine.Contract.deriveFromPrompt`, offline, no model: the same step the normal Generate path starts with). The contract is stored, so the builder's gates read it, and its scaffold spec and the contract go to the specialists in the run context. If the request cannot become a buildable web contract (or deriving fails), **nothing runs** and the page says why, instead of building the default app and checking that. The Product specialist (`dist/engine.agents.js`) now keeps a contract already derived from the request, and otherwise derives from the objective instead of the README line; before, it re-derived from the README and overwrote the contract. The result panel states which contract the checks measure.
+
+**Result in a real workspace (same request, same model, 68 s, 12/12 checks).** Generated data model: table `notes` (no projects/tasks). Stored contract objective: the typed request, not "A new project.". The panel says: "Contract derived from your request: note; 8 requirements." Builder: 14 of 14 checks met; independent `npm test` exit 0 and it agrees with the builder's tests criterion. Steps: 4 COMPLETE, 4 ALREADY_MET, 0 FAILED. Files appeared only after the click (1 to 225). Evidence: `docs/evidence/app/builder-ws-acceptance.json`.
+
+**Still wrong or unproven.**
+- **Tags were not built.** The request asked for "a notes app with tags"; the contract found one entity (`note`), and the generated schema has only `notes (id, body, createdAt)`. The checks are green for that contract, so 14/14 still does not mean everything asked for exists. Entity extraction from free text is the deterministic rule engine's limit, not the model's.
+- The model plan again took 2 attempts to produce a usable one.
+- One request, one model, a throwaway project; not a packaged build.
+
+**Tests.** 7 new page checks (derive happens before the run and offline; the run receives contract, spec and objective; refusal when not buildable or on error; Product specialist source); full suite **5339 passed, 0 failed**.

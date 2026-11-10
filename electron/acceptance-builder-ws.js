@@ -116,6 +116,17 @@ async function run() {
     const statuses = Array.from(result.matchAll(/^(.+): (COMPLETE|ALREADY_MET|FAILED|BLOCKED|SKIPPED|[A-Z_]+)$/gm), (m) => m[2]);
     const dm = /Definition-of-Done: (\d+) of (\d+) checks met/.exec(result);
     rec('the page reports the builder\'s own Definition-of-Done count and makes no verified claim of its own', !!dm && !/verified/i.test(result.replace(/Verify/g, '')), dm ? dm[0] : 'no count');
+    // is it the app that was asked for? (the first real-workspace run built the default projects/tasks app)
+    let sql = '', contractJson = '', srcText = '';
+    try { sql = fs.readFileSync(path.join(ws, 'db', 'migrations', '001_init.sql'), 'utf8'); } catch (_) { /* none */ }
+    try { contractJson = fs.readFileSync(path.join(ws, '.sovereign', 'product-contract.json'), 'utf8'); } catch (_) { /* none */ }
+    try { srcText = ['server.js', 'src/db.js', 'src/schema.js'].map((p) => { try { return fs.readFileSync(path.join(ws, p), 'utf8'); } catch (_) { return ''; } }).join('\n'); } catch (_) { /* none */ }
+    const tables = Array.from(sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/gi), (m) => m[1]);
+    evidence.tables = tables;
+    evidence.contractObjective = (/"objective":\s*"([^"]{0,200})/.exec(contractJson) || [])[1] || null;
+    rec('the generated data model is about the request (a notes table), not the default projects/tasks app', tables.some((x) => /note/i.test(x)) && !tables.includes('projects') && !tables.includes('tasks'), 'tables: ' + tables.join(', '));
+    rec('the stored contract (what the checks measure) carries the typed request as its objective, not the README text', /notes app/i.test(contractJson) && evidence.contractObjective !== 'A new project.', String(evidence.contractObjective));
+    rec('the page says which contract the checks measure', /Contract derived from your request: [^\n]*note/i.test(result), (/Contract derived from your request:[^\n]*/.exec(result) || [''])[0]);
     // an independent judge: does the generated project actually pass its own tests?
     let judge = { ran: false };
     try {

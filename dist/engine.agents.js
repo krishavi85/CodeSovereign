@@ -32,7 +32,9 @@
     { id: 'product', label: 'Product', needs: [],
       run: function (ctx) {
         if (!Engine.Contract) return Promise.resolve({ note: 'Engine.Contract not loaded' });
-        return Engine.Contract.derive({ useLLM: (ctx && ctx.useLLM) !== false }).then(function (c) {
+        // a contract already derived from the person's request (and stored) is kept: re-deriving from the README would replace it with a generic one
+        if (ctx && ctx.contract && Array.isArray(ctx.contract.requirements)) return Promise.resolve({ report: { requirements: ctx.contract.requirements.length, machine: ctx.contract.totals && ctx.contract.totals.withMachineCriteria }, note: 'product contract kept (derived from the request)' });
+        return Engine.Contract.derive({ prompt: ctx && ctx.objective, useLLM: (ctx && ctx.useLLM) !== false }).then(function (c) {
           return { report: { requirements: (c.requirements || []).length, machine: c.totals && c.totals.withMachineCriteria }, note: 'product contract derived' };
         });
       } },
