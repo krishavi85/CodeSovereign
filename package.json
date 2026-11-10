@@ -16,6 +16,7 @@
     "acceptance:build": "electron . --acceptance-build",
     "acceptance:agent": "electron . --acceptance-agent",
     "acceptance:sovereign": "electron . --acceptance-sovereign",
+    "acceptance:builder-ws": "electron . --acceptance-builder-ws",
     "test": "node test/run.js",
     "eval:agent": "node scripts/eval-agent.js",
     "web": "npx --yes serve dist -l 4173",

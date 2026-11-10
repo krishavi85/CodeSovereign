@@ -43,7 +43,8 @@ const ACCEPTANCE = process.argv.includes('--acceptance');
 const ACCEPTANCE_BUILD = process.argv.includes('--acceptance-build');
 const ACCEPTANCE_AGENT = process.argv.includes('--acceptance-agent');
 const AUDIT_SOVEREIGN_UI = process.argv.includes('--audit-sovereign-ui');
-const ACCEPTANCE_SOVEREIGN = process.argv.includes('--acceptance-sovereign') || AUDIT_SOVEREIGN_UI;
+const ACCEPTANCE_BUILDER_WS = process.argv.includes('--acceptance-builder-ws');
+const ACCEPTANCE_SOVEREIGN = process.argv.includes('--acceptance-sovereign') || AUDIT_SOVEREIGN_UI || ACCEPTANCE_BUILDER_WS;
 const RENDERER = path.join(__dirname, '..', 'dist', 'index.html');
 
 // The headless checks run on CI runners with no GPU / no desktop session.
@@ -1032,6 +1033,7 @@ if (!app.requestSingleInstanceLock()) {
     if (ACCEPTANCE) { require('./acceptance').run(); return; }
     if (ACCEPTANCE_BUILD) { require('./acceptance-build').run(); return; }
     if (ACCEPTANCE_AGENT) { require('./acceptance-agent').run(); return; }
+    if (ACCEPTANCE_BUILDER_WS) { require('./acceptance-builder-ws').run(); return; }
     if (AUDIT_SOVEREIGN_UI) { require('./audit-sovereign-ui').run(); return; }
     if (ACCEPTANCE_SOVEREIGN) { require('./acceptance-sovereign').run(); return; }
 
