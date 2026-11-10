@@ -250,9 +250,47 @@ CREATE TRIGGER models_artifact_fixed BEFORE UPDATE OF artifact_sha256, artifact_
 CREATE TRIGGER checkpoints_fixed BEFORE UPDATE OF sha256, rel_path, size_bytes ON checkpoints BEGIN SELECT RAISE(ABORT, 'a checkpoint record is immutable'); END;
 `;
 
+const M3_JOB_CONTROL = `
+-- approvals are bound to the EXACT parameters of one job request (params_hash) and are single-use
+ALTER TABLE approvals ADD COLUMN params_hash TEXT;
+ALTER TABLE approvals ADD COLUMN params_json TEXT;
+ALTER TABLE approvals ADD COLUMN expires_at TEXT;
+ALTER TABLE approvals ADD COLUMN consumed_job_id TEXT;
+CREATE INDEX idx_approvals_hash ON approvals(params_hash, action, state);
+CREATE TRIGGER approvals_params_fixed BEFORE UPDATE OF params_hash, params_json, action, subject_type, subject_id, requested_at ON approvals BEGIN SELECT RAISE(ABORT, 'an approval is bound to its parameters'); END;
+CREATE TRIGGER approvals_decided_once BEFORE UPDATE OF state ON approvals WHEN OLD.state != 'pending' BEGIN SELECT RAISE(ABORT, 'an approval is decided once'); END;
+CREATE TRIGGER approvals_consumed_once BEFORE UPDATE OF consumed_job_id ON approvals WHEN OLD.consumed_job_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'an approval is single-use'); END;
+CREATE TRIGGER approvals_no_delete BEFORE DELETE ON approvals BEGIN SELECT RAISE(ABORT, 'approvals are kept as evidence'); END;
+
+ALTER TABLE training_jobs ADD COLUMN adapter TEXT NOT NULL DEFAULT 'lora-bf16';
+ALTER TABLE training_jobs ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE training_jobs ADD COLUMN progress REAL NOT NULL DEFAULT 0;
+ALTER TABLE training_jobs ADD COLUMN resource_json TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE training_jobs ADD COLUMN output_rel TEXT;
+ALTER TABLE job_attempts ADD COLUMN heartbeat_at TEXT;
+ALTER TABLE job_attempts ADD COLUMN pid INTEGER;
+ALTER TABLE job_attempts ADD COLUMN start_step INTEGER NOT NULL DEFAULT 0;
+
+-- structured job log + crash/recovery evidence: append-only
+CREATE TABLE job_logs (
+  log_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT NOT NULL REFERENCES training_jobs(job_id),
+  attempt_id TEXT,
+  ts TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('info','warn','error','evidence')),
+  source TEXT NOT NULL CHECK (source IN ('supervisor','worker','recovery')),
+  message TEXT NOT NULL,
+  detail_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX idx_job_logs_job ON job_logs(job_id, log_id);
+CREATE TRIGGER job_logs_no_update BEFORE UPDATE ON job_logs BEGIN SELECT RAISE(ABORT, 'job logs are append-only'); END;
+CREATE TRIGGER job_logs_no_delete BEFORE DELETE ON job_logs BEGIN SELECT RAISE(ABORT, 'job logs are append-only'); END;
+`;
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
-  { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS }
+  { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
+  { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL }
 ];
 
 module.exports = { MIGRATIONS };

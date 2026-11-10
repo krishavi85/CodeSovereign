@@ -6,7 +6,7 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var st = { enabled: false, loaded: false, capability: null, datasets: [], pending: [], busy: false, error: '', result: null, draftName: '' };
+  var st = { enabled: false, loaded: false, capability: null, datasets: [], pending: [], busy: false, error: '', result: null, draftName: '', jobs: [], prep: null, prepReq: null, detail: null };
 
   function api() { return window.desktop && window.desktop.modelStudio ? window.desktop.modelStudio : null; }
   function view() { return window.CSModelStudioView; }
@@ -20,7 +20,8 @@
       if (!st.enabled) { st.loaded = true; return null; }
       return Promise.all([
         a.capability({}).then(function (c) { st.capability = c && c.ok ? c : null; }, function () { /* ignore */ }),
-        a.datasets().then(function (d) { st.datasets = d && d.ok ? d.datasets : []; }, function () { /* ignore */ })
+        a.datasets().then(function (d) { st.datasets = d && d.ok ? d.datasets : []; }, function () { /* ignore */ }),
+        a.jobs().then(function (j) { st.jobs = j && j.ok ? j.jobs : []; }, function () { /* ignore */ })
       ]).then(function () { st.loaded = true; });
     }, function () { st.loaded = true; });
   }
@@ -58,6 +59,44 @@
     a.datasetVerify({ datasetId: id }).then(function (r) { st.error = r && r.ok ? '' : fail(r); st.result = r && r.ok ? { outcome: r.problems.length ? 'VERIFY FAILED' : 'VERIFIED', blocked: [], splitWarnings: r.problems } : null; }).then(repaint, repaint);
   }
 
+
+  /* ---- training jobs: every privileged step is asked of the main process; approvals are granted only in a native dialog ---- */
+  function jobRequest() {
+    var ds = $('msJobDs'), ad = $('msJobAdapter'), steps = $('msJobSteps');
+    if (!ds || !ds.value) return null;
+    return { experimentName: 'Job ' + new Date().toISOString().slice(0, 16).replace('T', ' '), baseModelId: 'qwen3.5-9b', datasetId: ds.value, adapter: ad ? ad.value : 'mock', workload: { steps: Math.max(1, Math.min(1000, parseInt(steps && steps.value, 10) || 20)) } };
+  }
+  function prepare() {
+    var a = api(), req = jobRequest(); if (!a || !req) return;
+    st.error = ''; st.prepReq = req;
+    a.jobPrepare(req).then(function (r) { if (r && r.ok) { st.prep = r; st.prepReq = Object.assign({}, req, { outputLabel: r.params.outputRel.replace(/^outputs\//, '') }); } else st.error = fail(r); }).then(repaint, repaint);
+  }
+  function decide(decision) {
+    var a = api(); if (!a || !st.prep) return;
+    a.approvalDecide({ paramsHash: st.prep.paramsHash, decision: decision }).then(function (r) { if (!r || !r.ok) { st.error = fail(r); return; } st.error = r.decided === 'declined' ? 'Nothing was approved.' : ''; return a.jobPrepare(st.prepReq).then(function (p) { if (p && p.ok) st.prep = p; }); }).then(repaint, repaint);
+  }
+  function start() {
+    var a = api(); if (!a || !st.prepReq) return;
+    st.busy = true; st.error = ''; repaint();
+    a.jobCreate(st.prepReq).then(function (r) { st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; } st.prep = null; st.error = r.state === 'BLOCKED' ? ((r.code || 'BLOCKED') + ': ' + r.reason) : ''; return refreshJobs(); }).then(repaint, function () { st.busy = false; repaint(); });
+  }
+  function refreshJobs() {
+    var a = api(); if (!a) return Promise.resolve();
+    return a.jobs().then(function (j) { if (j && j.ok) st.jobs = j.jobs; if (st.detail) return a.jobGet({ jobId: st.detail.job_id }).then(function (d) { if (d && d.ok) st.detail = d.job; }); });
+  }
+  function jobAction(kind, id) {
+    var a = api(); if (!a) return;
+    var p = kind === 'cancel' ? a.jobCancel({ jobId: id }) : a.jobResume({ jobId: id });
+    p.then(function (r) { if (!r || !r.ok) st.error = fail(r); else if (r.code) st.error = r.code + ': ' + (r.reason || ''); }).then(refreshJobs).then(repaint, repaint);
+  }
+  function detail(id) { var a = api(); if (!a) return; a.jobGet({ jobId: id }).then(function (d) { if (d && d.ok) st.detail = d.job; }).then(repaint, repaint); }
+  // while the screen is open and something is running, the real state is re-read every second (progress, state, logs)
+  setInterval(function () {
+    if (!window.S || S.screen !== 'modelstudio' || !st.enabled || !api()) return;
+    var live = (st.jobs || []).some(function (j) { return ['QUEUED', 'STARTING', 'RUNNING', 'VALIDATING', 'CANCEL_REQUESTED'].indexOf(j.state) >= 0; });
+    if (live) refreshJobs().then(repaint);
+  }, 1000);
+
   // one delegated listener: the page is re-rendered often, so no per-element binding
   document.addEventListener('click', function (ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest('[data-ms]') : null;
@@ -67,6 +106,14 @@
     if (k === 'pick') pick();
     else if (k === 'import') doImport();
     else if (k === 'verify') verify(el.getAttribute('data-id'));
+    else if (k === 'prepare') prepare();
+    else if (k === 'approve') decide('granted');
+    else if (k === 'deny') decide('denied');
+    else if (k === 'start') start();
+    else if (k === 'clearprep') { st.prep = null; repaint(); }
+    else if (k === 'cancel') jobAction('cancel', el.getAttribute('data-id'));
+    else if (k === 'resume') jobAction('resume', el.getAttribute('data-id'));
+    else if (k === 'detail') detail(el.getAttribute('data-id'));
     else if (k === 'unpick') { st.pending = st.pending.filter(function (p) { return p.sourceId !== el.getAttribute('data-id'); }); repaint(); }
   });
   document.addEventListener('change', function (ev) { var el = ev.target; if (el && el.getAttribute && el.getAttribute('data-ms') === 'toggle') toggle(!!el.checked); });
@@ -74,7 +121,7 @@
   function css() {
     if (document.getElementById('msCss')) return;
     var s = document.createElement('style'); s.id = 'msCss';
-    s.textContent = '.ms-wrap{padding:24px;overflow:auto;height:100%;display:flex;flex-direction:column;gap:14px}.ms-head{display:flex;align-items:center;gap:10px}.ms-chip{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.ms-muted{color:var(--muted);font-size:12.5px;line-height:1.5}.ms-box{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}.ms-h{font-weight:700;font-size:13px}.ms-banner{border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 14px;font-size:12.5px}.ms-warn{border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;font-size:12.5px}.ms-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.ms-list{margin:4px 0;padding-left:18px;font-size:12.5px}.ms-table{width:100%;border-collapse:collapse;font-size:13px}.ms-table th,.ms-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}';
+    s.textContent = '.ms-wrap{padding:24px;overflow:auto;height:100%;display:flex;flex-direction:column;gap:14px}.ms-head{display:flex;align-items:center;gap:10px}.ms-chip{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.ms-muted{color:var(--muted);font-size:12.5px;line-height:1.5}.ms-box{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}.ms-h{font-weight:700;font-size:13px}.ms-banner{border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:10px;padding:10px 14px;font-size:12.5px}.ms-warn{border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;font-size:12.5px}.ms-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.ms-list{margin:4px 0;padding-left:18px;font-size:12.5px}.ms-table{width:100%;border-collapse:collapse;font-size:13px}.ms-table th,.ms-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.ms-state{font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--line)}.ms-st-completed{border-color:#22c55e;color:#22c55e}.ms-st-failed{border-color:#ef4444;color:#ef4444}.ms-st-blocked{border-color:#f59e0b;color:#f59e0b}.ms-bl-blocked_resource{border-color:#f97316;color:#f97316}.ms-bl-blocked_permission{border-color:#eab308;color:#eab308}.ms-st-running{border-color:#38bdf8;color:#38bdf8}.ms-bar{display:inline-block;width:120px;height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-right:8px;vertical-align:middle}.ms-bar span{display:block;height:100%;border-radius:4px;background:#38bdf8}.ms-logs{max-height:180px;overflow:auto;font:12px/1.5 ui-monospace,monospace}.ms-log-error{color:#ef4444}.ms-log-warn{color:#f59e0b}.ms-log-evidence{color:#a78bfa}';
     document.head.appendChild(s);
   }
   window.renderModelStudio = function () { return view().screenHtml(st); };
@@ -110,7 +157,8 @@
       var ra = window.renderAll;
       window.renderAll = function () {
         var r = ra.apply(this, arguments);
-        try { if (window.S && S.screen === 'modelstudio' && !st.loaded) refresh().then(repaint); } catch (_) { /* best effort */ }
+        // every time the screen is ENTERED the real state (datasets, jobs, host) is re-read; staying on it does not loop
+        try { if (window.S && S.screen === 'modelstudio') { if (!st.visible) { st.visible = true; refresh().then(repaint); } } else st.visible = false; } catch (_) { /* best effort */ }
         return r;
       };
       window.renderAll.__ms = true;

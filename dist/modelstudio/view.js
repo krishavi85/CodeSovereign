@@ -8,7 +8,7 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
-  var BANNER = 'Foundation and Dataset Factory only. Training, evaluation and deployment are NOT available in this build, and nothing here starts a process. ' +
+  var BANNER = 'Foundation, Dataset Factory and a job control plane with a mock worker. Real training, evaluation and deployment are NOT available in this build. ' +
     'These are application-level controls, not operating-system isolation.';
 
   function settingsCardHtml(st) {
@@ -57,6 +57,65 @@
     return '<div class="ms-box" role="status">' + lines.map(function (l) { return '<div>' + l + '</div>'; }).join('') + '</div>';
   }
 
+
+  /* ---------- Training Jobs (PR 3 control plane; the only worker is a deterministic MOCK) ---------- */
+  var BLOCK_LABEL = { BLOCKED_RESOURCE: 'Blocked: not enough resources', BLOCKED_PERMISSION: 'Blocked: approval missing', BLOCKED_POLICY: 'Blocked: not allowed', BLOCKED_MODEL: 'Blocked: model not approved', BLOCKED_NOT_IMPLEMENTED: 'Blocked: not implemented in this build', BLOCKED_DATASET: 'Blocked: dataset' };
+  function stateChip(j) {
+    var s = j.state, cls = 'ms-st-' + String(s).toLowerCase(), label = s;
+    if (s === 'BLOCKED') { label = BLOCK_LABEL[j.block_code] || 'Blocked'; cls += ' ms-bl-' + String(j.block_code || '').toLowerCase(); }
+    else if (s === 'FAILED') label = 'Failed' + (j.block_code ? ': ' + j.block_code : '');
+    else if (s === 'COMPLETED') label = 'Completed';
+    else if (s === 'RECOVERABLE') label = 'Interrupted (can resume)';
+    else if (s === 'CANCELLED') label = 'Cancelled';
+    return '<span class="ms-state ' + esc(cls) + '">' + esc(label) + '</span>';
+  }
+  function bar(p) { var n = Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100); return '<div class="ms-bar" role="progressbar" aria-valuenow="' + n + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + n + '%"></span></div><span class="ms-muted">' + n + '%</span>'; }
+  function jobRow(j) {
+    var live = ['QUEUED', 'STARTING', 'RUNNING', 'VALIDATING', 'PAUSE_REQUESTED'].indexOf(j.state) >= 0;
+    var acts = (live ? '<button class="cs-btn" data-ms="cancel" data-id="' + esc(j.job_id) + '">Cancel</button>' : '') + (j.state === 'RECOVERABLE' ? '<button class="cs-btn" data-ms="resume" data-id="' + esc(j.job_id) + '">Resume</button><button class="cs-btn" data-ms="cancel" data-id="' + esc(j.job_id) + '">Cancel</button>' : '') + '<button class="cs-btn" data-ms="detail" data-id="' + esc(j.job_id) + '">Details</button>';
+    return '<tr><td>' + esc(j.adapter === 'mock' ? 'mock' : j.adapter) + '</td><td>' + stateChip(j) + (j.block_reason ? '<div class="ms-muted">' + esc(j.block_reason) + '</div>' : '') + '</td><td>' + bar(j.progress) + '</td><td>' + acts + '</td></tr>';
+  }
+  function detailHtml(d) {
+    if (!d) return '';
+    var c = d.config || {}, e = d.estimate || {}, b = c.budget || {};
+    var logs = (d.logs || []).map(function (l) { return '<div class="ms-log ms-log-' + esc(l.level) + '">' + esc(l.ts.slice(11, 19)) + ' [' + esc(l.source) + '] ' + esc(l.message) + '</div>'; }).join('');
+    var att = (d.attempts || []).map(function (a) { return '<li>attempt ' + esc(a.attempt_no) + ': ' + esc(a.state) + ', started at step ' + esc(a.start_step) + (a.error_code ? ', ' + esc(a.error_code) : '') + (a.resumes_attempt_id ? ' (resumes the previous attempt)' : '') + '</li>'; }).join('');
+    var ck = (d.checkpoints || []).map(function (k) { return '<li>step ' + esc(k.step) + ': ' + esc(k.name) + ' (' + esc(k.size_bytes) + ' bytes, verified)</li>'; }).join('');
+    return '<div class="ms-box" aria-live="polite"><div class="ms-h">Job details ' + stateChip(d) + '</div>' +
+      '<div class="ms-muted">Settings: adapter ' + esc(c.adapter) + ', ' + esc((c.workload || {}).steps) + ' steps, budget ' + esc(b.maxMinutes) + ' min / ' + esc(b.maxDiskMB) + ' MB disk / ' + esc(b.maxRamGB) + ' GB RAM, output ' + esc(c.outputRel) + '</div>' +
+      '<div class="ms-muted">Estimate: ' + esc(e.ramGB) + ' GB RAM, ' + esc(e.diskGB) + ' GB disk, ' + esc(e.vramGB) + ' GB GPU memory</div>' +
+      (d.block_reason ? '<div class="ms-warn">' + esc(d.block_reason) + '</div>' : '') +
+      (att ? '<div class="ms-h">Attempts</div><ul class="ms-list">' + att + '</ul>' : '') + (ck ? '<div class="ms-h">Verified outputs (mock files, not model weights)</div><ul class="ms-list">' + ck + '</ul>' : '') +
+      '<div class="ms-h">Log</div><div class="ms-logs">' + (logs || '<span class="ms-muted">no log lines</span>') + '</div></div>';
+  }
+  function prepHtml(st) {
+    var p = st.prep; if (!p) return '';
+    var res = p.resource || {}, e = p.estimate || {};
+    var granted = p.approvals && p.approvals.length && p.approvals.every(function (a) { return a.state === 'granted'; });
+    var items = (p.approvals || []).map(function (a) { return '<li><b>' + esc(String(a.scope).replace(/_/g, ' ')) + '</b>: ' + esc(a.summary) + ' <span class="ms-chip">' + esc(a.state) + '</span></li>'; }).join('');
+    return '<div class="ms-box" aria-live="polite"><div class="ms-h">Review before starting</div>' +
+      '<div class="ms-muted">' + esc(p.adapter.label) + ' · ' + esc(p.params.workload.steps) + ' steps · output ' + esc(p.params.outputRel) + ' · estimate ' + esc(e.ramGB) + ' GB RAM, ' + esc(e.diskGB) + ' GB disk, ' + esc(e.vramGB) + ' GB GPU memory</div>' +
+      (res.ok ? '' : '<div class="ms-warn" role="alert"><b>Blocked: not enough resources.</b> ' + esc((res.reasons || []).join(' ')) + '</div>') +
+      (!p.adapter.available ? '<div class="ms-warn" role="alert"><b>Not implemented in this build:</b> real fine-tuning is not available; only the mock worker runs.</div>' : '') +
+      (items ? '<div class="ms-h">Permissions this job needs (each works once, for exactly these settings)</div><ul class="ms-list">' + items + '</ul>' : '') +
+      '<div class="ms-row">' + (items && !granted ? '<button class="cs-btn cs-btn-primary" data-ms="approve">Review and approve…</button><button class="cs-btn" data-ms="deny">Deny</button>' : '') +
+      '<button class="cs-btn cs-btn-primary" data-ms="start"' + (st.busy ? ' disabled' : '') + '>Start job</button><button class="cs-btn" data-ms="clearprep">Close</button></div></div>';
+  }
+  function jobsHtml(st) {
+    var trainSets = (st.datasets || []).filter(function (d) { return d.role === 'train'; });
+    var opts = trainSets.map(function (d) { return '<option value="' + esc(d.dataset_id) + '">' + esc(d.name) + ' (' + esc(d.example_count) + ' examples)</option>'; }).join('');
+    var jobs = st.jobs || [];
+    return '<div class="ms-box"><div class="ms-h">Training jobs</div>' +
+      '<div class="ms-banner" role="note">Control plane only. The available worker is a deterministic <b>mock</b> that writes tiny test files: it does not train, loads no model and downloads nothing. Real fine-tuning is not implemented, and this computer (a Ryzen-class CPU with integrated graphics) is not suitable for full 9B training.</div>' +
+      (trainSets.length ? '<label class="ms-row">Dataset <select id="msJobDs">' + opts + '</select></label>' +
+        '<label class="ms-row">Worker <select id="msJobAdapter"><option value="mock">Mock worker (test workload)</option><option value="lora-bf16">LoRA bf16 fine-tune (not implemented; will be blocked)</option></select></label>' +
+        '<label class="ms-row">Steps <input id="msJobSteps" type="number" min="1" max="1000" value="20"></label>' +
+        '<div class="ms-row"><button class="cs-btn" data-ms="prepare"' + (st.busy ? ' disabled' : '') + '>Check and prepare…</button></div>' : '<p class="ms-muted">Build a training dataset first.</p>') +
+      prepHtml(st) +
+      (jobs.length ? '<table class="ms-table"><thead><tr><th>Worker</th><th>State</th><th>Progress</th><th></th></tr></thead><tbody>' + jobs.map(jobRow).join('') + '</tbody></table>' : '<p class="ms-muted">No jobs yet.</p>') +
+      detailHtml(st.detail) + '</div>';
+  }
+
   function screenHtml(st) {
     st = st || {};
     if (!st.enabled) return '<div class="ms-wrap"><h2>Model Studio</h2><p class="ms-muted">Model Studio is turned off. Turn it on in Settings.</p></div>';
@@ -66,10 +125,10 @@
       '<div class="ms-banner" role="note">' + esc(BANNER) + '</div>' +
       (st.error ? '<div class="ms-warn" role="alert">' + esc(st.error) + '</div>' : '') +
       hostHtml(st.capability) + importHtml(st) + resultHtml(st.result) +
-      '<div class="ms-box"><div class="ms-h">Datasets</div>' + table + '</div></div>';
+      '<div class="ms-box"><div class="ms-h">Datasets</div>' + table + '</div>' + jobsHtml(st) + '</div>';
   }
 
-  var api = { esc: esc, screenHtml: screenHtml, settingsCardHtml: settingsCardHtml, BANNER: BANNER };
+  var api = { esc: esc, stateChip: stateChip, jobsHtml: jobsHtml, screenHtml: screenHtml, settingsCardHtml: settingsCardHtml, BANNER: BANNER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CSModelStudioView = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

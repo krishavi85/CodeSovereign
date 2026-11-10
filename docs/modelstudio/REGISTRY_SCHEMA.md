@@ -26,3 +26,9 @@ existing database is upgraded.
 
 JSON Schemas (draft-07, `electron/lib/modelstudio/schemas/`): `dataset-example`, `dataset-rejection`, `dataset-manifest`, `base-model`,
 `model-version`. A small in-repo validator (`schema.js`) implements the keywords they use.
+
+## Migration 3 (PR 3, job control plane)
+
+* `approvals`: + `params_hash`, `params_json`, `expires_at`, `consumed_job_id`; triggers: parameters fixed, decided once, consumed once, never deleted.
+* `training_jobs`: + `adapter`, `config_json`, `progress`, `resource_json`, `output_rel`. `job_attempts`: + `heartbeat_at`, `pid`, `start_step`.
+* `job_logs` (new): structured log + crash/recovery evidence, append-only (UPDATE/DELETE refused).

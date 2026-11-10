@@ -616,8 +616,16 @@ function registerIpc() {
     pickFolder: async () => {
       const r = await dialog.showOpenDialog(win, { title: 'Choose a folder to use as a dataset source', properties: ['openDirectory'], buttonLabel: 'Use this folder' });
       return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    // approvals are granted only after THIS native dialog, whose text the main process builds from the stored job parameters
+    confirm: async (o) => (await dialog.showMessageBox(win, { type: 'question', noLink: true, title: o.title, message: o.message, detail: o.detail, buttons: ['Approve', 'Deny'], defaultId: 1, cancelId: 1 })).response === 0,
+    // the mock training worker runs as a separate utility process with an empty environment; the program is a fixed file chosen in lib/modelstudio, never by the page
+    launchWorker: ({ script, env }) => {
+      const c = utilityProcess.fork(script, [], { env: env || {}, stdio: 'ignore', serviceName: 'sms-worker' });
+      return { pid: c.pid, send: (m) => c.postMessage(m), onMessage: (cb) => c.on('message', cb), onExit: (cb) => c.on('exit', (code) => cb(code, null)), kill: () => { try { c.kill(); } catch (_) { /* gone */ } } };
     }
   });
+  app.on('before-quit', () => { try { modelStudio.internal.abandonWorkers(); } catch (_) { /* nothing running */ } });
   require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }

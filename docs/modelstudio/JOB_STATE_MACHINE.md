@@ -23,5 +23,4 @@ Rules:
 * A job is bound for life to one dataset manifest hash and one base model (triggers forbid changing them). To change either, create a
   new job (`parent_job_id` can link it to the old one). A failed or blocked job is retried by creating a new job.
 * Every transition is written to the hash-chained audit trail.
-* In this build no job can leave `BLOCKED`: `createJob` runs `CREATED -> PREFLIGHT -> BLOCKED` and records why. The `QUEUED..COMPLETED`
-  part of the machine is **tested** (driven by hand in the foundation test) but **not exercised by any worker**, because none exists.
+* PR 3: with the mock adapter a job now runs the whole machine for real (`QUEUED -> STARTING -> RUNNING -> VALIDATING -> COMPLETED`, `CANCEL_REQUESTED -> CANCELLED`, `RECOVERABLE -> QUEUED` resume as a new linked attempt, restart recovery). `PAUSE_REQUESTED`/`PAUSED` exist in the machine but have no worker support yet. Real adapters still end at `BLOCKED` (see [TRAINING_JOBS.md](TRAINING_JOBS.md)).

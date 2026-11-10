@@ -62,3 +62,15 @@ Rows that describe dataset handling (T3-T9, T11) are implemented by the Dataset 
 * Anything about training, evaluation or deployment: those do not exist in this build.
 * Malicious *content* that is syntactically fine and plausible (see T7).
 * Legal questions: the license check is a conservative filter, not legal advice.
+
+## PR 3 additions (job control plane)
+
+| # | Threat | Mitigation | Limit |
+|---|---|---|---|
+| T17 | A page starts a privileged operation without the user | Approvals per scope, bound to the exact parameter hash, single-use, 30-minute expiry, granted only after a native dialog built from stored parameters | The user can approve without reading |
+| T18 | A page names a program, path, environment or output folder | Request schema has none of them; adapters map to fixed scripts; output folder is `outputs/<label>` chosen by main; existing folders refused | none known |
+| T19 | A worker lies about its output | Supervisor re-reads, re-hashes, parses the safetensors header, checks sizes and the disk budget; unknown files fail the job | A hostile worker can still write unregistered bytes before it is stopped |
+| T20 | A worker hangs, crashes or runs away | Heartbeat, start and wall-clock limits, grace-then-kill, crash evidence, bounded retries (3), resume from verified checkpoints | Wall-clock only |
+| T21 | Application crash mid-job | Recovery on start: evidence row, RECOVERABLE, no trust in stored pids | Mock exits when its parent dies; a real worker needs the same property verified |
+| T22 | Agents gain training authority | No reference from SovereignMind/SovereignClaw/coding agent (tested); approvals are not inherited from their queues | Future agent-to-Studio requests need their own authenticated interface (not built) |
+| T23 | Overstating isolation | Documented as application-level supervision; no OS boundary established | A real worker needs one first |

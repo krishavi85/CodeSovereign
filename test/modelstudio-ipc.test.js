@@ -28,7 +28,7 @@ module.exports = async function (t) {
     const studio = makeStudio(dir);
     const channels = ipc.register((ch, fn) => ipcMain.handle(ch, fn), studio);
     t.deepEqual('every Model Studio channel got registered', Object.keys(handlers).sort(), channels.slice().sort());
-    t.ok('channels are all namespaced modelstudio:', channels.every((c) => /^modelstudio:[A-Za-z]+$/.test(c)) && channels.length === 14);
+    t.ok('channels are all namespaced modelstudio:', channels.every((c) => /^modelstudio:[A-Za-z]+$/.test(c)) && channels.length === 21);
     const good = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: null } };
     const evil = { senderFrame: { url: 'https://evil.example/x.html', parent: null } };
     const sub = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: {} } };
@@ -89,7 +89,8 @@ module.exports = async function (t) {
   const modelstudioFiles = [];
   (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) modelstudioFiles.push(p); } })(path.join(ROOT, 'electron', 'lib', 'modelstudio'));
   t.ok('no Model Studio file touches ipcMain handle/on/once (registration is by the injected, guarded function only)', modelstudioFiles.every((f) => !/ipcMain\s*\.\s*(handle|on|once|handleOnce|addListener|prependListener)\s*\(/.test(fs.readFileSync(f, 'utf8'))));
-  t.ok('no Model Studio file spawns a process or opens a socket in this build', modelstudioFiles.every((f) => !/child_process|require\(['"](?:net|http|https|dgram|tls|worker_threads)['"]\)|\bfetch\(|utilityProcess|execFile|spawn\(/.test(fs.readFileSync(f, 'utf8'))));
+  const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');   // comments may talk about processes; code may not
+  t.ok('no Model Studio file imports child_process, utilityProcess, a socket or fetch: processes start only through the injected launcher, which main.js supplies', modelstudioFiles.every((f) => !/child_process|require\(['"](?:net|http|https|dgram|tls|worker_threads)['"]\)|\bfetch\(|utilityProcess|execFile|spawn\(|\bfork\(/.test(code(f))));
   const preload = read('electron/preload.js');
   const preloadChannels = [...preload.matchAll(/'(modelstudio:[A-Za-z]+)'/g)].map((m) => m[1]);
   t.deepEqual('the preload bridge exposes exactly the registered channels', [...new Set(preloadChannels)].sort(), ipc.CHANNELS.slice().sort());
@@ -118,10 +119,17 @@ module.exports = async function (t) {
     const win = { S: { screen: 'welcome' }, __MS_TEST: true, desktop: { modelStudio: {
       status: async () => ({ ok: true, enabled }), setEnabled: async (on) => { calls.push(['setEnabled', on]); enabled = on; return { ok: true, enabled: on }; },
       capability: async () => ({ ok: true, host: { cpu: 'Ryzen', ramGB: 32, gpu: 'Radeon' }, classification: { tiers: [{ label: 'bf16 LoRA, 9B-class model', capable: false }] }, allowed: false, remediation: ['Needs a 24 GB NVIDIA GPU.'] }),
-      datasets: async () => ({ ok: true, datasets: [{ dataset_id: 'ds_0123456789abcdef', name: '<img src=x onerror=1>', role: 'train', example_count: 3, splits: { train: 3 } }] }) } },
+      datasets: async () => ({ ok: true, datasets: [{ dataset_id: 'ds_0123456789abcdef', name: '<img src=x onerror=1>', role: 'train', example_count: 3, splits: { train: 3 } }] }),
+      jobs: async () => ({ ok: true, jobs: [
+        { job_id: 'job_0000000000000001', state: 'BLOCKED', block_code: 'BLOCKED_RESOURCE', block_reason: 'no CUDA GPU <b>x</b>', adapter: 'lora-bf16', progress: 0 },
+        { job_id: 'job_0000000000000002', state: 'BLOCKED', block_code: 'BLOCKED_PERMISSION', block_reason: 'missing approval', adapter: 'mock', progress: 0 },
+        { job_id: 'job_0000000000000003', state: 'FAILED', block_code: 'OUTPUT_INVALID', block_reason: 'bad output', adapter: 'mock', progress: 0.4 },
+        { job_id: 'job_0000000000000004', state: 'COMPLETED', block_code: null, block_reason: null, adapter: 'mock', progress: 1 },
+        { job_id: 'job_0000000000000005', state: 'RUNNING', block_code: null, block_reason: null, adapter: 'mock', progress: 0.5 },
+        { job_id: 'job_0000000000000006', state: 'RECOVERABLE', block_code: 'WORKER_CRASH', block_reason: 'crashed', adapter: 'mock', progress: 0.3 }] }) } },
       renderSettings: () => '<div class="card"><h3>Integrations</h3></div></div>', renderAll: () => { calls.push(['renderAll']); }, renderRail: () => rail };
     const doc = { addEventListener: (k, f) => { listeners[k] = f; }, getElementById: () => null, createElement: () => ({}), head: { appendChild() {} } };
-    const ctx = vm.createContext({ window: win, S: win.S, document: doc, setTimeout, console });
+    const ctx = vm.createContext({ window: win, S: win.S, document: doc, setTimeout, setInterval: () => 0, console });
     win.window = win;
     vm.runInContext(read('dist/modelstudio/view.js'), ctx);
     vm.runInContext(read('dist/app.modelstudio.js'), ctx);
@@ -139,7 +147,13 @@ module.exports = async function (t) {
   t.ok('flag ON: the screen states plainly that there is no training', /NOT available in this build/.test(screen) && /not operating-system isolation/.test(screen));
   t.ok('flag ON: the screen reports this computer as not capable, with the remediation', /Not capable of fine-tuning a 9B model/.test(screen) && /24 GB NVIDIA GPU/.test(screen));
   t.ok('flag ON: dataset names are HTML-escaped', !/<img src=x/.test(screen) && /&lt;img src=x/.test(screen));
-  t.ok('the screen has no control that starts training', !/data-ms="(train|start|run)"/.test(screen) && !/Start training/i.test(screen));
+  t.ok('the screen has no control that starts REAL training (only "Check and prepare" for the mock worker)', !/data-ms="(train|run)"/.test(screen) && !/Start training/i.test(screen) && /data-ms="prepare"/.test(screen) && /NOT available in this build/.test(screen) && /does not train, loads no model and downloads nothing/.test(screen));
+  // Training Jobs panel: the four outcomes the task names must look different, and job text is escaped
+  t.ok('Training Jobs: BLOCKED_RESOURCE and BLOCKED_PERMISSION have different labels and classes', /Blocked: not enough resources/.test(screen) && /Blocked: approval missing/.test(screen) && /ms-bl-blocked_resource/.test(screen) && /ms-bl-blocked_permission/.test(screen));
+  t.ok('Training Jobs: FAILED, COMPLETED and an interrupted job are labelled distinctly', /Failed: OUTPUT_INVALID/.test(screen) && />Completed</.test(screen) && /Interrupted \(can resume\)/.test(screen) && /ms-st-failed/.test(screen) && /ms-st-completed/.test(screen));
+  t.ok('Training Jobs: progress bars carry the percentage, running jobs get Cancel, interrupted jobs get Resume', /aria-valuenow="50"/.test(screen) && /data-ms="cancel" data-id="job_0000000000000005"/.test(screen) && /data-ms="resume" data-id="job_0000000000000006"/.test(screen) && !/data-ms="cancel" data-id="job_0000000000000004"/.test(screen));
+  t.ok('Training Jobs: block reasons from the main process are escaped', !/<b>x<\/b>/.test(screen) && /&lt;b&gt;x&lt;\/b&gt;/.test(screen));
+  t.ok('Training Jobs: the UI offers no way to type a path, a program or an output folder', !/id="msJob(Path|Exe|Output|Script|Cmd)/.test(screen) && /id="msJobSteps"/.test(screen));
 
   // ---------------- Model Studio is not an agent tool ----------------
   const agentFiles = [];
