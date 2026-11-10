@@ -88,6 +88,8 @@ async function run() {
     hasWs = false; for (let i = 0; i < 80 && !hasWs; i++) { hasWs = await js('!!(window.Engine && Engine.FS.__hasWorkspace && Engine.FS.__hasWorkspace())').catch(() => false); if (!hasWs) await sleep(250); }
     await js("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(1500);
     evidence.welcomeHasButton = await js("!!document.getElementById('bldPlanBtn')");
+    // diagnostics only: record every orchestrator run the page makes (who passed what), so an unexpected extra run would be visible in the evidence
+    await js("(function(){ window.__runLog = []; var O = Engine.Orchestrator, w = O.run; O.run = function (o) { try { window.__runLog.push({ at: Date.now(), tasks: ((o && o.tasks) || []).map(function (t) { return t.id + ':' + t.agent; }).slice(0, 12), ctxKeys: Object.keys((o && o.ctx) || {}), ctxEntities: ((o && o.ctx && o.ctx.spec && o.ctx.spec.entities) || []).map(function (e) { return e.name; }) }); } catch (_) {} return w.apply(this, arguments); }; return 1; })()");
     const before = listFiles(ws);
     // ask (up to 3 attempts: a 7B model sometimes returns nothing usable)
     let panel = '', attempts = 0;
@@ -153,6 +155,7 @@ async function run() {
     const mport = global.__sovPorts.sovereignmind;
     const mind = (method, p, body) => fetch('http://127.0.0.1:' + mport + p, { method, headers: { authorization: 'Bearer ' + ownerTok, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
     const evNotes = async (status) => ((await mind('GET', '/v1/memory?status=' + status)).body.items || []).filter((i) => i.provenance && i.provenance.sourceType === 'app_evidence');
+    evidence.runLog = await js("JSON.stringify(window.__runLog || [])").then(JSON.parse).catch(() => null);
     const memPanel = await js("(document.getElementById('bldMem')||{innerText:''}).innerText");
     evidence.memoryPanel = memPanel;
     const certText = (() => { try { return fs.readFileSync(path.join(ws, '.sovereign', 'release-certificate.md'), 'utf8'); } catch (_) { return ''; } })();
@@ -184,11 +187,17 @@ async function run() {
       shown.length = 0;
       const rej = await call('window.desktop.builder.decideNote(' + JSON.stringify(pend[1].id) + ", 'reject')");
       rec('rejecting needs no dialog and removes the note from the waiting list', rej.ok && shown.length === 0 && rej.notes.length === 1);
+      shown.length = 0;
+      const listed2 = await call('window.desktop.builder.notes()');
+      rec('the approved note is listed separately for review', listed2.ok && listed2.approved.some((n) => n.id === pend[0].id), listed2.approved && listed2.approved.length + ' approved');
+      const del = await call('window.desktop.builder.decideNote(' + JSON.stringify(pend[0].id) + ", 'delete')");
+      rec('deleting an approved note asks natively, then removes it, and it can no longer be recalled', del.ok && shown.length === 1 && /cannot be undone/.test(shown[0].detail) && del.approved.length === 0 && !((await mind('GET', '/v1/memory/search?q=' + encodeURIComponent(pend[0].text.slice(0, 80)))).body.results || []).some((x) => x.id === pend[0].id));
+      shown.length = 0;
       const bad = await call('window.desktop.builder.decideNote("mem-not-a-builder-note", "approve")');
       rec('a note that is not one of the builder\'s waiting notes cannot be decided through the app', bad.ok === false && /not waiting/.test(bad.error || ''), bad.error);
       const rows = (await call('window.desktop.builder.audit()')).rows.filter((r) => r.kind === 'memory' || r.kind === 'note');
       evidence.memoryAudit = rows;
-      rec('the app\'s audit logged the offer and both decisions with sizes only (no note text)', rows.some((r) => r.kind === 'memory' && r.outcome === 'done') && rows.filter((r) => r.kind === 'note').length === 2 && !/Builder result for|Stack that verified/.test(JSON.stringify(rows)));
+      rec('the app\'s audit logged the offer and all three decisions (approve, reject, delete) with sizes only (no note text)', rows.some((r) => r.kind === 'memory' && r.outcome === 'done') && rows.filter((r) => r.kind === 'note').length === 3 && !/Builder result for|Stack that verified/.test(JSON.stringify(rows)));
     } else {
       rec('this real run was NOT SOVEREIGN VERIFIED (certificate: ' + evidence.certificateStatus + '), so the page offers nothing and SovereignMind received nothing', certVerified === false && (await evNotes('pending')).length === 0 && (await evNotes('approved')).length === 0, evidence.certificateStatus);
       evidence.memoryPositivePathExercised = false;

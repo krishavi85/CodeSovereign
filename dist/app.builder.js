@@ -8,7 +8,7 @@
    Engine.Orchestrator, and the result shown is what its own checks report. */
 (function () {
   'use strict';
-  var st = { loaded: false, flags: { mindBrief: false, mindPlan: false, mindMemory: false, clawEvents: false }, mem: null, memBusy: false, memResult: null, notes: [], noteBusy: '', noteMsg: '', req: [], reminders: [], reqBusy: false, reqMsg: '', agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null,
+  var st = { loaded: false, flags: { mindBrief: false, mindPlan: false, mindMemory: false, clawEvents: false }, mem: null, memBusy: false, memResult: null, notes: [], approved: [], noteBusy: '', noteMsg: '', req: [], reminders: [], reqBusy: false, reqMsg: '', agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null,
     plan: null, planBusy: false, planError: '', planT0: 0, planTick: null, planRun: null, planRunning: false, planRequest: '' };
 
   function api() { return window.desktop && window.desktop.builder ? window.desktop.builder : null; }
@@ -17,28 +17,37 @@
 
   function refresh() {
     var a = api(); if (!a) return Promise.resolve();
-    return a.flags().then(function (r) { if (r && r.ok) { st.flags = r.flags || st.flags; st.agentsEnabled = r.agentsEnabled === true; } st.loaded = true; }, function () { st.loaded = true; }).then(loadNotes).then(loadClaw);
+    return a.flags().then(function (r) { if (r && r.ok) { st.flags = r.flags || st.flags; st.agentsEnabled = r.agentsEnabled === true; } st.loaded = true; }, function () { st.loaded = true; }).then(loadNotes).then(loadClaw).then(function () { paintBadge(); });
   }
+  function lbl(verb, text) { return ' aria-label="' + esc(verb + ': ' + String(text == null ? '' : text).slice(0, 60)) + '"'; }
   function loadNotes() {
     var a = api(); if (!a || !a.notes) return Promise.resolve();
-    return a.notes().then(function (r) { st.notes = r && r.ok && Array.isArray(r.notes) ? r.notes.slice(0, 30) : []; }, function () { st.notes = []; });
+    return a.notes().then(function (r) { st.notes = r && r.ok && Array.isArray(r.notes) ? r.notes.slice(0, 30) : []; st.approved = r && r.ok && Array.isArray(r.approved) ? r.approved.slice(0, 30) : []; }, function () { st.notes = []; st.approved = []; });
   }
-  // Approve (the main process shows a native confirmation with the exact text) or reject one of the builder's waiting notes.
+  // Approve or delete (the main process shows a native confirmation with the exact text) or reject one of the builder's notes.
   function decideNote(id, decision) {
     var a = api(); if (!a || !a.decideNote || st.noteBusy) return;
     st.noteBusy = id; st.noteMsg = ''; paintSettings();
     a.decideNote(id, decision).then(function (r) {
       st.noteBusy = '';
-      if (r && r.ok) { st.notes = Array.isArray(r.notes) ? r.notes.slice(0, 30) : st.notes; st.noteMsg = r.cancelled ? 'Not approved.' : (decision === 'approve' ? 'Approved. SovereignMind can now recall that note.' : 'Rejected.'); }
+      if (r && r.ok) {
+        st.notes = Array.isArray(r.notes) ? r.notes.slice(0, 30) : st.notes; st.approved = Array.isArray(r.approved) ? r.approved.slice(0, 30) : st.approved;
+        st.noteMsg = r.cancelled ? (decision === 'delete' ? 'Not deleted.' : 'Not approved.') : (decision === 'approve' ? 'Approved. SovereignMind can now recall that note.' : (decision === 'delete' ? 'Deleted. SovereignMind will no longer recall it.' : 'Rejected.'));
+      }
       else st.noteMsg = (r && r.error) || 'The note was not changed.';
       paintSettings();
     }, function () { st.noteBusy = ''; st.noteMsg = 'The note was not changed.'; paintSettings(); });
   }
   function notesListHtml() {
-    if (!st.notes.length && !st.noteMsg) return '';
+    if (!st.notes.length && !st.approved.length && !st.noteMsg) return '';
+    var dis = st.noteBusy ? ' disabled' : '';
     return '<div class="bld-sec"><div class="bld-sec-h">Notes waiting for your approval</div>' + (st.notes.length ? '<div class="bld-desc">Written by the app from its check results. Nothing here is used by SovereignMind until you approve it.</div><ul>' + st.notes.map(function (n) {
-      return '<li>' + esc(n.text) + ' <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="approve"' + (st.noteBusy ? ' disabled' : '') + '>Approve</button> <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="reject"' + (st.noteBusy ? ' disabled' : '') + '>Reject</button></li>';
-    }).join('') + '</ul>' : '') + (st.noteMsg ? '<div class="bld-desc" role="status">' + esc(st.noteMsg) + '</div>' : '') + '</div>';
+      return '<li>' + esc(n.text) + ' <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="approve"' + dis + lbl('Approve note', n.text) + '>Approve</button> <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="reject"' + dis + lbl('Reject note', n.text) + '>Reject</button></li>';
+    }).join('') + '</ul>' : '<div class="bld-desc">None waiting.</div>') +
+      (st.approved.length ? '<div class="bld-sec-h">Approved builder notes (SovereignMind can recall these)</div><ul>' + st.approved.map(function (n) {
+        return '<li>' + esc(n.text) + ' <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="delete"' + dis + lbl('Delete note', n.text) + '>Delete</button></li>';
+      }).join('') + '</ul>' : '') +
+      (st.noteMsg ? '<div class="bld-desc" role="status">' + esc(st.noteMsg) + '</div>' : '') + '</div>';
   }
 
   /* ---------------- project summary (the main process redacts and caps it again before anything is sent) ---------------- */
@@ -67,7 +76,7 @@
       '<label class="bld-toggle"><input type="checkbox" id="bldBrief"' + (on ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !on) ? ' disabled' : '') + '> <span><b>Planner brief</b> &mdash; before you generate an app, SovereignMind suggests questions, risks and an outline.</span></label>' + why +
       '<label class="bld-toggle"><input type="checkbox" id="bldPlanSw"' + (onPlan ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !onPlan) ? ' disabled' : '') + '> <span><b>Plan proposal</b> &mdash; SovereignMind proposes a list of build steps. Only steps for the builder\'s own specialists are kept, and nothing runs until you click Run.</span></label>' +
       '<label class="bld-toggle"><input type="checkbox" id="bldMemSw"' + (onMem ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !onMem) ? ' disabled' : '') + '> <span><b>Memory write-back</b> &mdash; after a verified build you can offer SovereignMind a few notes written by the app from its check results. They wait for your approval in SovereignMind; nothing is used before that.</span></label>' +
-      notesListHtml() +
+      (st.mem && onMem ? memHtml() : '') + notesListHtml() +
       '<label class="bld-toggle"><input type="checkbox" id="bldClawSw"' + (st.flags.clawEvents === true ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && st.flags.clawEvents !== true) ? ' disabled' : '') + '> <span><b>Claw events</b> &mdash; the app records build results in SovereignClaw, and SovereignClaw can remind you to re-verify a project. A reminder only shows a request; nothing runs until you click.</span></label>' +
       reqListHtml() + clawSettingsHtml() +
       '<div class="bld-desc">What is sent: your request, project file names, dependency names and the README, with secrets and key files left out. It goes only to SovereignMind on this computer, over a separate read-only channel that cannot write files, run commands or approve anything. Each request is logged (time, sizes, a fingerprint; never the text).</div>' +
@@ -97,6 +106,7 @@
     bindFlag('bldBrief', 'mindBrief'); bindFlag('bldPlanSw', 'mindPlan'); bindFlag('bldMemSw', 'mindMemory'); bindFlag('bldClawSw', 'clawEvents');
     var h = $('bldHost'); if (!h || !h.querySelectorAll) return;
     bindClaw(h);
+    var ms = $('bldMemSend'); if (ms) ms.onclick = sendMem;
     Array.prototype.forEach.call(h.querySelectorAll('button[data-note]'), function (b) { b.onclick = function () { decideNote(b.getAttribute('data-note'), b.getAttribute('data-decision')); }; });
   }
 
@@ -194,7 +204,7 @@
   }
   /* ---------------- S3: offer notes from a verified run ---------------- */
   // Evidence is read from the builder's OWN records of this run (Definition-of-Done and the release certificate, both written after t0). No model text is used.
-  function memEvidence(t0, spec, contract) {
+  function memEvidence(t0, snap) {
     try {
       var d = Engine.DoD && Engine.DoD.load();
       if (!d || d.PASS !== true || d.partial === true || !(d.generatedAt >= t0)) return null;
@@ -202,10 +212,9 @@
       if (!/\*\*SOVEREIGN VERIFIED\*\*/.test(cert)) return null;
       var gen = /_Generated ([^_]+)_/.exec(cert);
       if (!gen || !(Date.parse(gen[1]) >= t0 - 1000)) return null;                  // a certificate left by an earlier run does not count
-      var ks = Object.keys(d.criteria || {}), stk = (contract && contract.supportedStack) || {};
-      return { verified: true, project: summary().project,
-        entities: ((spec && spec.entities) || []).map(function (e) { return String(e.name); }),
-        stack: { frontend: stk.frontend || 'vanilla', backend: stk.backend === 'python' ? 'python' : 'node', storage: (contract && contract.storage && contract.storage.choice) || 'json', auth: stk.auth !== false },
+      if (!snap) return null;
+      var ks = Object.keys(d.criteria || {});
+      return { verified: true, project: summary().project, entities: snap.entities, stack: snap.stack,
         criteriaMet: ks.filter(function (k) { return d.criteria[k] === true; }).length, criteriaTotal: ks.length,
         assertions: d.detail && typeof d.detail.assertions === 'number' ? d.detail.assertions : 0 };
     } catch (_) { return null; }
@@ -223,9 +232,9 @@
   }
   function sendMem() {
     if (st.memBusy || !st.mem || !api() || !api().remember || (st.memResult && st.memResult.ok)) return;
-    st.memBusy = true; st.memResult = null; paintPlan();
+    st.memBusy = true; st.memResult = null; paintPlan(); paintSettings();
     api().remember({ evidence: st.mem }).then(function (r) { st.memBusy = false; st.memResult = r && r.ok ? r : { ok: false, error: (r && r.error) || 'The notes were not sent.' }; paintPlan(); loadNotes().then(function () { paintSettings(); }); },
-      function () { st.memBusy = false; st.memResult = { ok: false, error: 'The notes were not sent.' }; paintPlan(); });
+      function () { st.memBusy = false; st.memResult = { ok: false, error: 'The notes were not sent.' }; paintPlan(); paintSettings(); });
   }
   function paintPlan() {
     var n = $('bldPlan'), html = planHtml();
@@ -272,8 +281,9 @@
     if (!(window.Engine && Engine.Orchestrator && Engine.Orchestrator.run)) { st.planRun = { error: 'The builder is not available on this page.' }; paintPlan(); return; }
     st.planRunning = true; st.planRun = null; paintPlan();
     var tasks = v.tasks.map(function (t) { return { id: t.id, name: t.name, agent: t.agent, dependsOn: t.dependsOn.slice() }; });
-    var t0 = Date.now(), contractRef = null, specRef = null;
-    var done = function (res) { st.planRunning = false; st.planRun = res; st.mem = null; st.memResult = null; if (!res.error && st.flags.mindMemory === true) st.mem = memEvidence(t0, specRef, contractRef); if (!res.error) reportRun(summary().project, 'plan', certVerified(t0), counts()); paintPlan(); };
+    st.mem = null; st.memResult = null;
+    // the observer on Orchestrator.run (below) has already read the builder's records for this run by the time this runs
+    var done = function (res) { st.planRunning = false; st.planRun = res; paintPlan(); };
     // The checks must measure the app that was ASKED for. Derive the Product Contract from the typed request first (the same deterministic step the normal Generate path starts with);
     // it is stored, so the builder's gates read it, and its scaffold spec is handed to the specialists. If the request cannot be turned into a buildable contract, nothing runs:
     // running anyway would build the builder's default app and report its checks as if they were about this request.
@@ -284,7 +294,7 @@
       Promise.resolve(C.deriveFromPrompt(st.planRequest, { useLLM: false })).then(function (c) {
         var ents = (c && c.entities) || [];
         if (!c || c.verdict !== 'buildable' || (c.target || 'web') !== 'web' || !ents.length) throw new Error('The builder could not derive a buildable contract from this request' + (c && c.verdict ? ' (verdict: ' + c.verdict + ')' : '') + ', so nothing was run. Describe the app with its main things (for example notes, tags) and try again.');
-        contract = c; spec = SC.specFromContract(c); contractRef = c; specRef = spec;
+        contract = c; spec = SC.specFromContract(c);
         return Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest, spec: spec, contract: contract } });
       }).then(function (rec) {
         var out = { contract: { entities: ((contract && contract.entities) || []).map(function (e) { return String(e.name); }).slice(0, 8), requirements: ((contract && contract.requirements) || []).length }, tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
@@ -308,7 +318,7 @@
     var L = st.req.map(function (r) {
       return '<li>SovereignClaw asks to re-verify <b>' + esc(r.project) + '</b> (scheduled ' + esc(r.scheduledFor || 'recently') + (r.earlier ? '; ' + r.earlier + ' earlier reminder' + (r.earlier === 1 ? '' : 's') + ' folded in' : '') + '). ' +
         (cur === r.project ? '' : '<span class="bld-desc">Open that project first.</span> ') +
-        '<button type="button" class="bld-btn" data-req="' + esc(r.id) + '" data-act="run"' + (st.reqBusy || st.planRunning ? ' disabled' : '') + '>Re-verify now</button> <button type="button" class="bld-btn" data-req="' + esc(r.id) + '" data-act="dismiss"' + (st.reqBusy ? ' disabled' : '') + '>Dismiss</button></li>';
+        '<button type="button" class="bld-btn" data-req="' + esc(r.id) + '" data-act="run"' + (st.reqBusy || st.planRunning ? ' disabled' : '') + lbl('Re-verify now', r.project) + '>Re-verify now</button> <button type="button" class="bld-btn" data-req="' + esc(r.id) + '" data-act="dismiss"' + (st.reqBusy ? ' disabled' : '') + lbl('Dismiss request', r.project) + '>Dismiss</button></li>';
     }).join('');
     return (L ? '<div class="bld-sec"><div class="bld-sec-h">Requests from SovereignClaw</div><div class="bld-desc">A reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project\'s checks and refreshes its evidence files, the generated README and the delivery folder; it does not change the source code.</div><ul>' + L + '</ul></div>' : '') +
       (st.reqBusy ? '<div class="bld-desc" role="status">Re-verifying&hellip;</div>' : '') + (st.reqMsg ? '<div class="bld-desc" role="status">' + esc(st.reqMsg) + '</div>' : '');
@@ -316,7 +326,7 @@
   function clawSettingsHtml() {
     if (st.flags.clawEvents !== true) return '';
     var cur = currentProject();
-    var rem = st.reminders.map(function (r) { return '<li>' + esc(r.project) + ': ' + esc(r.every) + (r.enabled ? '' : ' (finished)') + ' <button type="button" class="bld-btn" data-rem="' + esc(r.id) + '">Remove</button></li>'; }).join('');
+    var rem = st.reminders.map(function (r) { return '<li>' + esc(r.project) + ': ' + esc(r.every) + (r.enabled ? '' : ' (finished)') + ' <button type="button" class="bld-btn" data-rem="' + esc(r.id) + '"' + lbl('Remove reminder', r.project) + '>Remove</button></li>'; }).join('');
     return '<div class="bld-sec"><div class="bld-sec-h">Re-verify reminders</div>' + (rem ? '<ul>' + rem + '</ul>' : '<div class="bld-desc">No reminders yet.</div>') +
       (cur ? '<div class="bld-actions"><button type="button" class="bld-btn" data-sched="daily">Remind me daily about ' + esc(cur) + '</button><button type="button" class="bld-btn" data-sched="weekly">Weekly</button></div>' : '<div class="bld-desc">Open a project to add a reminder for it.</div>') + '</div>';
   }
@@ -326,7 +336,24 @@
     Array.prototype.forEach.call(root.querySelectorAll('button[data-rem]'), function (b) { b.onclick = function () { removeReminder(b.getAttribute('data-rem')); }; });
     Array.prototype.forEach.call(root.querySelectorAll('button[data-sched]'), function (b) { b.onclick = function () { addReminder(b.getAttribute('data-sched')); }; });
   }
-  function repaintClaw() { paintSettings(); var n = $('bldReq'); if (n) { var h = reqBannerHtml(); if (h) n.outerHTML = h; else n.parentNode && n.parentNode.removeChild(n); } bindClaw(document); }
+  function repaintClaw() { paintSettings(); var n = $('bldReq'); if (n) { var h = reqBannerHtml(); if (h) n.outerHTML = h; else n.parentNode && n.parentNode.removeChild(n); } bindClaw(document); paintBadge(); }
+  // Outside the Welcome page and Settings (for example the IDE view) a small badge says a request is waiting; it only opens Settings. It never runs anything.
+  function badgeText() { var n = st.req.length; return n ? n + ' re-verify request' + (n === 1 ? '' : 's') + ' from SovereignClaw - open Settings to review' : ''; }
+  function paintBadge() {
+    try {
+      var scr = window.S && S.screen, hide = !badgeText() || st.flags.clawEvents !== true || scr === 'settings' || scr === 'welcome' || !scr;
+      var b = document.getElementById('bldBadge');
+      if (hide) { if (b && b.parentNode) b.parentNode.removeChild(b); return; }
+      if (!b) {
+        if (!document.body || !document.body.appendChild || !document.createElement) return;
+        b = document.createElement('button'); if (!b.setAttribute) return;
+        b.id = 'bldBadge'; b.type = 'button'; b.className = 'bld-badge';
+        b.onclick = function () { window.S.screen = 'settings'; if (window.renderAll) window.renderAll(); };
+        document.body.appendChild(b);
+      }
+      b.textContent = badgeText(); if (b.setAttribute) b.setAttribute('aria-label', badgeText());
+    } catch (_) { /* a badge is a convenience */ }
+  }
   function reqBannerHtml() { return st.flags.clawEvents === true && (st.req.length || st.reqMsg || st.reqBusy) ? '<div id="bldReq" class="bld-panel" aria-live="polite">' + reqListHtml() + '</div>' : ''; }
   function addReminder(every) {
     var a = api(), p = currentProject(); if (!a || !a.schedule || !p) return;
@@ -354,7 +381,6 @@
     return Promise.resolve(Engine.Orchestrator.run({ tasks: [{ id: 'reverify', name: 'Re-verify ' + project, agent: 'verify', dependsOn: [] }], ctx: { objective: 'Re-verify ' + project } })).then(function () {
       var c = counts(), v = certVerified(t0);
       var text = 'Re-verify finished for ' + project + (c ? ': ' + c.met + ' of ' + c.total + ' checks met' : '') + '. Certificate: ' + (v ? 'SOVEREIGN VERIFIED' : 'not verified') + ' (as reported by the builder\'s own records).';
-      if (c) reportRun(project, 'reverify', v, c);
       return text;
     }, function (e) { return 'The re-verify stopped: ' + String(e && e.message || e).slice(0, 200); });
   }
@@ -368,6 +394,44 @@
       return /\*\*SOVEREIGN VERIFIED\*\*/.test(cert) && !!gen && Date.parse(gen[1]) >= t0 - 1000;
     } catch (_) { return false; }
   }
+  // Every orchestrator run, whoever started it (Run this plan, Re-verify now, or the normal Generate path), is OBSERVED when it ends: the builder's own records are read, and
+  // (S3) a verified run can offer notes, (S4) the result is reported. The wrapper starts nothing, changes no argument and returns the original promise untouched.
+  // What the run was ASKED to build, read BEFORE it starts: the specialists may rewrite the shared context while they work (a real run showed the entity list change underneath), so the
+  // names and the stack in a note are the ones the build was started with, which is also what the generated project's own files show.
+  function snapshotRun(opts) {
+    try {
+      var ctx = (opts && opts.ctx) || {}, contract = ctx.contract || (Engine.Contract && Engine.Contract.load && Engine.Contract.load()) || null;
+      var spec = ctx.spec || (contract && Engine.Scaffold && Engine.Scaffold.specFromContract ? Engine.Scaffold.specFromContract(contract) : null);
+      if (!spec || !Array.isArray(spec.entities)) return null;
+      var stk = (contract && contract.supportedStack) || {};
+      return { entities: spec.entities.map(function (e) { return String(e && e.name); }).slice(0, 8),
+        stack: { frontend: spec.frontend || stk.frontend || 'vanilla', backend: (spec.backend || stk.backend) === 'python' ? 'python' : 'node',
+          storage: spec.stack ? (spec.stack === 'node-pg' ? 'postgres' : 'json') : ((contract && contract.storage && contract.storage.choice) || 'json'),
+          auth: typeof spec.auth === 'boolean' ? spec.auth : stk.auth !== false } };
+    } catch (_) { return null; }
+  }
+  function afterRun(t0, opts, snap) {
+    try {
+      var c = counts(), v = certVerified(t0), tk = (opts && opts.tasks) || [];
+      var kind = tk.length === 1 && tk[0] && tk[0].id === 'reverify' ? 'reverify' : (st.planRunning ? 'plan' : 'generate');
+      st.memResult = null;
+      st.mem = st.flags.mindMemory === true && v ? memEvidence(t0, snap) : null;
+      if (c) reportRun(summary().project, kind, v, c);
+      if (kind === 'generate') { paintSettings(); }
+    } catch (_) { /* observing never breaks a build */ }
+  }
+  function observeRuns() {
+    try {
+      var O = window.Engine && Engine.Orchestrator; if (!O || typeof O.run !== 'function' || O.run.__bld) return;
+      var orig = O.run;
+      O.run = function (opts) {
+        var t0 = Date.now(), snap = snapshotRun(opts), p = orig.apply(this, arguments);
+        try { Promise.resolve(p).then(function () { afterRun(t0, opts, snap); }, function () { /* the caller handles the failure */ }); } catch (_) { /* observing only */ }
+        return p;
+      };
+      O.run.__bld = true;
+    } catch (_) { /* no orchestrator on this page */ }
+  }
   // fire and forget: a failed report never changes the result the person sees
   function reportRun(project, kind, verified, c) {
     var a = api(); if (!a || !a.report || st.flags.clawEvents !== true || !c) return;
@@ -379,7 +443,7 @@
     if ($('bldStyle')) return;
     var s = document.createElement('style'); s.id = 'bldStyle';
     s.textContent = '.bld-card{padding:20px;margin-bottom:18px}.bld-desc{font-size:12.5px;color:var(--muted,#8b93a7);line-height:1.5;margin:6px 0}.bld-toggle{display:flex;align-items:flex-start;gap:10px;font-size:13px;margin:12px 0;cursor:pointer}.bld-err{font-size:12.5px;color:#fbbf24;margin:8px 0}' +
-      '.bld-btn{font:600 12.5px Inter,sans-serif;color:#c7cddb;border:1px solid rgba(255,255,255,.14);background:transparent;border-radius:8px;padding:7px 12px;cursor:pointer}.bld-btn:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}.bld-btn[disabled]{opacity:.55;cursor:default}' +
+      '.bld-badge{position:fixed;right:16px;bottom:16px;z-index:9999;max-width:min(92vw,420px);font:600 12.5px Inter,sans-serif;color:#e9e5ff;background:#4c3a8f;border:1px solid #a78bfa;border-radius:10px;padding:9px 13px;cursor:pointer;text-align:left}.bld-badge:focus-visible{outline:2px solid #fff;outline-offset:2px}.bld-btn{font:600 12.5px Inter,sans-serif;color:#c7cddb;border:1px solid rgba(255,255,255,.14);background:transparent;border-radius:8px;padding:7px 12px;cursor:pointer}.bld-btn:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}.bld-btn[disabled]{opacity:.55;cursor:default}' +
       '.bld-panel{border:1px dashed rgba(167,139,250,.45);border-radius:12px;padding:14px 16px;margin:0 0 14px;background:rgba(124,91,214,.05)}.bld-head{font:700 13px Inter,sans-serif;color:#c4b5fd;margin-bottom:4px}.bld-sec-h{font:600 12.5px Inter,sans-serif;color:#c7cddb;margin:10px 0 4px}.bld-panel ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#c7cddb}.bld-text{font-size:13px;line-height:1.55;color:#c7cddb;white-space:pre-wrap}.bld-actions{display:flex;gap:10px;align-items:center;margin-top:12px}.bld-steps{margin:8px 0;padding-left:20px;font-size:13px;line-height:1.6;color:#c7cddb}';
     document.head.appendChild(s);
   }
@@ -387,7 +451,7 @@
   /* ---------------- install ---------------- */
   function install() {
     if (!window.renderSettings || !window.renderAll || typeof window.renderWelcome !== 'function') { setTimeout(install, 50); return; }
-    css();
+    css(); observeRuns();
     if (!window.renderSettings.__bld) {
       var rs = window.renderSettings;
       window.renderSettings = function () {
@@ -418,6 +482,7 @@
       var ra = window.renderAll;
       window.renderAll = function () {
         var r = ra.apply(this, arguments);
+        paintBadge();
         try {
           if (window.S && S.screen === 'settings') { var h = $('bldHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
           if (window.S && (S.screen === 'welcome' || !S.screen)) { if (!st.loaded) refresh().then(function () { if ((st.flags.mindBrief || st.flags.mindPlan) && window.renderAll) window.renderAll(); }); bindWelcome(); }

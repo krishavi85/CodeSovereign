@@ -365,6 +365,12 @@
     while ((wm = WITH.exec(raw)) !== null) {
       wm[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/).forEach(function (w) { if (w) addHit(w); });
     }
+    // "a recipe app", "a bookmark manager", "a habit tracker": the noun in front of an app-ish word is what the app is about. Adjectives in the same position
+    // ("a simple app", "a modern dashboard") are not nouns, so a list of common ones is skipped; anything unlisted still has to pass the stop list above.
+    var PRE_ADJ = { simple: 1, small: 1, basic: 1, new: 1, modern: 1, minimal: 1, minimalist: 1, responsive: 1, fast: 1, secure: 1, offline: 1, online: 1, nice: 1, clean: 1, great: 1, cool: 1, good: 1, personal: 1, private: 1, public: 1, social: 1, custom: 1, beautiful: 1, professional: 1, enterprise: 1, free: 1, open: 1, local: 1, little: 1, tiny: 1, big: 1, large: 1, quick: 1, easy: 1, dark: 1, light: 1, full: 1, real: 1, smart: 1, sample: 1, demo: 1, fun: 1, cute: 1, pretty: 1, lightweight: 1, powerful: 1, scalable: 1, robust: 1, complete: 1, single: 1, multi: 1, another: 1, other: 1, same: 1, working: 1, functional: 1, production: 1, realistic: 1, lean: 1, mini: 1, micro: 1, core: 1, generic: 1, hello: 1, world: 1, whole: 1, entire: 1, standard: 1, typical: 1, general: 1, native: 1, hosted: 1, shared: 1, team: 1, family: 1, company: 1, business: 1 };
+    var PRE = /\b([a-z][a-z-]{3,20})\s+(?:app|application|tracker|manager|organi[sz]er|planner|catalog(?:ue)?|library|diary|journal)\b/gi;
+    var pm;
+    while ((pm = PRE.exec(raw)) !== null) { if (!PRE_ADJ[pm[1].toLowerCase()]) addHit(pm[1]); }
     var LIST = /\b(?:manage|managing|track|tracking|organi[sz]e|organi[sz]ing|store|storing|catalog(?:ue)?|record|recording|log|logging)\s+(?:their |your |my |our |the |all )*([a-z][a-z-]{2,20}(?:\s*,\s*(?:and\s+)?[a-z][a-z-]{2,20})*\s*,?\s+and\s+[a-z][a-z-]{2,20})\b/gi;
     var lm;
     while ((lm = LIST.exec(raw)) !== null) {

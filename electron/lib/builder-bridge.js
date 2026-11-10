@@ -190,7 +190,7 @@ function createBridge(o) {
     const project = String(i.project == null ? '' : i.project);
     const met = Number(i.checksMet), total = Number(i.checksTotal);
     const outcome = i.outcome === 'verified' ? 'verified' : i.outcome === 'not_verified' ? 'not_verified' : null;
-    const kind = i.kind === 'reverify' ? 'reverify' : i.kind === 'plan' ? 'plan' : null;
+    const kind = i.kind === 'reverify' ? 'reverify' : i.kind === 'plan' ? 'plan' : i.kind === 'generate' ? 'generate' : null;
     if (!PROJECT_RE.test(project) || !outcome || !kind || !Number.isInteger(met) || !Number.isInteger(total) || met < 0 || total < 1 || total > 999 || met > total) { audit({ kind: 'claw-report', outcome: 'rejected' }); return { ok: false, error: 'The result could not be reported.' }; }
     const body = { type: 'builder.build', payload: { project, outcome, kind, checksMet: met, checksTotal: total }, prompt: 'Acknowledge this build result in one short sentence.', tools: [] };
     const hash = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');

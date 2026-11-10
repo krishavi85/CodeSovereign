@@ -52,3 +52,13 @@ After a plan run that the builder's **own records** call SOVEREIGN VERIFIED, the
 - **Templates are narrow.** Three notes about what verified and how to re-verify. There are no "conventions" or "decisions" notes yet, because the builder does not record those as structured evidence.
 - **Approval UI.** A small list in Settings, not SovereignMind's tool-approval panel. Approving a note is a plain yes/no on its text; it does not use the attested approval panel that file writes use. Notes can be deleted later only through the agent's owner API.
 - Plan quality from the local 7B model remains weak (see S2 reports); this slice does not depend on it, only on the run's own records.
+
+
+---
+
+## Update 1: closing gaps found afterwards
+
+- **Normal Generate path.** Notes are now offered after any orchestrator run, not only "Run this plan". A pass-through observer on `Engine.Orchestrator.run` (same argument, same returned promise, failures untouched) reads the builder's own records when a run ends. When it is verified and the notes flag is on, the offer appears in Settings, Builder integration (and in the plan panel after a plan run). Tested in the page stand-in, including a failing run and flags off. **Not exercised through the real Generate button**: the real-workspace harness runs the plan path and the re-verify path, which go through the same observer.
+- **Wrong facts caught by the real run, and fixed.** After the observer went in, a real run offered a note saying the app had entities "user, session, project, task" and storage "postgres, without sign-in". Two causes: (1) the specialists rewrite the shared run context while they work, so reading it after the run is unreliable; (2) the stack was read from the contract's storage choice (postgres) rather than from what was generated (JSON files). The entities and stack are now read from a snapshot taken **before** the run starts, and the stack follows the scaffold spec that was built. Regression test: a context rewritten mid-run does not change the evidence.
+- **Review and delete.** Settings now lists the builder's **approved** notes separately, with Delete (native confirmation, "cannot be undone"). Delete works only on approved `app_evidence` notes; a user note or a waiting note is refused. Buttons carry aria-labels naming the note, so a screen reader hears which note an action applies to.
+- Results after this round: full suite **5516 passed, 0 failed**; real-workspace acceptance **39/39** (includes list-approved and delete); sovereign 65/65; build 26/26; closed loop 39/39.

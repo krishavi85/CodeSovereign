@@ -112,6 +112,15 @@ module.exports = async function (t) {
   const old = await load({ flags: async () => ({ ok: true, flags: {}, agentsEnabled: true }) }); await old.T.loadNotes();
   t.ok('notes ui: an older bridge without notes() is tolerated', old.T.notesListHtml() === '');
 
+  // approved notes can be deleted
+  let appr = [{ id: 'mem-7', text: 'Approved builder note about <b>Notes</b> for the delete case.' }];
+  const dl = await load(api({ notes: async () => ({ ok: true, notes: [], approved: appr }), decideNote: async (id, d) => { decided.push([id, d]); appr = []; return { ok: true, decision: d, notes: [], approved: appr }; } }));
+  await dl.T.loadNotes();
+  const dh = dl.T.notesListHtml();
+  t.ok('notes ui: approved builder notes are listed (escaped) with Delete and no Approve', /Approved builder notes/.test(dh) && /data-decision="delete"/.test(dh) && !/data-decision="approve"/.test(dh) && dh.indexOf('<b>Notes') < 0);
+  decided.length = 0; dl.T.decideNote('mem-7', 'delete'); await flush(); await flush();
+  t.ok('notes ui: Delete calls decideNote with "delete", the list updates, and the page says SovereignMind will no longer recall it', decided[0].join() === 'mem-7,delete' && !/mem-7/.test(dl.T.notesListHtml()) && /Deleted\. SovereignMind will no longer recall it/.test(dl.T.notesListHtml()));
+
   const src = fs.readFileSync(path.join(dist, 'app.builder.js'), 'utf8');
   t.ok('notes ui: decideNote is reached only from a button click handler (nothing approves on its own)', (src.match(/decideNote\(/g) || []).length === 3 && /onclick = function \(\) \{ decideNote\(/.test(src));
   t.ok('memory ui: the only caller of remember() is the click handler sendMem (nothing sends on its own)', (src.match(/\.remember\(/g) || []).length === 1 && /function sendMem\(\)[\s\S]*\.remember\(/.test(src));

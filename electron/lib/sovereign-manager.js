@@ -277,18 +277,20 @@ function createManager(o) {
   }
 
   // Notes the BUILDER offered (origin app_evidence) that are still waiting. Only these: model-proposed or user notes are never listed or decided here.
-  async function builderNotes(name) {
+  async function builderNotes(name, status) {
     need(); chatOnly(name);
-    const j = await http(name, 'GET', '/v1/memory?status=pending', null, 6000);
+    const st = status === 'approved' ? 'approved' : 'pending';
+    const j = await http(name, 'GET', '/v1/memory?status=' + st, null, 6000);
     return (j.items || []).filter((i) => i && i.provenance && i.provenance.sourceType === 'app_evidence').slice(0, 30).map((i) => ({ id: short(i.id, 80), text: short(i.text, 300) }));
   }
   // decision: 'approve' | 'reject'. The note must be one of the builder's waiting notes (checked again here against the agent's own list). The caller (main process) confirms approvals with the person first.
   async function decideBuilderNote(name, id, decision) {
     need(); chatOnly(name);
-    if (decision !== 'approve' && decision !== 'reject') throw new Error('unknown decision');
+    if (decision !== 'approve' && decision !== 'reject' && decision !== 'delete') throw new Error('unknown decision');
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('bad note id');
-    const mine = await builderNotes(name);
-    if (!mine.some((n) => n.id === id)) throw new Error('That note is not waiting for approval.');
+    // approve/reject act on the builder's WAITING notes; delete acts on the builder's APPROVED notes (so it can undo an approval). No other note can be touched here.
+    const mine = await builderNotes(name, decision === 'delete' ? 'approved' : 'pending');
+    if (!mine.some((n) => n.id === id)) throw new Error(decision === 'delete' ? 'That is not one of the builder\'s approved notes.' : 'That note is not waiting for approval.');
     await http(name, 'POST', '/v1/memory/' + id + '/' + decision, {}, 6000);
     return { id, decision };
   }

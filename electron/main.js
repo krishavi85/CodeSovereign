@@ -849,19 +849,25 @@ function registerIpc() {
   ipcMain.handle('builder:plan', async (_e, input) => { try { return ok(await builder.plan(input)); } catch (e) { return fail(e); } });
   ipcMain.handle('builder:remember', async (_e, input) => { try { return ok(await builder.remember(input)); } catch (e) { return fail(e); } });
   // The builder's waiting notes, and the person's decision on each. Only notes with origin app_evidence can be listed or decided here, and APPROVING needs a native confirmation that shows the exact text.
-  ipcMain.handle('builder:notes', async () => { try { if (store.get('sovereignAgentsEnabled') !== true) return ok({ notes: [] }); return ok({ notes: await sovereign.builderNotes('sovereignmind') }); } catch (e) { return ok({ notes: [], unavailable: true }); } });
+  const noteLists = async () => ({ notes: await sovereign.builderNotes('sovereignmind'), approved: await sovereign.builderNotes('sovereignmind', 'approved') });
+  ipcMain.handle('builder:notes', async () => { try { if (store.get('sovereignAgentsEnabled') !== true) return ok({ notes: [], approved: [] }); return ok(await noteLists()); } catch (e) { return ok({ notes: [], approved: [], unavailable: true }); } });
   ipcMain.handle('builder:decideNote', async (_e, id, decision) => {
     try {
-      if (decision !== 'approve' && decision !== 'reject') throw new Error('unknown decision');
-      const note = (await sovereign.builderNotes('sovereignmind')).find((n) => n.id === id);
-      if (!note) throw new Error('That note is not waiting for approval.');
+      if (decision !== 'approve' && decision !== 'reject' && decision !== 'delete') throw new Error('unknown decision');
+      const pool = await sovereign.builderNotes('sovereignmind', decision === 'delete' ? 'approved' : 'pending');
+      const note = pool.find((n) => n.id === id);
+      if (!note) throw new Error(decision === 'delete' ? 'That is not one of the builder\'s approved notes.' : 'That note is not waiting for approval.');
       if (decision === 'approve') {
         const yes = await sovConfirm({ yes: 'Approve note', title: 'Approve a note', message: 'Let SovereignMind use this note?', detail: note.text + '\n\nThis note was written by the app from its own check results. Once approved, SovereignMind may recall it when it answers. It is treated as a record, never as an instruction, and you can delete it later.' });
-        if (!yes) return ok({ cancelled: true, notes: await sovereign.builderNotes('sovereignmind') });
+        if (!yes) return ok(Object.assign({ cancelled: true }, await noteLists()));
+      }
+      if (decision === 'delete') {
+        const yes = await sovConfirm({ yes: 'Delete note', title: 'Delete a note', message: 'Delete this note from SovereignMind\'s memory?', detail: note.text + '\n\nThis cannot be undone. SovereignMind will no longer recall it.' });
+        if (!yes) return ok(Object.assign({ cancelled: true }, await noteLists()));
       }
       await sovereign.decideBuilderNote('sovereignmind', id, decision);
       builder.record({ kind: 'note', decision });
-      return ok({ decision, notes: await sovereign.builderNotes('sovereignmind') });
+      return ok(Object.assign({ decision }, await noteLists()));
     } catch (e) { return fail(e); }
   });
   // S4 (flag clawEvents). Fixed-shape calls only; the page never names a path, token or tool.

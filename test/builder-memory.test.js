@@ -140,7 +140,7 @@ module.exports = async function (t) {
     let e1 = null, e2 = null, e3 = null, e4 = null;
     try { await mgr.decideBuilderNote('sovereignmind', typed.id, 'approve'); } catch (e) { e1 = e.message; }
     try { await mgr.decideBuilderNote('sovereignmind', 'mem-nope', 'reject'); } catch (e) { e2 = e.message; }
-    try { await mgr.decideBuilderNote('sovereignmind', mine[0].id, 'delete'); } catch (e) { e3 = e.message; }
+    try { await mgr.decideBuilderNote('sovereignmind', mine[0].id, 'purge'); } catch (e) { e3 = e.message; }
     try { await mgr.decideBuilderNote('sovereignmind', '../x', 'approve'); } catch (e) { e4 = e.message; }
     t.ok('notes: a note that is not one of the builder\'s waiting notes (a user note, an unknown id) cannot be decided, nor can a decision other than approve/reject, nor a malformed id', /not waiting/.test(e1) && /not waiting/.test(e2) && /unknown decision/.test(e3) && /bad note id/.test(e4));
     const rejId = mine[2].id;
@@ -153,8 +153,18 @@ module.exports = async function (t) {
     await call(owner, 'POST', '/v1/memory/' + sel.id + '/approve');
     const s2 = await call(owner, 'GET', '/v1/memory/search?q=' + encodeURIComponent('Builder result Notes App Definition-of-Done'));
     t.ok('agent: after the OWNER approves, that one note is recallable (and only that one of the three)', (s2.body.results || []).some((x) => x.id === sel.id) && !(s2.body.results || []).some((x) => x.id !== sel.id && mine.some((m) => m.id === x.id)));
+    // deleting an approved builder note (undoing an approval) through the app's surface
+    const apprList = await mgr.builderNotes('sovereignmind', 'approved');
+    t.ok('notes: the approved builder notes are listed separately (only app_evidence ones; the owner-typed note is not among them)', apprList.some((n) => n.id === sel.id) && !apprList.some((n) => /owner typed/.test(n.text)));
+    let d1 = null, d2 = null;
+    try { await mgr.decideBuilderNote('sovereignmind', typed.id, 'delete'); } catch (e) { d1 = e.message; }
+    try { await mgr.decideBuilderNote('sovereignmind', mine[1].id, 'delete'); } catch (e) { d2 = e.message; }
+    t.ok('notes: delete refuses a user note and a note that is still waiting (it only removes APPROVED notes written by the builder)', /not one of the builder/.test(d1) && /not one of the builder/.test(d2) && ((await call(owner, 'GET', '/v1/memory')).body.items || []).some((i) => i.id === typed.id));
     const prov = await call(owner, 'GET', '/v1/memory/' + sel.id + '/provenance');
     t.ok('agent: its provenance still says app_evidence / external after approval (approval does not raise it to a user note)', prov.status === 200 && /app_evidence/.test(JSON.stringify(prov.body)) && !/user_asserted/.test(JSON.stringify(prov.body)));
+    await mgr.decideBuilderNote('sovereignmind', sel.id, 'delete');
+    const s3 = await call(owner, 'GET', '/v1/memory/search?q=' + encodeURIComponent('Builder result Notes App Definition-of-Done'));
+    t.ok('notes: after the person deletes it, the approved note is gone and can no longer be recalled', !((await call(owner, 'GET', '/v1/memory')).body.items || []).some((i) => i.id === sel.id) && !(s3.body.results || []).some((x) => x.id === sel.id));
     const aud = await call(owner, 'GET', '/v1/audit?limit=500');
     const entries = (aud.body && aud.body.entries) || [];
     t.ok('agent: the proposals appear in the agent\'s own audit as memory.evidence_proposed, with a count and no note text', aud.status === 200 && entries.some((e) => e.tool === 'memory.evidence_proposed' && e.count === 3) && !/Definition-of-Done/.test(JSON.stringify(entries.filter((e) => e.tool === 'memory.evidence_proposed'))));

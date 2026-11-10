@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-10T10:43:36.709Z",
+  "when": "2026-11-10T12:04:45.471Z",
   "electron": "43.6.0",
   "model": "qwen2.5:7b-instruct",
   "request": "A small notes app with tags: a Node.js HTTP server with a JSON API, an in-memory store, a simple HTML page and tests.",
@@ -7,7 +7,7 @@
     {
       "name": "the throwaway folder is open as a REAL desktop workspace (disk-backed, not the in-memory preview)",
       "ok": true,
-      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-DgCIqX"
+      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-tLkdfs"
     },
     {
       "name": "SovereignMind starts against the real model",
@@ -22,9 +22,9 @@
       "ok": true
     },
     {
-      "name": "a real plan is proposed in the real page (attempts: 2)",
+      "name": "a real plan is proposed in the real page (attempts: 3)",
       "ok": true,
-      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Set up project directory (Scaffold (DB, backend, auth, frontend)) | Define product scope: Node.js HTTP server, JSON API, in-memory sto"
+      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Create project directory and files (Scaffold (DB, backend, auth, frontend)) | Define project scope (Product (contract)) | Design API and"
     },
     {
       "name": "merely showing the proposal changed nothing on disk",
@@ -32,9 +32,9 @@
       "detail": "1 files before, 1 after"
     },
     {
-      "name": "the builder finished the run and the page shows its per-step statuses (71 s)",
+      "name": "the builder finished the run and the page shows its per-step statuses (75 s)",
       "ok": true,
-      "detail": "Result, as reported by the builder's own checks | Set up project directory: COMPLETE | Define product scope: Node.js HTTP server, JSON API, in-memory store, HTML page,: ALREADY_MET | Design API endpoints and database schema: COMPLETE | Architect server-side logic: COMPLETE | Integrate in-memory store with server logic: ALREADY_MET | Write unit tests for server logic: ALREADY_MET | Verify in-memory store functionality: COMPLETE | Document API and architecture: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified for \"cs-ws-s2-DgCIqX\": frontend vanilla, backend node, storage postgres, wi"
+      "detail": "Result, as reported by the builder's own checks | Create project directory and files: COMPLETE | Define project scope: ALREADY_MET | Design API and in-memory store: COMPLETE | Architect server and HTML: COMPLETE | Integrate API and in-memory store: ALREADY_MET | Write tests for server and API: ALREADY_MET | Verify server and tests: COMPLETE | Document the project: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in. | To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its c"
     },
     {
       "name": "files were written to the workspace only after the click (1 -> 232)",
@@ -69,7 +69,7 @@
     {
       "name": "the memory panel is shown after the run, and nothing has been sent to SovereignMind without a click",
       "ok": true,
-      "detail": "Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified f"
+      "detail": "Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified f"
     },
     {
       "name": "the page offers notes only because the builder's own certificate says SOVEREIGN VERIFIED (certificate on disk: **SOVEREIGN VERIFIED**)",
@@ -79,7 +79,7 @@
     {
       "name": "after the click the notes exist in SovereignMind as PENDING, origin app_evidence, class external",
       "ok": true,
-      "detail": "Builder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Def || Stack that verified for \"cs-ws-s2-DgCIqX\": frontend vanilla, backend node, stora || To verify \"cs-ws-s2-DgCIqX\" again: open the project in the builder and run its c"
+      "detail": "Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Def || Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, stora || To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its c"
     },
     {
       "name": "before approval none of them can be recalled",
@@ -112,12 +112,21 @@
       "ok": true
     },
     {
+      "name": "the approved note is listed separately for review",
+      "ok": true,
+      "detail": "1 approved"
+    },
+    {
+      "name": "deleting an approved note asks natively, then removes it, and it can no longer be recalled",
+      "ok": true
+    },
+    {
       "name": "a note that is not one of the builder's waiting notes cannot be decided through the app",
       "ok": true,
       "detail": "That note is not waiting for approval."
     },
     {
-      "name": "the app's audit logged the offer and both decisions with sizes only (no note text)",
+      "name": "the app's audit logged the offer and all three decisions (approve, reject, delete) with sizes only (no note text)",
       "ok": true
     },
     {
@@ -131,12 +140,12 @@
     {
       "name": "a re-verify reminder exists in the real Claw scheduler (made as its owner would)",
       "ok": true,
-      "detail": "200 cs-ws-s2-DgCIqX"
+      "detail": "200 cs-ws-s2-tLkdfs"
     },
     {
       "name": "the scheduler's firing is read back by the app as ONE request for this project",
       "ok": true,
-      "detail": "{\"id\":\"evt-9ff04cf63089b2d5\",\"project\":\"cs-ws-s2-DgCIqX\",\"scheduledFor\":\"2026-11-10T10:45:23.792Z\",\"earlier\":0}"
+      "detail": "{\"id\":\"evt-ac2c478f9e3bb132\",\"project\":\"cs-ws-s2-tLkdfs\",\"scheduledFor\":\"2026-11-10T12:06:58.886Z\",\"earlier\":0}"
     },
     {
       "name": "the request is shown in the real page with Re-verify now, and nothing ran or changed on disk while it waited",
@@ -144,14 +153,14 @@
       "detail": "Requests from SovereignClaw | A reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project's checks and refreshes its evidence files, the generated README and the deli"
     },
     {
-      "name": "the click re-verified the open project through the real builder (19 s)",
+      "name": "the click re-verified the open project through the real builder (22 s)",
       "ok": true,
-      "detail": "Re-verify finished for cs-ws-s2-DgCIqX: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records)."
+      "detail": "Re-verify finished for cs-ws-s2-tLkdfs: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records)."
     },
     {
       "name": "what the page said matches the builder's own records on disk (counts and certificate)",
       "ok": true,
-      "detail": "{\"n\":14,\"met\":14,\"pass\":true,\"at\":1794307546188}"
+      "detail": "{\"n\":14,\"met\":14,\"pass\":true,\"at\":1794312443212}"
     },
     {
       "name": "re-verifying refreshed only evidence and generated documentation (.sovereign, .data, delivery/, logs/, README.md); no source, test, database or package file changed (50 changed)",
@@ -161,7 +170,7 @@
     {
       "name": "Claw received the result as a fixed-shape event with no tools",
       "ok": true,
-      "detail": "{\"project\":\"cs-ws-s2-DgCIqX\",\"outcome\":\"verified\",\"kind\":\"reverify\",\"checksMet\":14,\"checksTotal\":14}"
+      "detail": "{\"project\":\"cs-ws-s2-tLkdfs\",\"outcome\":\"verified\",\"kind\":\"reverify\",\"checksMet\":14,\"checksTotal\":14}"
     },
     {
       "name": "the request is consumed: no request is waiting any more",
@@ -177,9 +186,9 @@
     }
   ],
   "welcomeHasButton": false,
-  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nSet up project directory (Scaffold (DB, backend, auth, frontend))\nDefine product scope: Node.js HTTP server, JSON API, in-memory store, HTML page, (Product (contract))\nDesign API endpoints and database schema (UI / design system)\nArchitect server-side logic (Architecture)\nIntegrate in-memory store with server logic (Integrations)\nWrite unit tests for server logic (Testing)\nVerify in-memory store functionality (Verify (build, run, observe))\nDocument API and architecture (Documentation)\nRun this plan\nDismiss",
-  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nSet up project directory (Scaffold (DB, backend, auth, frontend))\nDefine product scope: Node.js HTTP server, JSON API, in-memory store, HTML page, (Product (contract))\nDesign API endpoints and database schema (UI / design system)\nArchitect server-side logic (Architecture)\nIntegrate in-memory store with server logic (Integrations)\nWrite unit tests for server logic (Testing)\nVerify in-memory store functionality (Verify (build, run, observe))\nDocument API and architecture (Documentation)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nSet up project directory: COMPLETE\nDefine product scope: Node.js HTTP server, JSON API, in-memory store, HTML page,: ALREADY_MET\nDesign API endpoints and database schema: COMPLETE\nArchitect server-side logic: COMPLETE\nIntegrate in-memory store with server logic: ALREADY_MET\nWrite unit tests for server logic: ALREADY_MET\nVerify in-memory store functionality: COMPLETE\nDocument API and architecture: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nNotes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-DgCIqX\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-DgCIqX\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind\nDismiss",
-  "runSeconds": 71,
+  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML (Architecture)\nIntegrate API and in-memory store (Integrations)\nWrite tests for server and API (Testing)\nVerify server and tests (Verify (build, run, observe))\nDocument the project (Documentation)\nRun this plan\nDismiss",
+  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML (Architecture)\nIntegrate API and in-memory store (Integrations)\nWrite tests for server and API (Testing)\nVerify server and tests (Verify (build, run, observe))\nDocument the project (Documentation)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nCreate project directory and files: COMPLETE\nDefine project scope: ALREADY_MET\nDesign API and in-memory store: COMPLETE\nArchitect server and HTML: COMPLETE\nIntegrate API and in-memory store: ALREADY_MET\nWrite tests for server and API: ALREADY_MET\nVerify server and tests: COMPLETE\nDocument the project: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nNotes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind\nDismiss",
+  "runSeconds": 75,
   "dod": {
     "criteria": {
       "implementationExists": true,
@@ -240,15 +249,15 @@
     ".sovereign/dependency-intel.json:899",
     ".sovereign/dependency-report.md:310",
     ".sovereign/design-findings.json:132",
-    ".sovereign/diagnostics/console-2026-11-10T10-44-40-000Z.json:559",
-    ".sovereign/diagnostics/console-2026-11-10T10-45-10-996Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T12-06-13-009Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T12-06-44-642Z.json:559",
     ".sovereign/diagrams/component.mmd:12544",
     ".sovereign/diagrams/dataflow.mmd:106",
     ".sovereign/diagrams/system-context.mmd:471",
     ".sovereign/documentation-index.json:629",
     ".sovereign/documentation-report.md:374",
     ".sovereign/evidence-ledger.json:4698",
-    ".sovereign/execution-evidence.json:3762",
+    ".sovereign/execution-evidence.json:3760",
     ".sovereign/feasibility.json:1521",
     ".sovereign/feature-graph.json:1256",
     ".sovereign/feature-graph.md:458",
@@ -259,7 +268,7 @@
     ".sovereign/license-report.json:470",
     ".sovereign/localization-findings.json:328",
     ".sovereign/localization-report.md:203",
-    ".sovereign/orchestrator-run.json:4179",
+    ".sovereign/orchestrator-run.json:4082",
     ".sovereign/otel-evidence.json:600",
     ".sovereign/packaging-evidence.json:261",
     ".sovereign/perf-findings.json:206",
@@ -341,7 +350,7 @@
     "delivery/evidence/design-findings.json:132",
     "delivery/evidence/documentation-index.json:629",
     "delivery/evidence/evidence-ledger.json:4698",
-    "delivery/evidence/execution-evidence.json:3762",
+    "delivery/evidence/execution-evidence.json:3760",
     "delivery/evidence/feasibility.json:1521",
     "delivery/evidence/feature-graph.json:1256",
     "delivery/evidence/interaction-inventory.json:4587",
@@ -441,7 +450,7 @@
   "independentJudge": {
     "ran": true,
     "status": 0,
-    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (91.0859ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":1,\"p95\":4,\"p99\":5,\"heapStartBytes\":6253448,\"heapEndBytes\":14022400,\"heapGrowthBytes\":7768952,\"heapSlopeBytesPerSample\":555579}\n✔ perf: p95 latency + no runaway memory over a load burst (571.1201ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2550.6125\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
+    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (59.6174ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":2,\"p95\":5,\"p99\":7,\"heapStartBytes\":6226624,\"heapEndBytes\":14051672,\"heapGrowthBytes\":7825048,\"heapSlopeBytesPerSample\":542312}\n✔ perf: p95 latency + no runaway memory over a load burst (687.1107ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2974.6923\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
   },
   "statuses": [
     "COMPLETE",
@@ -453,58 +462,87 @@
     "COMPLETE",
     "ALREADY_MET"
   ],
-  "memoryPanel": "Notes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-DgCIqX\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-DgCIqX\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind",
+  "runLog": [
+    {
+      "at": 1794312337535,
+      "tasks": [
+        "scaffold:scaffold",
+        "product:product",
+        "design:design",
+        "architect:architect",
+        "integration:integration",
+        "test:test",
+        "verify:verify",
+        "docs:docs"
+      ],
+      "ctxKeys": [
+        "objective",
+        "spec",
+        "contract"
+      ],
+      "ctxEntities": [
+        "note",
+        "tag"
+      ]
+    }
+  ],
+  "memoryPanel": "Notes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind",
   "certificateVerified": true,
   "certificateStatus": "**SOVEREIGN VERIFIED**",
   "pendingNotes": [
     {
-      "id": "mem-ae78147cf488e88b",
-      "text": "Builder result for \"cs-ws-s2-DgCIqX\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).",
+      "id": "mem-19d1e59ce2541c2f",
+      "text": "Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).",
       "trust": "external",
       "status": "pending"
     },
     {
-      "id": "mem-151e870563430912",
-      "text": "Stack that verified for \"cs-ws-s2-DgCIqX\": frontend vanilla, backend node, storage postgres, without sign-in.",
+      "id": "mem-000249b69f49bd86",
+      "text": "Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.",
       "trust": "external",
       "status": "pending"
     },
     {
-      "id": "mem-08864a16c3651028",
-      "text": "To verify \"cs-ws-s2-DgCIqX\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).",
+      "id": "mem-58d45675ee1291ec",
+      "text": "To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).",
       "trust": "external",
       "status": "pending"
     }
   ],
   "memoryAudit": [
     {
-      "t": "2026-11-10T10:45:21.395Z",
+      "t": "2026-11-10T12:06:56.303Z",
       "kind": "memory",
       "outcome": "done",
-      "ms": 34,
-      "sha256": "4ec9fe0a9be774164f5a7394ffb4a762d09264288ec427b1cc82bb8be8c55e68",
+      "ms": 40,
+      "sha256": "dd1cad295a39087a3230211bc9b7865e886c5cbda1289c71a199ef1fdd6b2984",
       "items": 3,
       "proposed": 3,
       "duplicates": 0
     },
     {
-      "t": "2026-11-10T10:45:21.896Z",
+      "t": "2026-11-10T12:06:56.800Z",
       "kind": "note",
       "decision": "approve"
     },
     {
-      "t": "2026-11-10T10:45:21.930Z",
+      "t": "2026-11-10T12:06:56.830Z",
       "kind": "note",
       "decision": "reject"
+    },
+    {
+      "t": "2026-11-10T12:06:56.868Z",
+      "kind": "note",
+      "decision": "delete"
     }
   ],
   "clawRequest": {
-    "id": "evt-9ff04cf63089b2d5",
-    "project": "cs-ws-s2-DgCIqX",
-    "scheduledFor": "2026-11-10T10:45:23.792Z",
+    "id": "evt-ac2c478f9e3bb132",
+    "project": "cs-ws-s2-tLkdfs",
+    "scheduledFor": "2026-11-10T12:06:58.886Z",
     "earlier": 0
   },
-  "clawBanner": "Requests from SovereignClaw\nA reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project's checks and refreshes its evidence files, the generated README and the delivery folder; it does not change the source code.\nSovereignClaw asks to re-verify cs-ws-s2-DgCIqX (scheduled 2026-11-10T10:45:23.792Z). Re-verify now Dismiss",
+  "clawBanner": "Requests from SovereignClaw\nA reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project's checks and refreshes its evidence files, the generated README and the delivery folder; it does not change the source code.\nSovereignClaw asks to re-verify cs-ws-s2-tLkdfs (scheduled 2026-11-10T12:06:58.886Z). Re-verify now Dismiss",
   "consoleErrors": [
     "Could not create web worker(s). Falling back to loading web worker code in main thread, which might cause UI freezes. Please see https://github.com/microsoft/monaco-editor#faq",
     "workers are not available here",
@@ -514,8 +552,8 @@
     "workers are not available here",
     "workers are not available here"
   ],
-  "clawResult": "Re-verify finished for cs-ws-s2-DgCIqX: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records).",
-  "reverifySeconds": 19,
+  "clawResult": "Re-verify finished for cs-ws-s2-tLkdfs: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records).",
+  "reverifySeconds": 22,
   "reverifyChangedFiles": [
     ".sovereign/analysis-summary.md",
     ".sovereign/architecture.md",
@@ -525,7 +563,7 @@
     ".sovereign/decision-state.json",
     ".sovereign/definition-of-done.json",
     ".sovereign/delivery-manifest.json",
-    ".sovereign/diagnostics/console-2026-11-10T10-45-44-409Z.json",
+    ".sovereign/diagnostics/console-2026-11-10T12-07-21-407Z.json",
     ".sovereign/diagrams/component.mmd",
     ".sovereign/documentation-index.json",
     ".sovereign/execution-evidence.json",
@@ -569,10 +607,10 @@
     "logs/access.log"
   ],
   "clawBuildEvent": {
-    "id": "evt-59da7cffde335009",
+    "id": "evt-112f0b28c5281db5",
     "type": "builder.build",
     "payload": {
-      "project": "cs-ws-s2-DgCIqX",
+      "project": "cs-ws-s2-tLkdfs",
       "outcome": "verified",
       "kind": "reverify",
       "checksMet": 14,
@@ -584,25 +622,25 @@
     "depth": 0,
     "status": "running",
     "attempts": 1,
-    "createdAt": "2026-11-10T10:45:51.107Z",
-    "startedAt": "2026-11-10T10:45:51.113Z"
+    "createdAt": "2026-11-10T12:07:28.741Z",
+    "startedAt": "2026-11-10T12:07:28.747Z"
   },
   "clawAudit": [
     {
-      "t": "2026-11-10T10:45:32.137Z",
+      "t": "2026-11-10T12:07:07.863Z",
       "kind": "claw-request",
       "outcome": "run",
       "folded": 1
     },
     {
-      "t": "2026-11-10T10:45:51.114Z",
+      "t": "2026-11-10T12:07:28.748Z",
       "kind": "claw-report",
       "outcome": "sent",
-      "sha256": "df41dd716a5eb1a8683e12f292cf23401b288ebdc39d238522b63decc95a078c",
-      "event": "evt-59da7cffde335009"
+      "sha256": "5401dee48ec1cd49244562c81430a5558df22a2da9a03e185a0518e1f77e0a11",
+      "event": "evt-112f0b28c5281db5"
     },
     {
-      "t": "2026-11-10T10:45:51.334Z",
+      "t": "2026-11-10T12:07:29.820Z",
       "kind": "claw-request",
       "outcome": "refused",
       "decision": "run"

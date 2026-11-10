@@ -18,7 +18,7 @@ async function load(builder, over) {
   const now = Date.now();
   win.Engine = {
     FS: { _list: () => ({}), read: () => null, write() {} }, Proj: { current: () => ({ name: over.project || 'Notes App' }) },
-    Orchestrator: { run: (o) => { runs.push(o); return over.fail ? Promise.reject(new Error('boom')) : Promise.resolve({ tasks: [{ id: 'reverify', name: 'x', status: 'COMPLETE' }] }); } },
+    Orchestrator: { run: (o) => { runs.push(o); if (over.mutate && o.ctx && o.ctx.spec) { o.ctx.spec.entities = [{ name: 'user' }, { name: 'project' }]; o.ctx.spec.stack = 'node-pg'; } return over.fail ? Promise.reject(new Error('boom')) : Promise.resolve({ tasks: [{ id: 'reverify', name: 'x', status: 'COMPLETE' }] }); } },
     DoD: { load: () => over.dod || { PASS: true, generatedAt: Date.now() + 5, criteria: { a: true, b: true } } },
     Sovereign: { read: () => over.cert || ('_Generated ' + new Date(Date.now() + 5).toISOString() + '_\n- **Status:** **SOVEREIGN VERIFIED**\n') }
   };
@@ -111,6 +111,53 @@ module.exports = async function (t) {
   t.ok('claw ui: a finished plan run is reported as kind "plan" in the same fixed shape', prep && prep[1].kind === 'plan' && prep[1].outcome === 'verified' && prep[1].checksTotal === 2);
   const noClaw = await load(api({ report: undefined })); await ready(noClaw);
   t.ok('claw ui: an older bridge without report() is tolerated', true);
+
+  // the normal Generate path: any orchestrator run is observed, not just the builder's own buttons
+  const gen = await load(api({ flags: async () => ({ ok: true, flags: { clawEvents: true, mindMemory: true }, agentsEnabled: true }) }));
+  gen.T.st.loaded = true; gen.T.st.flags.clawEvents = true; gen.T.st.flags.mindMemory = true; log.length = 0;
+  gen.win.Engine.Contract = { load: () => ({ entities: [{ name: 'note' }], supportedStack: { frontend: 'vanilla', backend: 'node', auth: true }, storage: { choice: 'json' } }) };
+  gen.win.Engine.Scaffold = { specFromContract: (c) => ({ entities: c.entities.map((e) => ({ name: e.name })) }) };
+  const given = { tasks: [{ id: 'a', name: 'Anything', agent: 'product', dependsOn: [] }], ctx: { objective: 'x' } };
+  const pr1 = gen.win.Engine.Orchestrator.run(given);
+  const pr2 = gen.win.Engine.Orchestrator.run(given);
+  await pr1; await flush(); await flush();
+  t.ok('observer: a run started by anything else (the normal Generate path) is reported as kind "generate" with the builder\'s own counts', gen.runs.length === 2 && gen.runs[0] === given && log.some((l) => l[0] === 'report' && l[1].kind === 'generate' && l[1].outcome === 'verified' && l[1].checksTotal === 2));
+  t.ok('observer: the wrapper is transparent: the same argument object reaches the engine and the caller gets the engine\'s own result', gen.runs[0] === given && (await pr2).tasks[0].id === 'reverify');
+  t.ok('observer: a verified run offers the notes in Settings (with the send button) even though no plan was run', gen.T.st.mem && /Notes from this verified run/.test(gen.T.settingsHtml()) && /id="bldMemSend"/.test(gen.T.settingsHtml()));
+  const bad = await load(api(), { fail: true }); bad.T.st.loaded = true; bad.T.st.flags.clawEvents = true; log.length = 0;
+  let thrown = null; try { await bad.win.Engine.Orchestrator.run(given); } catch (e) { thrown = e; }
+  await flush();
+  t.ok('observer: a run that fails still fails for the caller with the original error, and nothing is reported', thrown && thrown.message === 'boom' && !log.some((l) => l[0] === 'report'));
+  const flagOff = await load(api({ flags: async () => ({ ok: true, flags: {}, agentsEnabled: true }) })); log.length = 0;
+  await flagOff.win.Engine.Orchestrator.run(given); await flush();
+  t.ok('observer: with the flags off nothing is reported or offered', !log.some((l) => l[0] === 'report') && !flagOff.T.st.mem);
+
+  // accessibility of the new controls: every repeated button has a name that says what it acts on; the panels announce changes politely
+  const ax = await load(api()); await ready(ax); ax.T.st.notes = [{ id: 'mem-1', text: 'Builder result for "Notes App"' }]; ax.T.st.approved = [{ id: 'mem-2', text: 'Stack that verified for "Notes App"' }];
+  const axh = ax.T.reqListHtml() + ax.T.clawSettingsHtml() + ax.T.notesListHtml();
+  const btns = axh.match(/<button [^>]*>[^<]*<\/button>/g) || [];
+  const named = btns.filter((b) => /data-(req|rem|note)=/.test(b));
+  t.ok('a11y: every Approve / Reject / Delete / Re-verify / Dismiss / Remove button carries an aria-label that names its target (' + named.length + ' buttons)', named.length >= 6 && named.every((b) => /aria-label="[^"]*: [^"]+"/.test(b)));
+  t.ok('a11y: all new buttons are real <button type="button"> elements (keyboard-operable) and the Settings/Welcome panels are aria-live regions', btns.every((b) => /type="button"/.test(b)) && /aria-live="polite"/.test(ax.T.reqBannerHtml()) && !/<div[^>]*onclick/.test(axh));
+  t.ok('a11y: aria-labels are escaped (a quote or tag in a note cannot break out of the attribute)', (() => { const h = ax.T.notesListHtml(); return !/aria-label="[^"]*"[^>]*"[^>]*>/.test(h.replace(/aria-label="[^"]*"/g, '')) && !/<script|onerror=/i.test(h); })());
+
+  // the specialists may rewrite the shared context while a run is in progress: a note describes what the build was STARTED with
+  const mu = await load(api(), { mutate: true }); mu.T.st.loaded = true; mu.T.st.flags.mindMemory = true;
+  const ctxIn = { objective: 'x', spec: { entities: [{ name: 'note' }, { name: 'tag' }], stack: 'node-vanilla', auth: false, frontend: 'vanilla', backend: 'node' }, contract: { supportedStack: { auth: true }, storage: { choice: 'postgres' } } };
+  await mu.win.Engine.Orchestrator.run({ tasks: [{ id: 'a', name: 'x', agent: 'product', dependsOn: [] }], ctx: ctxIn }); await flush();
+  t.ok('observer: the entities and stack in the evidence are the ones the build STARTED with, even if the context is rewritten during the run (and the stack follows the spec that was built, not the storage choice recorded in the contract)', mu.T.st.mem && mu.T.st.mem.entities.join() === 'note,tag' && mu.T.st.mem.stack.storage === 'json' && mu.T.st.mem.stack.auth === false);
+
+  // the badge
+  const els = {}; const made = [];
+  reqs = [{ id: 'evt-0123456789abcdef', project: 'Notes App', scheduledFor: '', earlier: 0 }, { id: 'evt-fedcba9876543210', project: 'Other', scheduledFor: '', earlier: 0 }];
+  const bw = await load(api()); await ready(bw);
+  bw.win.document.body = { appendChild: (e) => { els[e.id] = e; made.push(e); } };
+  bw.win.document.createElement = () => ({ setAttribute() {}, set textContent(v) { this._t = v; }, get textContent() { return this._t; }, parentNode: null });
+  bw.win.document.getElementById = (id) => els[id] || null;
+  bw.win.S.screen = 'ide'; bw.win.renderAll();
+  t.ok('badge: outside the Welcome page and Settings a small status button says how many requests wait', made.length === 1 && made[0].id === 'bldBadge' && /2 re-verify requests from SovereignClaw/.test(made[0].textContent) && made[0].type === 'button');
+  log.length = 0; made[0].onclick();
+  t.ok('badge: clicking it only opens Settings (nothing is resolved or run)', bw.win.S.screen === 'settings' && log.every((l) => l[0] !== 'resolve') && bw.runs.length === 0);
 
   const src = fs.readFileSync(path.join(dist, 'app.builder.js'), 'utf8');
   t.ok('claw ui: reverify() is reached only from the request click handler (after resolve succeeded), and nothing in the page starts a run on a timer or on load', /return reverify\(r\.project\)/.test(src) && (src.match(/reverify\(/g) || []).length === 2 && !/setInterval\([^)]*(actRequest|reverify|runPlan)/.test(src));

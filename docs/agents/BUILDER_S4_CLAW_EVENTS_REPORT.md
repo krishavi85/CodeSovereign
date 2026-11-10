@@ -45,3 +45,13 @@ The click runs one `verify` step through the normal orchestrator. A real run sho
 - A reminder only works while SovereignClaw is running and the app is open to notice it; missed firings follow Claw's own catch-up policy (skip by default).
 - The re-verify uses the project that is open. A request for another project asks you to open it first and runs nothing.
 - Evidence in the page and main process is trusted as in S3: a compromised page could send a false result event; it can only add a fixed-shape, tool-less event.
+
+
+---
+
+## Update 1: closing gaps found afterwards
+
+- **Requests are visible outside Welcome and Settings.** When a request is waiting and the person is on another screen (for example the IDE), a small button appears at the bottom right ("N re-verify requests from SovereignClaw - open Settings to review"). It only opens Settings; it resolves and runs nothing.
+- **Results of the normal Generate path are reported too** (kind `generate`), through the same pass-through observer described in the S3 report. Reports for plan runs and re-verifies now come from that observer, so each run is reported exactly once.
+- **Accessibility of the new controls:** every repeated Approve / Reject / Delete / Re-verify / Dismiss / Remove button has an aria-label naming its target; all are real buttons; the panels are `aria-live="polite"`. Checked by string tests, not with a screen reader or a keyboard-only walk-through by a person.
+- Results after this round: full suite **5516 passed, 0 failed**; real-workspace acceptance **39/39**; sovereign 65/65; build 26/26; closed loop 39/39.
