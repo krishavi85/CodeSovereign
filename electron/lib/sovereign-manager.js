@@ -240,7 +240,7 @@ function createManager(o) {
   // -> the parsed route answer (status/advice/...). Throws when the channel is not enabled or the agent is not running.
   async function advise(name, payload, route) {
     need(); chatOnly(name);
-    if (route !== undefined && route !== 'advise' && route !== 'plan') throw new Error('unknown builder route');
+    if (route !== undefined && route !== 'advise' && route !== 'plan' && route !== 'memory/evidence') throw new Error('unknown builder route');
     const tok = builderTok(name);
     if (!tok) throw new Error('The builder channel is not enabled.');
     const info = readJson(path.join(homeOf(name), 'runtime.json'));
@@ -265,6 +265,23 @@ function createManager(o) {
     need(); chatOnly(name);
     const j = await http(name, 'GET', '/v1/approvals', null, 6000);
     return { presenter: presenterOk(name), pending: (j.pending || []).slice(0, 50).map((e) => { const d = (e.info && e.info.display) || {}; return { id: short(e.id, 80), tool: short(d.tool || (e.info && e.info.tool), 60), operation: short(d.operation, 80), expiresAt: e.expiresAt }; }) };
+  }
+
+  // Notes the BUILDER offered (origin app_evidence) that are still waiting. Only these: model-proposed or user notes are never listed or decided here.
+  async function builderNotes(name) {
+    need(); chatOnly(name);
+    const j = await http(name, 'GET', '/v1/memory?status=pending', null, 6000);
+    return (j.items || []).filter((i) => i && i.provenance && i.provenance.sourceType === 'app_evidence').slice(0, 30).map((i) => ({ id: short(i.id, 80), text: short(i.text, 300) }));
+  }
+  // decision: 'approve' | 'reject'. The note must be one of the builder's waiting notes (checked again here against the agent's own list). The caller (main process) confirms approvals with the person first.
+  async function decideBuilderNote(name, id, decision) {
+    need(); chatOnly(name);
+    if (decision !== 'approve' && decision !== 'reject') throw new Error('unknown decision');
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('bad note id');
+    const mine = await builderNotes(name);
+    if (!mine.some((n) => n.id === id)) throw new Error('That note is not waiting for approval.');
+    await http(name, 'POST', '/v1/memory/' + id + '/' + decision, {}, 6000);
+    return { id, decision };
   }
 
   // Registers a presenter (the key the approval panel uses to attest what was on screen) in the agent's own folder, then restarts the agent so it loads it.
@@ -367,7 +384,7 @@ function createManager(o) {
     return { cancelled: !!(r && r.cancelled) };
   }
 
-  return { AGENTS, builderChannel, enableBuilderChannel, disableBuilderChannel, advise, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
+  return { AGENTS, builderChannel, enableBuilderChannel, disableBuilderChannel, advise, builderNotes, decideBuilderNote, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
 }
 
 module.exports = { createManager, AGENTS };

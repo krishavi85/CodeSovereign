@@ -76,6 +76,9 @@ async function run() {
     const on = await call("window.desktop.builder.setFlag('mindPlan', true)");
     rec('the Plan proposal flag is turned on (native confirmation answered by the harness)', on.ok && on.flags.mindPlan === true && on.flags.mindBrief === false, on.error);
 
+    const onMem = await call("window.desktop.builder.setFlag('mindMemory', true)");
+    rec('the Memory write-back flag is turned on (native confirmation answered by the harness)', onMem.ok && onMem.flags.mindMemory === true && onMem.flags.mindPlan === true, onMem.error);
+
     // the page reads the flags when it loads: reload it (as a person would after changing Settings elsewhere) and reopen the same workspace
     await win.loadFile(RENDERER); await sleep(2000);
     await js('window.openProject(' + JSON.stringify(canonical) + '); true');
@@ -115,7 +118,8 @@ async function run() {
     rec('files were written to the workspace only after the click (' + afterPropose.length + ' -> ' + afterRun.length + ')', afterRun.length > afterPropose.length, afterRun.slice(0, 40).join(', '));
     const statuses = Array.from(result.matchAll(/^(.+): (COMPLETE|ALREADY_MET|FAILED|BLOCKED|SKIPPED|[A-Z_]+)$/gm), (m) => m[2]);
     const dm = /Definition-of-Done: (\d+) of (\d+) checks met/.exec(result);
-    rec('the page reports the builder\'s own Definition-of-Done count and makes no verified claim of its own', !!dm && !/verified/i.test(result.replace(/Verify/g, '')), dm ? dm[0] : 'no count');
+    const resultOnly = result.split('Notes from this verified run')[0];   // the notes panel (S3) is a separate section and only appears when the builder's own certificate says so
+    rec('the page reports the builder\'s own Definition-of-Done count and the result section makes no verified claim of its own', !!dm && !/verified/i.test(resultOnly.replace(/Verify/g, '')), dm ? dm[0] : 'no count');
     // is it the app that was asked for? (the first real-workspace run built the default projects/tasks app)
     let sql = '', contractJson = '', srcText = '';
     try { sql = fs.readFileSync(path.join(ws, 'db', 'migrations', '001_init.sql'), 'utf8'); } catch (_) { /* none */ }
@@ -140,6 +144,52 @@ async function run() {
     const testsMet = !!(dod && dod.criteria && dod.criteria.testsSucceed);
     rec('independent check: the builder\'s "tests succeed" criterion (' + testsMet + ') agrees with a separate npm test (' + (judge.ran ? 'exit ' + judge.status : 'not run: ' + judge.why) + ')', judge.ran ? (testsMet === (judge.status === 0)) : testsMet === false, JSON.stringify(dod && dod.criteria).slice(0, 400));
     evidence.statuses = statuses;
+
+    // ---- S3: notes from a verified run ----
+    const ownerTok = fs.readFileSync(path.join(mindHome, 'owner-token'), 'utf8').trim();
+    const mport = global.__sovPorts.sovereignmind;
+    const mind = (method, p, body) => fetch('http://127.0.0.1:' + mport + p, { method, headers: { authorization: 'Bearer ' + ownerTok, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+    const evNotes = async (status) => ((await mind('GET', '/v1/memory?status=' + status)).body.items || []).filter((i) => i.provenance && i.provenance.sourceType === 'app_evidence');
+    const memPanel = await js("(document.getElementById('bldMem')||{innerText:''}).innerText");
+    evidence.memoryPanel = memPanel;
+    const certText = (() => { try { return fs.readFileSync(path.join(ws, '.sovereign', 'release-certificate.md'), 'utf8'); } catch (_) { return ''; } })();
+    const certVerified = /\*\*SOVEREIGN VERIFIED\*\*/.test(certText);
+    evidence.certificateVerified = certVerified;
+    evidence.certificateStatus = (/- \*\*Status:\*\* ([^\n]*)/.exec(certText) || [])[1] || null;
+    rec('the memory panel is shown after the run, and nothing has been sent to SovereignMind without a click', /Notes from this verified run|nothing to offer SovereignMind/.test(memPanel) && (await evNotes('pending')).length === 0, memPanel.slice(0, 300).replace(/\n/g, ' | '));
+    if (/Notes from this verified run/.test(memPanel)) {
+      rec('the page offers notes only because the builder\'s own certificate says SOVEREIGN VERIFIED (certificate on disk: ' + evidence.certificateStatus + ')', certVerified === true, evidence.certificateStatus);
+      await js("var b = document.getElementById('bldMemSend'); if (b) b.click(); 1");
+      let after = ''; for (let i = 0; i < 60; i++) { after = await js("(document.getElementById('bldMem')||{innerText:''}).innerText"); if (/notes? offered|not sent|not available/i.test(after)) break; await sleep(500); }
+      const pend = await evNotes('pending');
+      evidence.pendingNotes = pend.map((i) => ({ id: i.id, text: i.text, trust: i.provenance.trust, status: i.status }));
+      rec('after the click the notes exist in SovereignMind as PENDING, origin app_evidence, class external', pend.length === 3 && pend.every((i) => i.status === 'pending' && i.provenance.trust === 'external'), pend.map((i) => i.text.slice(0, 80)).join(' || '));
+      const s1 = await mind('GET', '/v1/memory/search?q=' + encodeURIComponent(pend[0] ? pend[0].text.slice(0, 80) : 'builder result'));
+      rec('before approval none of them can be recalled', s1.status === 200 && (s1.body.results || []).length === 0);
+      rec('the notes name the request\'s entities and contain no sentence from the model', pend.some((i) => /note/.test(i.text)) && pend.every((i) => /^(Builder result for|Stack that verified for|To verify )/.test(i.text)));
+      // the person's decision goes through the app's own surface: the main process lists only the builder's notes and asks natively before approving (the harness answers the dialog)
+      const listed = await call('window.desktop.builder.notes()');
+      rec('the app lists exactly those waiting notes for review (id and text only)', listed.ok && listed.notes.length === 3 && listed.notes.every((n) => Object.keys(n).sort().join() === 'id,text'), listed.notes && listed.notes.length + ' notes');
+      const shown = [];
+      global.__sovUi = { pickFolder: async () => null, confirm: async (o) => { shown.push(o); return true; } };
+      const appr = await call('window.desktop.builder.decideNote(' + JSON.stringify(pend[0].id) + ", 'approve')");
+      rec('approving through the app shows a native confirmation with the exact note text, then approves', appr.ok && shown.length === 1 && shown[0].detail.indexOf(pend[0].text) === 0 && appr.notes.length === 2, shown[0] ? shown[0].title : 'no dialog');
+      const s2 = await mind('GET', '/v1/memory/search?q=' + encodeURIComponent(pend[0].text.slice(0, 80)));
+      rec('after approval that note (and only that one) is recallable', (s2.body.results || []).some((x) => x.id === pend[0].id) && !(s2.body.results || []).some((x) => pend.slice(1).some((p) => p.id === x.id)));
+      const prov = await mind('GET', '/v1/memory/' + pend[0].id + '/provenance');
+      rec('its provenance still says app_evidence / external after approval (not raised to a user note)', /app_evidence/.test(JSON.stringify(prov.body)) && !/user_asserted/.test(JSON.stringify(prov.body)));
+      shown.length = 0;
+      const rej = await call('window.desktop.builder.decideNote(' + JSON.stringify(pend[1].id) + ", 'reject')");
+      rec('rejecting needs no dialog and removes the note from the waiting list', rej.ok && shown.length === 0 && rej.notes.length === 1);
+      const bad = await call('window.desktop.builder.decideNote("mem-not-a-builder-note", "approve")');
+      rec('a note that is not one of the builder\'s waiting notes cannot be decided through the app', bad.ok === false && /not waiting/.test(bad.error || ''), bad.error);
+      const rows = (await call('window.desktop.builder.audit()')).rows.filter((r) => r.kind === 'memory' || r.kind === 'note');
+      evidence.memoryAudit = rows;
+      rec('the app\'s audit logged the offer and both decisions with sizes only (no note text)', rows.some((r) => r.kind === 'memory' && r.outcome === 'done') && rows.filter((r) => r.kind === 'note').length === 2 && !/Builder result for|Stack that verified/.test(JSON.stringify(rows)));
+    } else {
+      rec('this real run was NOT SOVEREIGN VERIFIED (certificate: ' + evidence.certificateStatus + '), so the page offers nothing and SovereignMind received nothing', certVerified === false && (await evNotes('pending')).length === 0 && (await evNotes('approved')).length === 0, evidence.certificateStatus);
+      evidence.memoryPositivePathExercised = false;
+    }
   } catch (e) {
     rec('unexpected error', false, String(e && e.message || e));
   } finally {

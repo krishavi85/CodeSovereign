@@ -11,7 +11,7 @@ const crypto = require('crypto');
  *   and the only route to a higher class is the authenticated user channel (see memory.js: userChannel). Nothing in this file calls a model. */
 
 const SCHEMA = 1;
-const SOURCE_TYPES = ['user_direct', 'agent_proposed', 'imported_document', 'web_content', 'external_message', 'tool_output', 'skill', 'specialist_report', 'legacy_unknown', 'unknown'];
+const SOURCE_TYPES = ['user_direct', 'agent_proposed', 'imported_document', 'web_content', 'external_message', 'tool_output', 'skill', 'specialist_report', 'app_evidence', 'legacy_unknown', 'unknown'];
 // trust classes, lowest authority first. NONE of them is an instruction channel: `authority` is always 'none' (retrieved text is evidence only)
 const TRUST = ['unverified_origin', 'legacy_unverified', 'external', 'agent_authored', 'user_asserted'];
 const EVENT_TYPES = ['ingested', 'approved', 'rejected', 'superseded', 'attested', 'migrated', 'repaired', 'removed'];
@@ -25,7 +25,7 @@ function classify(sourceType) {
   switch (sourceType) {
     case 'user_direct': return 'user_asserted';
     case 'agent_proposed': return 'agent_authored';
-    case 'imported_document': case 'web_content': case 'external_message': case 'tool_output': case 'skill': case 'specialist_report': return 'external';
+    case 'imported_document': case 'web_content': case 'external_message': case 'tool_output': case 'skill': case 'specialist_report': case 'app_evidence': return 'external';
     case 'legacy_unknown': return 'legacy_unverified';
     default: return 'unverified_origin';
   }

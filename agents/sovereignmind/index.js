@@ -261,6 +261,23 @@ const spec = {
       { method: 'POST', path: '/v1/advise', channel: true, handler: (c) => adviseLike(c, 'advise') },
       // M3.19 (builder integration, slice S2): a task-plan PROPOSAL. Same guarantees as /v1/advise; the reply is validated by the builder against a fixed schema and runs only after the person clicks.
       { method: 'POST', path: '/v1/plan', channel: true, handler: (c) => adviseLike(c, 'plan') },
+      // M3.20 (builder integration, slice S3): the builder offers notes built from its own EVIDENCE. They are only ever PENDING (origin app_evidence, trust class "external"): nothing is recalled
+      // until the owner approves them on the owner-only route. The caller cannot choose the namespace, the origin or any trust field, and the number of waiting notes is capped.
+      { method: 'POST', path: '/v1/memory/evidence', channel: true, handler: (c) => {
+        const b = c.body || {};
+        need(typeof b.project === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/.test(b.project), 'project (1 to 60 letters, digits, space, dot, dash, underscore) is required');
+        need(Array.isArray(b.items) && b.items.length >= 1 && b.items.length <= 4, 'items: 1 to 4 notes');
+        need(b.items.every((i) => i && typeof i === 'object' && typeof i.text === 'string' && i.text.length >= 20 && i.text.length <= 300 && !/[\u0000-\u001f\u007f]/.test(i.text) && (i.tags === undefined || (Array.isArray(i.tags) && i.tags.length <= 4 && i.tags.every((x) => typeof x === 'string' && /^[a-z][a-z0-9-]{0,29}$/.test(x))))), 'each note: single-line text of 20 to 300 characters and up to 4 simple tags');
+        const waiting = m().list('pending').filter((i) => i.provenance && i.provenance.sourceType === 'app_evidence').length;
+        if (waiting + b.items.length > 30) throw err('BAD_REQUEST', 'too many builder notes are waiting for approval (' + waiting + '); approve or reject some first');
+        const known = new Set(m().list().map((i) => i.id));
+        const out = b.items.map((i) => {
+          const it = m().propose(i.text, i.tags || [], { by: 'builder' }, { origin: { sourceType: 'app_evidence', sourceId: 'builder:' + b.project, author: 'builder', ingestionPath: 'channel:builder' } });
+          return { id: it.id, status: it.status, duplicate: known.has(it.id) };
+        });
+        rt.audit.record({ tool: 'memory.evidence_proposed', decision: 'allow', ok: true, count: out.length, project: b.project });
+        return { proposed: out, note: 'Pending: nothing is recalled until the owner approves it.' };
+      } },
       // M3.17: the execution receipts of one session as a client should show them: only what the application's own ledger recorded (tool, state, per-file outcome), never model text.
       { method: 'GET', path: '/v1/sessions/:id/receipts', handler: (c) => { need(validSessionId(c.params.id), 'bad session id'); if (!rt.store.sessionMeta(c.params.id)) throw err('NOT_FOUND', 'session not found'); return { receipts: rt.extra.ledger.forSession(c.params.id).map((r) => ({ tool: r.tool, state: r.state, runId: r.runId, ts: r.ts, files: Array.isArray(r.outcomes) ? r.outcomes.map((o) => ({ target: o.target, path: o.path, state: o.state })) : (Array.isArray(r.expected) ? r.expected.map((e) => ({ target: e.target || null, path: e.path, state: r.state })) : []) })) }; } },
       // M3.16: a session as a client should display it: the model's words and the runtime's typed notes as separate fields. GET /v1/sessions/:id stays as the raw legacy record.

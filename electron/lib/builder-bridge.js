@@ -9,8 +9,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const FLAGS = ['mindBrief', 'mindPlan'];
+const FLAGS = ['mindBrief', 'mindPlan', 'mindMemory'];
 const PLAN = require('../../dist/builder-plan.js');
+const MEMORY = require('../../dist/builder-memory.js');
 const LIMITS = { request: 4000, files: 200, filePath: 200, deps: 80, dep: 80, readme: 8000, item: 300, items: 8 };
 
 const SECRET_PATTERNS = [
@@ -147,7 +148,28 @@ function createBridge(o) {
     }
   }
 
-  return { FLAGS, flags, setFlag, brief, plan, audit: readAudit };
+  // S3: notes built from EVIDENCE (dist/builder-memory.js: fixed templates, nothing a model wrote). The page sends only the structured evidence; the texts are made HERE.
+  // They arrive in SovereignMind as pending notes (origin app_evidence) and are not recalled until the owner approves them in SovereignMind.
+  async function remember(input) {
+    if (flags().mindMemory !== true) return { ok: false, off: true, error: 'Memory write-back is turned off.' };
+    const built = MEMORY.build(input && input.evidence);
+    if (!built.ok) { audit({ kind: 'memory', outcome: 'rejected', reason: oneLine(built.reason, 120) }); return { ok: false, error: 'Nothing to remember: ' + built.reason + '.' }; }
+    const payload = { project: built.evidence.project, items: built.items.map((i) => ({ text: i.text, tags: i.tags })) };
+    const hash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const t0 = Date.now();
+    try {
+      const r = await manager.advise(agent, payload, 'memory/evidence');
+      const list = r && Array.isArray(r.proposed) ? r.proposed : [];
+      audit({ kind: 'memory', outcome: list.length ? 'done' : 'empty', ms: Date.now() - t0, sha256: hash, items: payload.items.length, proposed: list.length, duplicates: list.filter((p) => p && p.duplicate).length });
+      if (!list.length) return { ok: false, error: 'SovereignMind did not accept any note.' };
+      return { ok: true, proposed: list.length, duplicates: list.filter((p) => p && p.duplicate).length, items: built.items.map((i) => i.text), pending: true };
+    } catch (e) {
+      audit({ kind: 'memory', outcome: 'error', ms: Date.now() - t0, sha256: hash, error: oneLine(e && e.message, 120) });
+      return { ok: false, error: oneLine(e && e.message, 200) || 'SovereignMind is not available.' };
+    }
+  }
+
+  return { FLAGS, flags, setFlag, brief, plan, remember, record: audit, audit: readAudit };
 }
 
 module.exports = { createBridge, sanitize, redact, parseAdvice, LIMITS };

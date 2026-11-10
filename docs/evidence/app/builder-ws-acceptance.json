@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-10T06:02:50.326Z",
+  "when": "2026-11-10T09:14:46.341Z",
   "electron": "43.6.0",
   "model": "qwen2.5:7b-instruct",
   "request": "A small notes app with tags: a Node.js HTTP server with a JSON API, an in-memory store, a simple HTML page and tests.",
@@ -7,7 +7,7 @@
     {
       "name": "the throwaway folder is open as a REAL desktop workspace (disk-backed, not the in-memory preview)",
       "ok": true,
-      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-K6tPKk"
+      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-05AXXZ"
     },
     {
       "name": "SovereignMind starts against the real model",
@@ -18,9 +18,13 @@
       "ok": true
     },
     {
-      "name": "a real plan is proposed in the real page (attempts: 3)",
+      "name": "the Memory write-back flag is turned on (native confirmation answered by the harness)",
+      "ok": true
+    },
+    {
+      "name": "a real plan is proposed in the real page (attempts: 2)",
       "ok": true,
-      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Create project structure (Scaffold (DB, backend, auth, frontend)) | Define project scope (Product (contract)) | Design API and in-memory"
+      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Set up project directory (Scaffold (DB, backend, auth, frontend)) | Define product requirements (Product (contract); after scaffold) | A"
     },
     {
       "name": "merely showing the proposal changed nothing on disk",
@@ -28,9 +32,9 @@
       "detail": "1 files before, 1 after"
     },
     {
-      "name": "the builder finished the run and the page shows its per-step statuses (73 s)",
+      "name": "the builder finished the run and the page shows its per-step statuses (72 s)",
       "ok": true,
-      "detail": "Result, as reported by the builder's own checks | Create project structure: COMPLETE | Define project scope: ALREADY_MET | Design API and in-memory store: COMPLETE | Architect backend with Node.js: COMPLETE | Integrate in-memory store: ALREADY_MET | Write tests for backend: ALREADY_MET | Verify backend functionality: COMPLETE | Document API and setup: ALREADY_MET | Ensure security measures: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Dismiss"
+      "detail": "Result, as reported by the builder's own checks | Set up project directory: COMPLETE | Define product requirements: ALREADY_MET | Architect the application: COMPLETE | Design the database schema: COMPLETE | Integrate in-memory store: ALREADY_MET | Write tests for the API: ALREADY_MET | Create documentation: ALREADY_MET | Verify the HTML page: COMPLETE | Definition-of-Done: 14 of 14 checks met | Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified for \"cs-ws-s2-05AXXZ\": frontend vanilla, backend node, storage postgres, without sign-in. | To verify \"cs-ws-s2-05AXXZ\" again: open the project in the builder and run its checks, or run npm test in"
     },
     {
       "name": "files were written to the workspace only after the click (1 -> 232)",
@@ -38,7 +42,7 @@
       "detail": ".data/notes.json:232, .data/tags.json:28, .env.example:140, .github/release.yml:223, .github/workflows/ci.yml:812, .github/workflows/release.yml:1506, .gitignore:68, .gitlab-ci.yml:504, .sovereign/a11y-findings.json:1050, .sovereign/a11y-report.md:209, .sovereign/adapters.json:1328, .sovereign/analysis-summary.md:689, .sovereign/architecture-findings.json:199, .sovereign/architecture-rules.md:205, .sovereign/architecture.md:13602, .sovereign/asset-licenses.json:177, .sovereign/assumptions.md:1097, .sovereign/bootstrap-report.md:288, .sovereign/bootstrap.json:351, .sovereign/build-matrix.json:1681, .sovereign/changes.md:2300, .sovereign/cicd-report.md:282, .sovereign/cicd.json:343, .sovereign/completion-audit.json:1911, .sovereign/completion-audit.md:885, .sovereign/components.json:36970, .sovereign/connection-graph.json:15052, .sovereign/connection-health.json:19249, .sovereign/conventions.json:2332, .sovereign/conventions.md:765, .sovereign/cost-analysis.json:321, .sovereign/cost-sovereignty.md:219, .sovereign/decision-log.json:2450, .sovereign/decision-report.md:2080, .sovereign/decision-state.json:1357, .sovereign/definition-of-done.json:1394, .sovereign/delivery-manifest.json:7272, .sovereign/dependency-intel.json:899, .sovereign/dependency-report.md:310, .sovereign/design-findings.json:132"
     },
     {
-      "name": "the page reports the builder's own Definition-of-Done count and makes no verified claim of its own",
+      "name": "the page reports the builder's own Definition-of-Done count and the result section makes no verified claim of its own",
       "ok": true,
       "detail": "Definition-of-Done: 14 of 14 checks met"
     },
@@ -61,12 +65,66 @@
       "name": "independent check: the builder's \"tests succeed\" criterion (true) agrees with a separate npm test (exit 0)",
       "ok": true,
       "detail": "{\"implementationExists\":true,\"dependenciesConnected\":true,\"buildSucceeds\":true,\"testsSucceed\":true,\"runtimeActionSucceeds\":true,\"noFakeImplementation\":true,\"securityGatesPass\":true,\"architectureSound\":true,\"privacyRespected\":true,\"accessibilityPass\":true,\"visualIntegrityPass\":true,\"licensesCompatible\":true,\"performanceHealthy\":true,\"acceptanceCriteriaPass\":true}"
+    },
+    {
+      "name": "the memory panel is shown after the run, and nothing has been sent to SovereignMind without a click",
+      "ok": true,
+      "detail": "Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified f"
+    },
+    {
+      "name": "the page offers notes only because the builder's own certificate says SOVEREIGN VERIFIED (certificate on disk: **SOVEREIGN VERIFIED**)",
+      "ok": true,
+      "detail": "**SOVEREIGN VERIFIED**"
+    },
+    {
+      "name": "after the click the notes exist in SovereignMind as PENDING, origin app_evidence, class external",
+      "ok": true,
+      "detail": "Builder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Def || Stack that verified for \"cs-ws-s2-05AXXZ\": frontend vanilla, backend node, stora || To verify \"cs-ws-s2-05AXXZ\" again: open the project in the builder and run its c"
+    },
+    {
+      "name": "before approval none of them can be recalled",
+      "ok": true
+    },
+    {
+      "name": "the notes name the request's entities and contain no sentence from the model",
+      "ok": true
+    },
+    {
+      "name": "the app lists exactly those waiting notes for review (id and text only)",
+      "ok": true,
+      "detail": "3 notes"
+    },
+    {
+      "name": "approving through the app shows a native confirmation with the exact note text, then approves",
+      "ok": true,
+      "detail": "Approve a note"
+    },
+    {
+      "name": "after approval that note (and only that one) is recallable",
+      "ok": true
+    },
+    {
+      "name": "its provenance still says app_evidence / external after approval (not raised to a user note)",
+      "ok": true
+    },
+    {
+      "name": "rejecting needs no dialog and removes the note from the waiting list",
+      "ok": true
+    },
+    {
+      "name": "a note that is not one of the builder's waiting notes cannot be decided through the app",
+      "ok": true,
+      "detail": "That note is not waiting for approval."
+    },
+    {
+      "name": "the app's audit logged the offer and both decisions with sizes only (no note text)",
+      "ok": true
     }
   ],
   "welcomeHasButton": false,
-  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project structure (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect backend with Node.js (Architecture)\nIntegrate in-memory store (Integrations)\nWrite tests for backend (Testing)\nVerify backend functionality (Verify (build, run, observe))\nDocument API and setup (Documentation)\nEnsure security measures (Security)\nRun this plan\nDismiss",
-  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project structure (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect backend with Node.js (Architecture)\nIntegrate in-memory store (Integrations)\nWrite tests for backend (Testing)\nVerify backend functionality (Verify (build, run, observe))\nDocument API and setup (Documentation)\nEnsure security measures (Security)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nCreate project structure: COMPLETE\nDefine project scope: ALREADY_MET\nDesign API and in-memory store: COMPLETE\nArchitect backend with Node.js: COMPLETE\nIntegrate in-memory store: ALREADY_MET\nWrite tests for backend: ALREADY_MET\nVerify backend functionality: COMPLETE\nDocument API and setup: ALREADY_MET\nEnsure security measures: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nDismiss",
-  "runSeconds": 73,
+  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nSet up project directory (Scaffold (DB, backend, auth, frontend))\nDefine product requirements (Product (contract); after scaffold)\nArchitect the application (Architecture; after product)\nDesign the database schema (UI / design system; after architect)\nIntegrate in-memory store (Integrations; after design)\nWrite tests for the API (Testing; after architect)\nCreate documentation (Documentation; after product)\nVerify the HTML page (Verify (build, run, observe); after architect)\n4 proposed steps were discarded: integration: duplicate id; test: duplicate id; verify: duplicate id; docs: duplicate id\nRun this plan\nDismiss",
+  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nSet up project directory (Scaffold (DB, backend, auth, frontend))\nDefine product requirements (Product (contract); after scaffold)\nArchitect the application (Architecture; after product)\nDesign the database schema (UI / design system; after architect)\nIntegrate in-memory store (Integrations; after design)\nWrite tests for the API (Testing; after architect)\nCreate documentation (Documentation; after product)\nVerify the HTML page (Verify (build, run, observe); after architect)\n4 proposed steps were discarded: integration: duplicate id; test: duplicate id; verify: duplicate id; docs: duplicate id\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nSet up project directory: COMPLETE\nDefine product requirements: ALREADY_MET\nArchitect the application: COMPLETE\nDesign the database schema: COMPLETE\nIntegrate in-memory store: ALREADY_MET\nWrite tests for the API: ALREADY_MET\nCreate documentation: ALREADY_MET\nVerify the HTML page: COMPLETE\nDefinition-of-Done: 14 of 14 checks met\nNotes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-05AXXZ\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-05AXXZ\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind\nDismiss",
+  "runSeconds": 72,
   "dod": {
     "criteria": {
       "implementationExists": true,
@@ -127,15 +185,15 @@
     ".sovereign/dependency-intel.json:899",
     ".sovereign/dependency-report.md:310",
     ".sovereign/design-findings.json:132",
-    ".sovereign/diagnostics/console-2026-11-10T06-04-42-803Z.json:559",
-    ".sovereign/diagnostics/console-2026-11-10T06-05-13-971Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T09-16-01-885Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T09-16-33-238Z.json:559",
     ".sovereign/diagrams/component.mmd:12544",
     ".sovereign/diagrams/dataflow.mmd:106",
     ".sovereign/diagrams/system-context.mmd:471",
     ".sovereign/documentation-index.json:629",
     ".sovereign/documentation-report.md:374",
     ".sovereign/evidence-ledger.json:4698",
-    ".sovereign/execution-evidence.json:3763",
+    ".sovereign/execution-evidence.json:3762",
     ".sovereign/feasibility.json:1521",
     ".sovereign/feature-graph.json:1256",
     ".sovereign/feature-graph.md:458",
@@ -146,7 +204,7 @@
     ".sovereign/license-report.json:470",
     ".sovereign/localization-findings.json:328",
     ".sovereign/localization-report.md:203",
-    ".sovereign/orchestrator-run.json:4216",
+    ".sovereign/orchestrator-run.json:4057",
     ".sovereign/otel-evidence.json:600",
     ".sovereign/packaging-evidence.json:261",
     ".sovereign/perf-findings.json:206",
@@ -228,7 +286,7 @@
     "delivery/evidence/design-findings.json:132",
     "delivery/evidence/documentation-index.json:629",
     "delivery/evidence/evidence-ledger.json:4698",
-    "delivery/evidence/execution-evidence.json:3763",
+    "delivery/evidence/execution-evidence.json:3762",
     "delivery/evidence/feasibility.json:1521",
     "delivery/evidence/feature-graph.json:1256",
     "delivery/evidence/interaction-inventory.json:4587",
@@ -328,7 +386,7 @@
   "independentJudge": {
     "ran": true,
     "status": 0,
-    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (59.8095ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":1,\"p95\":4,\"p99\":5,\"heapStartBytes\":6249432,\"heapEndBytes\":14036992,\"heapGrowthBytes\":7787560,\"heapSlopeBytesPerSample\":546904}\n✔ perf: p95 latency + no runaway memory over a load burst (572.2928ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2609.1411\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
+    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (59.2058ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":2,\"p95\":4,\"p99\":6,\"heapStartBytes\":6249096,\"heapEndBytes\":14063680,\"heapGrowthBytes\":7814584,\"heapSlopeBytesPerSample\":555252}\n✔ perf: p95 latency + no runaway memory over a load burst (564.6402ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2538.0865\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
   },
   "statuses": [
     "COMPLETE",
@@ -337,8 +395,52 @@
     "COMPLETE",
     "ALREADY_MET",
     "ALREADY_MET",
-    "COMPLETE",
     "ALREADY_MET",
-    "ALREADY_MET"
+    "COMPLETE"
+  ],
+  "memoryPanel": "Notes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-05AXXZ\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-05AXXZ\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind",
+  "certificateVerified": true,
+  "certificateStatus": "**SOVEREIGN VERIFIED**",
+  "pendingNotes": [
+    {
+      "id": "mem-375b8ece8754af40",
+      "text": "Builder result for \"cs-ws-s2-05AXXZ\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).",
+      "trust": "external",
+      "status": "pending"
+    },
+    {
+      "id": "mem-08db4c8fbe3cbce2",
+      "text": "Stack that verified for \"cs-ws-s2-05AXXZ\": frontend vanilla, backend node, storage postgres, without sign-in.",
+      "trust": "external",
+      "status": "pending"
+    },
+    {
+      "id": "mem-17a7caced3198f3e",
+      "text": "To verify \"cs-ws-s2-05AXXZ\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).",
+      "trust": "external",
+      "status": "pending"
+    }
+  ],
+  "memoryAudit": [
+    {
+      "t": "2026-11-10T09:16:43.661Z",
+      "kind": "memory",
+      "outcome": "done",
+      "ms": 34,
+      "sha256": "17a390e303edc6affb16ee04c873c12d8ace454566b9844b2c2ad9d65cb1c987",
+      "items": 3,
+      "proposed": 3,
+      "duplicates": 0
+    },
+    {
+      "t": "2026-11-10T09:16:44.160Z",
+      "kind": "note",
+      "decision": "approve"
+    },
+    {
+      "t": "2026-11-10T09:16:44.195Z",
+      "kind": "note",
+      "decision": "reject"
+    }
   ]
 }

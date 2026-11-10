@@ -833,6 +833,7 @@ function registerIpc() {
         const tail = '\n\nThis uses a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. Whether a build is verified is still decided by the checks, never by the agent.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
         const texts = {
           mindBrief: { title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?', detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)". The notes are advice only.' + tail },
+          mindMemory: { title: 'Memory write-back', message: 'Let the app offer SovereignMind notes from verified builds?', detail: 'After a build that the app\'s own checks mark SOVEREIGN VERIFIED, the app can offer SovereignMind a few short notes (what was built, which stack verified, how to verify again). The notes are written by the app from its check results, not by a model. They wait as "pending" in SovereignMind and are never used until you approve them there. Nothing is sent without your click.' + tail },
           mindPlan: { title: 'Plan proposal', message: 'Let SovereignMind propose a task plan?', detail: 'The app sends the same short summary (secrets and key files left out) and SovereignMind proposes a list of build steps. The app keeps only steps that name one of its own built-in specialists, in a fixed format, and shows the rest as discarded with reasons. Nothing runs until you click "Run this plan"; running it uses the builder\'s normal specialists and checks, and those steps can write files in the current project.' + tail }
         };
         const tx = texts[flag];
@@ -844,6 +845,23 @@ function registerIpc() {
   });
   ipcMain.handle('builder:brief', async (_e, input) => { try { return ok(await builder.brief(input)); } catch (e) { return fail(e); } });
   ipcMain.handle('builder:plan', async (_e, input) => { try { return ok(await builder.plan(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:remember', async (_e, input) => { try { return ok(await builder.remember(input)); } catch (e) { return fail(e); } });
+  // The builder's waiting notes, and the person's decision on each. Only notes with origin app_evidence can be listed or decided here, and APPROVING needs a native confirmation that shows the exact text.
+  ipcMain.handle('builder:notes', async () => { try { if (store.get('sovereignAgentsEnabled') !== true) return ok({ notes: [] }); return ok({ notes: await sovereign.builderNotes('sovereignmind') }); } catch (e) { return ok({ notes: [], unavailable: true }); } });
+  ipcMain.handle('builder:decideNote', async (_e, id, decision) => {
+    try {
+      if (decision !== 'approve' && decision !== 'reject') throw new Error('unknown decision');
+      const note = (await sovereign.builderNotes('sovereignmind')).find((n) => n.id === id);
+      if (!note) throw new Error('That note is not waiting for approval.');
+      if (decision === 'approve') {
+        const yes = await sovConfirm({ yes: 'Approve note', title: 'Approve a note', message: 'Let SovereignMind use this note?', detail: note.text + '\n\nThis note was written by the app from its own check results. Once approved, SovereignMind may recall it when it answers. It is treated as a record, never as an instruction, and you can delete it later.' });
+        if (!yes) return ok({ cancelled: true, notes: await sovereign.builderNotes('sovereignmind') });
+      }
+      await sovereign.decideBuilderNote('sovereignmind', id, decision);
+      builder.record({ kind: 'note', decision });
+      return ok({ decision, notes: await sovereign.builderNotes('sovereignmind') });
+    } catch (e) { return fail(e); }
+  });
   ipcMain.handle('builder:audit', async () => { try { return ok({ rows: builder.audit(50) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {

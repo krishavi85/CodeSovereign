@@ -8,7 +8,7 @@
    Engine.Orchestrator, and the result shown is what its own checks report. */
 (function () {
   'use strict';
-  var st = { loaded: false, flags: { mindBrief: false, mindPlan: false }, agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null,
+  var st = { loaded: false, flags: { mindBrief: false, mindPlan: false, mindMemory: false }, mem: null, memBusy: false, memResult: null, notes: [], noteBusy: '', noteMsg: '', agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null,
     plan: null, planBusy: false, planError: '', planT0: 0, planTick: null, planRun: null, planRunning: false, planRequest: '' };
 
   function api() { return window.desktop && window.desktop.builder ? window.desktop.builder : null; }
@@ -17,7 +17,28 @@
 
   function refresh() {
     var a = api(); if (!a) return Promise.resolve();
-    return a.flags().then(function (r) { if (r && r.ok) { st.flags = r.flags || st.flags; st.agentsEnabled = r.agentsEnabled === true; } st.loaded = true; }, function () { st.loaded = true; });
+    return a.flags().then(function (r) { if (r && r.ok) { st.flags = r.flags || st.flags; st.agentsEnabled = r.agentsEnabled === true; } st.loaded = true; }, function () { st.loaded = true; }).then(loadNotes);
+  }
+  function loadNotes() {
+    var a = api(); if (!a || !a.notes) return Promise.resolve();
+    return a.notes().then(function (r) { st.notes = r && r.ok && Array.isArray(r.notes) ? r.notes.slice(0, 30) : []; }, function () { st.notes = []; });
+  }
+  // Approve (the main process shows a native confirmation with the exact text) or reject one of the builder's waiting notes.
+  function decideNote(id, decision) {
+    var a = api(); if (!a || !a.decideNote || st.noteBusy) return;
+    st.noteBusy = id; st.noteMsg = ''; paintSettings();
+    a.decideNote(id, decision).then(function (r) {
+      st.noteBusy = '';
+      if (r && r.ok) { st.notes = Array.isArray(r.notes) ? r.notes.slice(0, 30) : st.notes; st.noteMsg = r.cancelled ? 'Not approved.' : (decision === 'approve' ? 'Approved. SovereignMind can now recall that note.' : 'Rejected.'); }
+      else st.noteMsg = (r && r.error) || 'The note was not changed.';
+      paintSettings();
+    }, function () { st.noteBusy = ''; st.noteMsg = 'The note was not changed.'; paintSettings(); });
+  }
+  function notesListHtml() {
+    if (!st.notes.length && !st.noteMsg) return '';
+    return '<div class="bld-sec"><div class="bld-sec-h">Notes waiting for your approval</div>' + (st.notes.length ? '<div class="bld-desc">Written by the app from its check results. Nothing here is used by SovereignMind until you approve it.</div><ul>' + st.notes.map(function (n) {
+      return '<li>' + esc(n.text) + ' <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="approve"' + (st.noteBusy ? ' disabled' : '') + '>Approve</button> <button type="button" class="bld-btn" data-note="' + esc(n.id) + '" data-decision="reject"' + (st.noteBusy ? ' disabled' : '') + '>Reject</button></li>';
+    }).join('') + '</ul>' : '') + (st.noteMsg ? '<div class="bld-desc" role="status">' + esc(st.noteMsg) + '</div>' : '') + '</div>';
   }
 
   /* ---------------- project summary (the main process redacts and caps it again before anything is sent) ---------------- */
@@ -39,12 +60,14 @@
   /* ---------------- Settings card ---------------- */
   function settingsHtml() {
     if (!api()) return '';
-    var on = st.flags.mindBrief === true, onPlan = st.flags.mindPlan === true;
+    var on = st.flags.mindBrief === true, onPlan = st.flags.mindPlan === true, onMem = st.flags.mindMemory === true;
     var why = !st.agentsEnabled ? '<div class="bld-desc">Turn on the Sovereign agents above first.</div>' : '';
     return '<div id="bldHost"><div class="card bld-card"><h3 class="cs-h3">Builder integration (experimental)</h3>' +
       '<div class="bld-desc">Optional helpers that let SovereignMind advise the app builder. Everything here is off by default. The helpers give advice only: whether a build is verified is still decided by the checks, never by what an agent says.</div>' +
       '<label class="bld-toggle"><input type="checkbox" id="bldBrief"' + (on ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !on) ? ' disabled' : '') + '> <span><b>Planner brief</b> &mdash; before you generate an app, SovereignMind suggests questions, risks and an outline.</span></label>' + why +
       '<label class="bld-toggle"><input type="checkbox" id="bldPlanSw"' + (onPlan ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !onPlan) ? ' disabled' : '') + '> <span><b>Plan proposal</b> &mdash; SovereignMind proposes a list of build steps. Only steps for the builder\'s own specialists are kept, and nothing runs until you click Run.</span></label>' +
+      '<label class="bld-toggle"><input type="checkbox" id="bldMemSw"' + (onMem ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !onMem) ? ' disabled' : '') + '> <span><b>Memory write-back</b> &mdash; after a verified build you can offer SovereignMind a few notes written by the app from its check results. They wait for your approval in SovereignMind; nothing is used before that.</span></label>' +
+      notesListHtml() +
       '<div class="bld-desc">What is sent: your request, project file names, dependency names and the README, with secrets and key files left out. It goes only to SovereignMind on this computer, over a separate read-only channel that cannot write files, run commands or approve anything. Each request is logged (time, sizes, a fingerprint; never the text).</div>' +
       (st.error ? '<div class="bld-err">' + esc(st.error) + '</div>' : '') +
       '</div></div>';
@@ -67,7 +90,11 @@
       }, function () { st.busy = ''; st.error = 'The setting was not changed.'; paintSettings(); });
     };
   }
-  function bindSettings() { bindFlag('bldBrief', 'mindBrief'); bindFlag('bldPlanSw', 'mindPlan'); }
+  function bindSettings() {
+    bindFlag('bldBrief', 'mindBrief'); bindFlag('bldPlanSw', 'mindPlan'); bindFlag('bldMemSw', 'mindMemory');
+    var h = $('bldHost'); if (!h || !h.querySelectorAll) return;
+    Array.prototype.forEach.call(h.querySelectorAll('button[data-note]'), function (b) { b.onclick = function () { decideNote(b.getAttribute('data-note'), b.getAttribute('data-decision')); }; });
+  }
 
   /* ---------------- Welcome: planner notes ---------------- */
   function listHtml(title, items) {
@@ -151,7 +178,7 @@
         (p.dropped && p.dropped.length ? '<div class="bld-desc">' + p.dropped.length + ' proposed step' + (p.dropped.length === 1 ? ' was' : 's were') + ' discarded: ' + esc(p.dropped.slice(0, 5).map(function (d) { return (d.id ? d.id + ': ' : '') + d.reason; }).join('; ')) + (p.dropped.length > 5 ? '; &hellip;' : '') + '</div>' : '') +
         (p.ignored && p.ignored.length ? '<div class="bld-desc">Ignored extra fields: ' + esc(p.ignored.join(', ')) + '</div>' : '');
       if (st.planRunning) body += '<div class="bld-desc" role="status">Running the plan&hellip;</div>';
-      else if (st.planRun) body += runHtml(st.planRun);
+      else if (st.planRun) body += runHtml(st.planRun) + memHtml();
       body += '<div class="bld-actions">' + (st.planRun || st.planRunning ? '' : '<button type="button" class="bld-btn" id="bldPlanRun">Run this plan</button>') + '<button type="button" class="bld-btn" id="bldPlanDismiss"' + (st.planRunning ? ' disabled' : '') + '>Dismiss</button></div>';
     }
     return '<div id="bldPlan" class="bld-panel" aria-live="polite">' + body + '</div>';
@@ -160,6 +187,41 @@
     if (r.error) return '<div class="bld-err">The run stopped: ' + esc(r.error) + '</div>';
     return '<div class="bld-sec">' + (r.contract ? '<div class="bld-desc">Contract derived from your request: ' + (r.contract.entities.length ? esc(r.contract.entities.join(', ')) : 'no entities') + '; ' + r.contract.requirements + ' requirements. The checks below measure this contract.</div>' : '') + '<div class="bld-sec-h">Result, as reported by the builder\'s own checks</div><ul>' + r.tasks.map(function (t) { return '<li>' + esc(t.name) + ': <b>' + esc(t.status) + '</b></li>'; }).join('') + '</ul>' +
       (r.dod ? '<div class="bld-desc">Definition-of-Done: ' + esc(r.dod) + '</div>' : '') + '</div>';
+  }
+  /* ---------------- S3: offer notes from a verified run ---------------- */
+  // Evidence is read from the builder's OWN records of this run (Definition-of-Done and the release certificate, both written after t0). No model text is used.
+  function memEvidence(t0, spec, contract) {
+    try {
+      var d = Engine.DoD && Engine.DoD.load();
+      if (!d || d.PASS !== true || d.partial === true || !(d.generatedAt >= t0)) return null;
+      var cert = (Engine.Sovereign && Engine.Sovereign.read('release-certificate.md')) || '';
+      if (!/\*\*SOVEREIGN VERIFIED\*\*/.test(cert)) return null;
+      var gen = /_Generated ([^_]+)_/.exec(cert);
+      if (!gen || !(Date.parse(gen[1]) >= t0 - 1000)) return null;                  // a certificate left by an earlier run does not count
+      var ks = Object.keys(d.criteria || {}), stk = (contract && contract.supportedStack) || {};
+      return { verified: true, project: summary().project,
+        entities: ((spec && spec.entities) || []).map(function (e) { return String(e.name); }),
+        stack: { frontend: stk.frontend || 'vanilla', backend: stk.backend === 'python' ? 'python' : 'node', storage: (contract && contract.storage && contract.storage.choice) || 'json', auth: stk.auth !== false },
+        criteriaMet: ks.filter(function (k) { return d.criteria[k] === true; }).length, criteriaTotal: ks.length,
+        assertions: d.detail && typeof d.detail.assertions === 'number' ? d.detail.assertions : 0 };
+    } catch (_) { return null; }
+  }
+  function memHtml() {
+    if (!api() || st.flags.mindMemory !== true) return '';
+    var M = window.BuilderMemory, b = st.mem && M ? M.build(st.mem) : null;
+    if (!b || !b.ok) return '<div id="bldMem" class="bld-sec"><div class="bld-desc">Memory write-back: this run is not SOVEREIGN VERIFIED, so there is nothing to offer SovereignMind.</div></div>';
+    var res = st.memResult, body;
+    if (st.memBusy) body = '<div class="bld-desc" role="status">Sending&hellip;</div>';
+    else if (res && res.ok) body = '<div class="bld-desc" role="status">' + res.proposed + ' note' + (res.proposed === 1 ? '' : 's') + ' offered' + (res.duplicates ? ' (' + res.duplicates + ' already existed)' : '') + '. They are pending: approve or reject them under Settings, Builder integration. Nothing is used before you approve.</div>';
+    else body = (res && res.error ? '<div class="bld-err">' + esc(res.error) + '</div>' : '') + '<div class="bld-actions"><button type="button" class="bld-btn" id="bldMemSend">Offer these to SovereignMind</button></div>';
+    return '<div id="bldMem" class="bld-sec"><div class="bld-sec-h">Notes from this verified run</div><div class="bld-desc">Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.</div><ul>' +
+      b.items.map(function (i) { return '<li>' + esc(i.text) + '</li>'; }).join('') + '</ul>' + body + '</div>';
+  }
+  function sendMem() {
+    if (st.memBusy || !st.mem || !api() || !api().remember || (st.memResult && st.memResult.ok)) return;
+    st.memBusy = true; st.memResult = null; paintPlan();
+    api().remember({ evidence: st.mem }).then(function (r) { st.memBusy = false; st.memResult = r && r.ok ? r : { ok: false, error: (r && r.error) || 'The notes were not sent.' }; paintPlan(); loadNotes().then(function () { paintSettings(); }); },
+      function () { st.memBusy = false; st.memResult = { ok: false, error: 'The notes were not sent.' }; paintPlan(); });
   }
   function paintPlan() {
     var n = $('bldPlan'), html = planHtml();
@@ -172,6 +234,7 @@
     var sk = $('bldPlanSkip'); if (sk) sk.onclick = function () { st.planBusy = false; st.plan = null; st.planError = ''; clearPlanTick(); paintPlan(); };
     var dm = $('bldPlanDismiss'); if (dm) dm.onclick = function () { st.plan = null; st.planRun = null; st.planError = ''; paintPlan(); };
     var rn = $('bldPlanRun'); if (rn) rn.onclick = runPlan;
+    var ms = $('bldMemSend'); if (ms) ms.onclick = sendMem;
   }
   function clearPlanTick() { if (st.planTick) { clearInterval(st.planTick); st.planTick = null; } }
   function proposePlan() {
@@ -205,7 +268,8 @@
     if (!(window.Engine && Engine.Orchestrator && Engine.Orchestrator.run)) { st.planRun = { error: 'The builder is not available on this page.' }; paintPlan(); return; }
     st.planRunning = true; st.planRun = null; paintPlan();
     var tasks = v.tasks.map(function (t) { return { id: t.id, name: t.name, agent: t.agent, dependsOn: t.dependsOn.slice() }; });
-    var done = function (res) { st.planRunning = false; st.planRun = res; paintPlan(); };
+    var t0 = Date.now(), contractRef = null, specRef = null;
+    var done = function (res) { st.planRunning = false; st.planRun = res; st.mem = null; st.memResult = null; if (!res.error && st.flags.mindMemory === true) st.mem = memEvidence(t0, specRef, contractRef); paintPlan(); };
     // The checks must measure the app that was ASKED for. Derive the Product Contract from the typed request first (the same deterministic step the normal Generate path starts with);
     // it is stored, so the builder's gates read it, and its scaffold spec is handed to the specialists. If the request cannot be turned into a buildable contract, nothing runs:
     // running anyway would build the builder's default app and report its checks as if they were about this request.
@@ -216,7 +280,7 @@
       Promise.resolve(C.deriveFromPrompt(st.planRequest, { useLLM: false })).then(function (c) {
         var ents = (c && c.entities) || [];
         if (!c || c.verdict !== 'buildable' || (c.target || 'web') !== 'web' || !ents.length) throw new Error('The builder could not derive a buildable contract from this request' + (c && c.verdict ? ' (verdict: ' + c.verdict + ')' : '') + ', so nothing was run. Describe the app with its main things (for example notes, tags) and try again.');
-        contract = c; spec = SC.specFromContract(c);
+        contract = c; spec = SC.specFromContract(c); contractRef = c; specRef = spec;
         return Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest, spec: spec, contract: contract } });
       }).then(function (rec) {
         var out = { contract: { entities: ((contract && contract.entities) || []).map(function (e) { return String(e.name); }).slice(0, 8), requirements: ((contract && contract.requirements) || []).length }, tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
@@ -282,5 +346,5 @@
   }
   install();
 
-  if (window.__SOV_TEST) window.__bldTest = { st: st, summary: summary, notesHtml: notesHtml, planHtml: planHtml, proposePlan: proposePlan, runPlan: runPlan, settingsHtml: settingsHtml, run: run, keep: keep, refresh: refresh };
+  if (window.__SOV_TEST) window.__bldTest = { st: st, summary: summary, notesHtml: notesHtml, planHtml: planHtml, proposePlan: proposePlan, runPlan: runPlan, settingsHtml: settingsHtml, run: run, keep: keep, refresh: refresh, sendMem: sendMem, memHtml: memHtml, decideNote: decideNote, notesListHtml: notesListHtml, loadNotes: loadNotes };
 })();
