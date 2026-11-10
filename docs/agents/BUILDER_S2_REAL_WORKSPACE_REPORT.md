@@ -73,3 +73,22 @@ Make the request reach the contract: on "Run this plan", derive the contract fro
 - The generated `test/api.test.js` has no tag-specific test, so "tests pass" says nothing about tags working end to end; the checks measure the contract's generic requirements per entity.
 - "recipe" in "a recipe app with labels" is still missed (singular noun before "app"); only plural nouns after "with" are added.
 - The rules are heuristics on English text. A request phrased differently ("notes you can tag") will still miss tags.
+
+---
+
+## Update 3: the generated project's tests now cover every entity (tags included)
+
+**Gap.** The scaffold's generated tests (`test/db.test.js`, `test/api.test.js`) exercised only the first entity, so in a notes-and-tags project "tests pass" said nothing about tags.
+
+**Change** (`dist/engine.scaffold.js`, `tests()`): when a project has two or more domain entities, two more test files are generated, in dependency order (a referenced entity is created before the one that references it):
+- `test/entities.test.js`: every entity rejects an empty create (when it has a required field) and stores a valid row; for each reference to another entity, a row pointing at a missing parent is rejected, and, where the reference cascades, deleting the parent removes the children.
+- `test/entities-api.test.js`: every entity can be created and listed through the HTTP API (with sign-in when the project has it).
+Single-entity projects get no new files.
+
+**Proof the new tests have teeth** (`test/scaffold-entity-tests.test.js`, 15 checks): a notes-and-tags project is generated with and without sign-in, written to a temp folder, and its own `node --test` run (exit 0). The data layer is then broken three ways, and the generated tests must fail each time: references no longer checked; deleting a note leaves its tags; the server stops routing `/api/tags`. A demo-spec case (the builder's own project/task app, with owner references) is included.
+
+**Bug found by the wider acceptance runs, and fixed.** My first version referenced an undefined owner variable in the relation tests when an entity had an owner reference. The notes-and-tags tests passed, but the full suite and `acceptance:build` (21/26) failed on the demo project. Fixed, and the demo-spec case now guards it.
+
+**Results.** Full suite **5359 passed, 0 failed**; `acceptance:build` **26/26**; closed-loop `acceptance` **39/39**; real-workspace run **12/12** (tables `notes`, `tags`; contract "note, tag; 9 requirements"; builder 14 of 14). The workspace's own `npm test` now runs 6 tests, including "every entity (note, tag) validates and stores", "tag.noteId must point at an existing note, and is removed with it" and "api: every entity (note, tag) can be created and listed", all passing.
+
+**Limits.** These tests check storage, references, cascade and routing per entity; they do not test any behaviour specific to what a note or tag *means* (for example filtering notes by tag), because the contract does not describe such behaviour. Python-backend projects still get only the accessibility test. Only the Node stack was run.

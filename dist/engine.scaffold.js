@@ -290,6 +290,67 @@
       "  await new Promise((r) => server.close(r));\n" +
       "  await db.reset();\n});\n";
 
+    // ---- every domain entity, and the relations between them (the checks above only exercise the first entity) ----
+    // Domain entities in dependency order (a referenced entity is created before the one that references it), so a child row always has a parent with id 1.
+    var domain = s.entities.filter(function (e) { return ['user', 'session', 'job'].indexOf(e.name) < 0; });
+    var ordered = [], placed = {};
+    for (var pass = 0; pass < domain.length + 1 && ordered.length < domain.length; pass++) {
+      domain.forEach(function (e) {
+        if (placed[e.name]) return;
+        var needs = e.fields.filter(function (fl) { return fl.type === 'ref' && fl.ref !== 'user' && fl.ref !== e.name && domain.some(function (d) { return d.name === fl.ref; }); });
+        if (needs.every(function (fl) { return placed[fl.ref]; })) { placed[e.name] = 1; ordered.push(e); }
+      });
+    }
+    if (ordered.length === domain.length && domain.length > 1) {
+      var owner = s.auth ? 'u.id' : '1';
+      var seed = "async function seed() {\n  await db.reset(); await db.migrate();\n" +
+        (s.auth ? "  const u = await db.create('user', { email: 'a@b.co', passwordHash: 'scrypt$x$y', role: 'admin' });\n" : "") +
+        ordered.map(function (e) { return "  await db.create('" + e.name + "', " + sampleFor(e, owner) + ");\n"; }).join('') + "  return " + (s.auth ? "u" : "null") + ";\n}\n\n";
+      var rel = [];
+      ordered.forEach(function (c) {
+        c.fields.forEach(function (fl) {
+          if (fl.type !== 'ref' || fl.ref === 'user' || !placed[fl.ref]) return;
+          rel.push("test('data layer: " + c.name + "." + fl.name + " must point at an existing " + fl.ref + (fl.onDelete === 'cascade' ? ", and is removed with it" : "") + "', async () => {\n" +
+            (s.auth ? "  const u = await seed();\n" : "  await seed();\n") +
+            "  const bad = Object.assign(" + sampleFor(c, owner) + ", { " + fl.name + ": 999999 });\n" +
+            "  await assert.rejects(() => db.create('" + c.name + "', bad), /not found/);\n" +
+            (fl.onDelete === 'cascade'
+              ? "  assert.equal((await db.list('" + c.name + "', {})).total, 1);\n" +
+                "  await db.remove('" + fl.ref + "', 1);\n" +
+                "  assert.equal((await db.list('" + c.name + "', {})).total, 0, '" + c.name + " rows go with their " + fl.ref + " (ON DELETE CASCADE)');\n" : "") +
+            "  await db.reset();\n});\n");
+        });
+      });
+      out['test/entities.test.js'] =
+        head('entities') + "const db = require('../src/db');\n\n" + seed +
+        "test('data layer: every entity (" + ordered.map(function (e) { return e.name; }).join(', ') + ") validates and stores', async () => {\n" +
+        "  await seed();\n" +
+        ordered.map(function (e) {
+          var hasReq = e.fields.some(function (fl) { return fl.required && fl.type !== 'id'; });
+          return (hasReq ? "  await assert.rejects(() => db.create('" + e.name + "', {}), /required/);\n" : "") +
+            "  assert.equal((await db.list('" + e.name + "', {})).total, 1, '" + e.name + " is stored');\n";
+        }).join('') + "  await db.reset();\n});\n\n" + rel.join('\n');
+      out['test/entities-api.test.js'] =
+        head('entities-api') + "const db = require('../src/db');\nconst { server } = require('../server');\n\n" +
+        "test('api: every entity (" + ordered.map(function (e) { return e.name; }).join(', ') + ") can be created and listed', async () => {\n" +
+        "  await db.reset(); await db.migrate();\n" +
+        "  await new Promise((r) => server.listen(0, r));\n" +
+        "  const port = server.address().port;\n" +
+        "  const call = (p, o) => fetch('http://localhost:' + port + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));\n" +
+        (s.auth
+          ? "  const reg = await call('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'x@y.co', password: 'password123' }) });\n" +
+            "  const H = { 'content-type': 'application/json', authorization: 'Bearer ' + reg.j.token };\n"
+          : "  const H = { 'content-type': 'application/json' };\n") +
+        ordered.map(function (e) {
+          return "  { const cr = await call('/api/" + e.table + "', { method: 'POST', headers: H, body: JSON.stringify(" + sampleFor(e, s.auth ? 'reg.j.user.id' : '1') + ") });\n" +
+            "    assert.equal(cr.s, 201, '" + e.name + " create');\n" +
+            "    const li = await call('/api/" + e.table + "', { headers: H });\n" +
+            "    assert.equal(li.s, 200, '" + e.name + " list'); assert.equal(li.j.rows.length, 1, '" + e.name + " listed'); }\n";
+        }).join('') +
+        "  await new Promise((r) => server.close(r));\n" +
+        "  await db.reset();\n});\n";
+    }
+
     // ---- performance + memory-leak probe (blueprint §45-46) ----
     out['test/perf.test.js'] =
       head('perf') +
