@@ -195,6 +195,26 @@ contextBridge.exposeInMainWorld('desktop', {
     datasetVerify: (req) => invoke('modelstudio:datasetVerify', req)
   },
 
+  /* Sovereign Autonomous Learning Engine (experimental, off by default; SALE-1 = collector only). Plain requests; the main process validates them
+     and the page can neither approve a source (a native dialog does) nor name a file, program or header. */
+  learning: {
+    status: () => invoke('learning:status', {}),
+    setEnabled: (enabled) => invoke('learning:setEnabled', { enabled: enabled === true }),
+    schedule: () => invoke('learning:schedule', {}),
+    setSchedule: (req) => invoke('learning:setSchedule', req == null ? {} : req),
+    sources: () => invoke('learning:sources', {}),
+    proposeSource: (req) => invoke('learning:proposeSource', req),
+    approveSource: (req) => invoke('learning:approveSource', req),
+    setSourceState: (req) => invoke('learning:setSourceState', req),
+    setEgress: (req) => invoke('learning:setEgress', req),
+    startSync: (req) => invoke('learning:startSync', req == null ? {} : req),
+    retrySource: (req) => invoke('learning:retrySource', req),
+    cancelSync: (req) => invoke('learning:cancelSync', req),
+    jobs: () => invoke('learning:jobs', {}),
+    job: (req) => invoke('learning:job', req),
+    documents: (req) => invoke('learning:documents', req == null ? {} : req)
+  },
+
   hermes: {
     getStatus: (key) => invoke('hermes:status', key),
     install: () => invoke('hermes:install'),

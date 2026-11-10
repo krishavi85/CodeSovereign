@@ -317,11 +317,112 @@ ALTER TABLE job_attempts ADD COLUMN program_sha256 TEXT;
 CREATE TRIGGER jobs_spec_fixed BEFORE UPDATE OF config_json, output_rel, adapter ON training_jobs BEGIN SELECT RAISE(ABORT, 'the approved specification of a job is fixed'); END;
 `;
 
+// SALE-1: source registry, collector results, quarantined documents. NOTE: numbered 5 on this branch; whichever of Dual-Brain DB-1 / SALE lands
+// second renumbers its migration (migrations are applied in version order and checksummed).
+const M5_SALE_COLLECTOR = `
+CREATE TABLE learning_sources (
+  source_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  topic TEXT NOT NULL CHECK (topic IN ('web_mobile_frameworks','backend_databases','security_updates','ai_models_coding_agents','software_engineering','ai_research')),
+  kind TEXT NOT NULL CHECK (kind IN ('feed','page')),
+  host TEXT NOT NULL,
+  urls_json TEXT NOT NULL,
+  url_prefix TEXT NOT NULL,
+  license_id TEXT NOT NULL,
+  license_terms_url TEXT NOT NULL,
+  permissions_json TEXT NOT NULL,
+  limits_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','approved','paused','revoked')),
+  params_hash TEXT NOT NULL,
+  proposed_at TEXT NOT NULL,
+  approved_at TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE learning_settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE fetch_jobs (
+  job_id TEXT PRIMARY KEY,
+  trigger_kind TEXT NOT NULL CHECK (trigger_kind IN ('scheduled','catch_up','manual','retry')),
+  scheduled_for TEXT,
+  scope_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL CHECK (status IN ('queued','running','completed','partial','failed','cancelled','refused')),
+  refusal_code TEXT,
+  started_at TEXT,
+  ended_at TEXT,
+  stats_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX idx_fetch_jobs_slot ON fetch_jobs(scheduled_for) WHERE scheduled_for IS NOT NULL AND trigger_kind IN ('scheduled','catch_up');
+CREATE TABLE fetch_results (
+  result_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT NOT NULL REFERENCES fetch_jobs(job_id),
+  source_id TEXT NOT NULL REFERENCES learning_sources(source_id),
+  url TEXT NOT NULL,
+  final_url TEXT,
+  outcome TEXT NOT NULL,
+  code TEXT,
+  http_status INTEGER,
+  etag TEXT,
+  last_modified TEXT,
+  content_type TEXT,
+  bytes INTEGER,
+  content_sha256 TEXT,
+  document_id TEXT,
+  fetched_at TEXT NOT NULL
+);
+CREATE INDEX idx_fetch_results_job ON fetch_results(job_id);
+CREATE TABLE source_url_state (
+  source_id TEXT NOT NULL REFERENCES learning_sources(source_id),
+  url TEXT NOT NULL,
+  etag TEXT,
+  last_modified TEXT,
+  last_sha256 TEXT,
+  last_fetched_at TEXT,
+  next_allowed_at TEXT,
+  PRIMARY KEY (source_id, url)
+);
+CREATE TABLE documents (
+  document_id TEXT PRIMARY KEY,
+  source_id TEXT NOT NULL REFERENCES learning_sources(source_id),
+  topic TEXT NOT NULL,
+  canonical_url TEXT NOT NULL,
+  content_sha256 TEXT NOT NULL,
+  content_type TEXT,
+  bytes INTEGER NOT NULL,
+  artifact_rel TEXT NOT NULL,
+  published_at TEXT,
+  retrieved_at TEXT NOT NULL,
+  license_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('QUARANTINED','PENDING','ACCEPTED','REJECTED','SUPERSEDED')),
+  UNIQUE (source_id, canonical_url, content_sha256)
+);
+CREATE TABLE learning_events (
+  event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  job_id TEXT,
+  source_id TEXT,
+  kind TEXT NOT NULL,
+  detail_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX idx_learning_events_job ON learning_events(job_id, event_id);
+CREATE TRIGGER learning_events_no_update BEFORE UPDATE ON learning_events BEGIN SELECT RAISE(ABORT, 'learning events are append-only'); END;
+CREATE TRIGGER learning_events_no_delete BEFORE DELETE ON learning_events BEGIN SELECT RAISE(ABORT, 'learning events are append-only'); END;
+-- SALE-1 collects only. Nothing it downloads is trusted: every document is born QUARANTINED and cannot become ACCEPTED (that needs the SALE-2 validation pipeline).
+CREATE TRIGGER documents_born_quarantined BEFORE INSERT ON documents WHEN NEW.status != 'QUARANTINED' BEGIN SELECT RAISE(ABORT, 'a fetched document starts quarantined'); END;
+CREATE TRIGGER documents_not_accepted_yet BEFORE UPDATE OF status ON documents WHEN NEW.status = 'ACCEPTED' BEGIN SELECT RAISE(ABORT, 'acceptance needs the validation pipeline (not part of this build)'); END;
+CREATE TRIGGER documents_content_fixed BEFORE UPDATE OF content_sha256, canonical_url, artifact_rel, source_id ON documents BEGIN SELECT RAISE(ABORT, 'a document record is immutable'); END;
+CREATE TRIGGER documents_no_delete BEFORE DELETE ON documents BEGIN SELECT RAISE(ABORT, 'documents are kept for audit'); END;
+-- training is never granted to an internet source in this build, whatever a caller writes
+CREATE TRIGGER sources_no_training_ins BEFORE INSERT ON learning_sources WHEN json_extract(NEW.permissions_json, '$.train') IS NOT 0 AND json_extract(NEW.permissions_json, '$.train') IS NOT 'false' BEGIN SELECT RAISE(ABORT, 'train must be false'); END;
+CREATE TRIGGER sources_no_execute_ins BEFORE INSERT ON learning_sources WHEN json_type(NEW.permissions_json, '$.execute') IS NOT NULL BEGIN SELECT RAISE(ABORT, 'execute is never a source permission'); END;
+CREATE TRIGGER sources_params_fixed BEFORE UPDATE OF host, urls_json, url_prefix, license_id, license_terms_url, permissions_json, limits_json, params_hash, topic, kind ON learning_sources BEGIN SELECT RAISE(ABORT, 'a source is approved for exact parameters; propose a new one to change them'); END;
+`;
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
   { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
   { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL },
-  { version: 4, name: 'authorization_evidence', sql: M4_AUTHORIZATION_EVIDENCE }
+  { version: 4, name: 'authorization_evidence', sql: M4_AUTHORIZATION_EVIDENCE },
+  { version: 5, name: 'sale_collector', sql: M5_SALE_COLLECTOR }
 ];
 
 module.exports = { MIGRATIONS };

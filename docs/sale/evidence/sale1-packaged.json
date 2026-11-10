@@ -1,0 +1,133 @@
+{
+ "checks": [
+  {
+   "name": "the learning bridge exists with exactly the 15 methods and none that spawns, downloads or writes",
+   "pass": true,
+   "detail": [
+    "approveSource",
+    "cancelSync",
+    "documents",
+    "job",
+    "jobs",
+    "proposeSource",
+    "retrySource",
+    "schedule",
+    "setEgress",
+    "setEnabled",
+    "setSchedule",
+    "setSourceState",
+    "sources",
+    "startSync",
+    "status"
+   ]
+  },
+  {
+   "name": "default: OFF, and every operation except status/setEnabled refuses",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "enabled": false,
+    "phase": "SALE-1: source registry + collector (collects only: nothing is indexed, embedded, summarised or shown to any agent)",
+    "egress": {
+     "granted": false,
+     "at": null
+    },
+    "activeJob": null,
+    "documentsQuarantined": 0
+   }
+  },
+  {
+   "name": "turned on (collection only): egress NOT granted, no documents, phase says it only collects",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "enabled": true,
+    "phase": "SALE-1: source registry + collector (collects only: nothing is indexed, embedded, summarised or shown to any agent)",
+    "egress": {
+     "granted": false,
+     "at": null
+    },
+    "activeJob": null,
+    "documentsQuarantined": 0
+   }
+  },
+  {
+   "name": "unsafe proposals are refused in the packaged app (http, IP literals incl. NAT64, port, localhost, training, unknown license, execute)",
+   "pass": true,
+   "detail": {
+    "http": "BAD_REQUEST",
+    "loopback ip": "BAD_REQUEST",
+    "private ip": "BAD_REQUEST",
+    "NAT64 ip literal": "BAD_REQUEST",
+    "port 8443": "BAD_REQUEST",
+    "localhost": "BAD_REQUEST",
+    "train": "BAD_REQUEST",
+    "unknown license": "BAD_REQUEST",
+    "execute field": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "a valid https proposal is stored as \"proposed\" and nothing is fetched",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "proposalId": "lsrc_198c32da80c66120"
+   }
+  },
+  {
+   "name": "source approval dialog left untouched: denied by timeout (not approved), source still \"proposed\"",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "status": "proposed",
+    "outcome": "timeout"
+   }
+  },
+  {
+   "name": "egress dialog left untouched: denied by timeout, egress stays off",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "granted": false,
+    "outcome": "timeout"
+   }
+  },
+  {
+   "name": "a sync without egress approval is REFUSED (EGRESS_NOT_APPROVED); no network code ran",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "jobId": "fjob_199007547668d742",
+    "status": "refused",
+    "code": "EGRESS_NOT_APPROVED"
+   }
+  },
+  {
+   "name": "schedule: Sunday 09:00 America/Paramaribo = Sunday 12:00 UTC, auto fine-tune/deploy off",
+   "pass": true,
+   "detail": {
+    "next": "2026-11-15T12:00:00.000Z"
+   }
+  },
+  {
+   "name": "the page cannot enable training for automatic fine-tuning through the schedule",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "restart: the flag, the schedule, the proposal and the refused job all persist; egress still off",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the audit chain verifies and holds the proposal, the declined approvals, the refused job and the schedule change",
+   "pass": true,
+   "detail": {
+    "checked": 10
+   }
+  }
+ ],
+ "pass": true
+}

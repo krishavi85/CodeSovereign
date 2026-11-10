@@ -25,7 +25,7 @@ function summarize(scope, p) {
     case 'subprocess_execution': return 'Start ONE worker process for the "' + p.adapter + '" adapter. The program is fixed inside the application; it is not chosen by the page.';
     case 'resource_budget': return 'Allow up to ' + b.maxSteps + ' steps, ' + b.maxMinutes + ' minutes, ' + b.maxDiskMB + ' MB of disk and ' + b.maxRamGB + ' GB of memory; the job is stopped if it goes over.';
     case 'output_location': return 'Let the worker write results ONLY inside "' + p.outputRel + '" in the Model Studio folder.';
-    default: return scope;
+    default: return (p.summaries && p.summaries[scope]) || scope;
   }
 }
 

@@ -13,7 +13,7 @@ const K = require('../electron/lib/modelstudio/constants');
 const { validate } = require('../electron/lib/modelstudio/schema');
 
 const TABLES = ['base_models', 'datasets', 'dataset_sources', 'dataset_examples_index', 'experiments', 'training_jobs', 'job_attempts', 'checkpoints', 'metrics', 'evaluations', 'evaluation_cases', 'model_versions', 'deployments', 'approvals', 'audit_events'];
-const PR3_TABLES = ['job_logs', 'approval_decisions'];   // migration 3 (job control plane)
+const PR3_TABLES = ['job_logs', 'approval_decisions', 'documents', 'fetch_jobs', 'fetch_results', 'learning_events', 'learning_settings', 'learning_sources', 'source_url_state'];   // migration 3 (job control plane)
 
 module.exports = async function (t) {
   // ---------------- node:sqlite ----------------
@@ -26,7 +26,7 @@ module.exports = async function (t) {
     const file = path.join(dir, 'r.sqlite');
     const db = registry.open(file);
     const names = db.all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map((r) => r.name).sort();
-    t.deepEqual('every registry table the spec lists exists, plus job_logs and approval_decisions from the PR 3 / 3.1 migrations (and schema_migrations)', names, TABLES.concat(PR3_TABLES, 'schema_migrations').sort());
+    t.deepEqual('every registry table the spec lists exists, plus job_logs, approval_decisions (PR 3 / 3.1) and the SALE-1 collector tables (and schema_migrations)', names, TABLES.concat(PR3_TABLES, 'schema_migrations').sort());
     t.equal('schema version is the last migration', db.version(), MIGRATIONS[MIGRATIONS.length - 1].version);
     t.ok('migrations are versioned and ordered', MIGRATIONS.every((m, i) => m.version === i + 1) && MIGRATIONS.length >= 2);
     const blobCols = [];

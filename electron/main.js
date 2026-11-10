@@ -628,6 +628,16 @@ function registerIpc() {
     }
   });
   app.on('before-quit', () => { try { modelStudio.internal.abandonWorkers(); } catch (_) { /* nothing running */ } });
+  /* ---- Sovereign Autonomous Learning Engine, SALE-1 (experimental, OFF by default): source registry + collector + weekly schedule. It only COLLECTS:
+     documents stay quarantined; nothing is indexed or given to an agent. No network request is made until the user has approved both the egress switch
+     and a specific source (native dialogs, same fail-closed confirmation as Model Studio). Registered through the sender guard like every other channel. ---- */
+  const learning = require('./lib/learning').create({
+    modelStudio, timers: true,
+    flag: { get: () => store.get('learningEnabled') === true, set: (on) => store.set('learningEnabled', on === true) }
+  });
+  require('./lib/learning').ipc.register((channel, fn) => ipcMain.handle(channel, fn), learning);
+  app.on('before-quit', () => { try { learning.internal.abandon(); } catch (_) { /* nothing running */ } });
+  if (learning.enabled()) { try { learning.internal.startTimer(); learning.internal.tick(); } catch (e) { console.warn('[learning] start failed: ' + (e && e.message)); } }
   require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }
