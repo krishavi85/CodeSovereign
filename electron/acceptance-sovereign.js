@@ -300,9 +300,9 @@ async function builderAcceptance(h) {
   const SECRET = 'sk-live-ABCDEF0123456789abcdef0123456789';
   try {
     const keys = await call('Object.keys(' + B + ').sort()');
-    rec('builder: the preload exposes four builder calls (flags, setFlag, brief, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,flags,setFlag', keys.join(','));
+    rec('builder: the preload exposes five builder calls (flags, setFlag, brief, plan, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,flags,plan,setFlag', keys.join(','));
     const f0 = await call(B + '.flags()');
-    rec('builder: every flag is off on a fresh data folder, and there is no audit file', f0.ok && f0.flags.mindBrief === false && !fs.existsSync(auditFile));
+    rec('builder: every flag is off on a fresh data folder, and there is no audit file', f0.ok && f0.flags.mindBrief === false && f0.flags.mindPlan === false && !fs.existsSync(auditFile));
     const input = { project: 'Notes', request: 'Build a small notes app with tags. My key is ' + SECRET, context: { files: ['index.html', 'src/app.js', '.env', 'keys/id_rsa'], deps: ['express'], readme: '# Notes\nA tiny notes app.\napi_key = ' + SECRET + '\n' } };
     const offBrief = await call(B + '.brief(' + JSON.stringify(input) + ')');
     rec('builder: with the flag off a brief request is refused by the main process, nothing is audited, and Mind has no builder channel', offBrief.off === true && !fs.existsSync(auditFile) && !hasChannel());
@@ -363,6 +363,47 @@ async function builderAcceptance(h) {
     rec('builder: clicking the button in the real page shows the labelled notes panel', /Planner notes \(model-generated\)/.test(shown) && /does not change the plan or the checks/.test(shown), shown.slice(0, 300));
     const kept = await win.webContents.executeJavaScript("String(Engine.FS.read('/.sovereign/planner-notes.md'))");
     rec('builder: nothing was written to the project by showing the notes', kept === 'null');
+
+    /* ---- S2: plan proposal (the brief flag is still on; the plan flag is separate) ---- */
+    const planOff = await call(B + '.plan(' + JSON.stringify(input) + ')');
+    rec('plan: with the plan flag off (the brief flag on) a plan request is refused by the main process and not audited', planOff.off === true && !(await call(B + '.audit()')).rows.some((r) => r.kind === 'plan'));
+    nextConfirm = false;
+    const planDeclined = await call(B + ".setFlag('mindPlan', true)");
+    rec('plan: turning the plan flag on needs its own native confirmation; declining leaves it off', planDeclined.ok && planDeclined.cancelled === true && planDeclined.flags.mindPlan === false);
+    nextConfirm = true;
+    const planOn = await call(B + ".setFlag('mindPlan', true)");
+    rec('plan: after confirming, the plan flag is on (the brief flag unchanged)', planOn.ok && planOn.flags.mindPlan === true && planOn.flags.mindBrief === true);
+    const t1 = Date.now();
+    const planRes = await call(B + '.plan(' + JSON.stringify(input) + ')');
+    const allowed = ['product', 'architect', 'scaffold', 'design', 'integration', 'test', 'security', 'verify', 'docs'];
+    const pt = (planRes.plan && planRes.plan.tasks) || [];
+    rec('plan: a real proposal comes back from the real model, validated: only allowed specialists, labelled model-generated (' + Math.round((Date.now() - t1) / 1000) + ' s; ' + pt.length + ' kept, ' + ((planRes.plan && planRes.plan.dropped.length) || 0) + ' discarded)', planRes.ok === true && pt.length > 0 && pt.every((x) => allowed.includes(x.agent) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(x.id) && Object.keys(x).sort().join() === 'agent,dependsOn,id,name') && planRes.label === 'Proposed plan (model-generated)', JSON.stringify(planRes).slice(0, 700));
+    const planRows = (await call(B + '.audit()')).rows.filter((r) => r.kind === 'plan');
+    const rawAudit2 = fs.readFileSync(auditFile, 'utf8');
+    rec('plan: audited with counts and a fingerprint, no step names or request text, and no token in the reply', planRows.length === 1 && planRows[0].outcome === 'done' && typeof planRows[0].accepted === 'number' && /^[0-9a-f]{64}$/.test(planRows[0].sha256) && !rawAudit2.includes('notes app') && !pt.some((x) => rawAudit2.includes(x.name)) && !JSON.stringify(planRes).includes(tok));
+    // in the real page
+    await win.loadFile(RENDERER); await sleep(2500);
+    await win.webContents.executeJavaScript("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(1500);
+    const files0 = await win.webContents.executeJavaScript('Engine.FS.count()');
+    // a 7B model sometimes returns nothing usable: the page is asked up to 3 times and the number of attempts is reported
+    let panel = '', attempts = 0;
+    while (attempts < 3 && !/Proposed plan \(model-generated\)/.test(panel)) {
+      attempts++;
+      await win.webContents.executeJavaScript("(function(){ var ta = document.getElementById('welcomePrompt'); ta.value = 'A tiny notes app with tags'; document.getElementById('bldPlanBtn').click(); return 1; })()");
+      await sleep(800);
+      for (let i = 0; i < 400; i++) { panel = await win.webContents.executeJavaScript("(document.getElementById('bldPlan')||{innerText:''}).innerText"); if (/Proposed plan \(model-generated\)|Generating works as usual/.test(panel)) break; await sleep(500); }
+    }
+    const files1 = await win.webContents.executeJavaScript('Engine.FS.count()');
+    rec('plan: in the real page the proposal appears with "Run this plan", and merely showing it changed no project file', /Proposed plan \(model-generated\)/.test(panel) && /Run this plan/.test(panel) && /Nothing runs until you click/.test(panel) && files0 === files1, 'attempts ' + attempts + '; files ' + files0 + ' -> ' + files1 + '; ' + panel.slice(0, 260).replace(/\n/g, ' | '));
+    await win.webContents.executeJavaScript("var rb = document.getElementById('bldPlanRun'); if (rb) rb.click(); 1");
+    let result = '';
+    for (let i = 0; i < 600; i++) { result = await win.webContents.executeJavaScript("(document.getElementById('bldPlan')||{innerText:''}).innerText"); if (/Result, as reported by the builder|The run stopped/.test(result)) break; await sleep(500); }
+    const gone = await win.webContents.executeJavaScript("!document.getElementById('bldPlanRun')");
+    rec('plan: only after the click does the builder run; the page then shows each step\'s status as the builder reported it (no claim of its own), and the Run button is gone', /Result, as reported by the builder/.test(result) && gone === true, result.slice(0, 2500).replace(/\n/g, ' | '));
+    const planRowsBefore = (await call(B + '.audit()')).rows.filter((r) => r.kind === 'plan').length;
+    const planOffRes = await call(B + ".setFlag('mindPlan', false)");
+    const planAfter = await call(B + '.plan(' + JSON.stringify(input) + ')');
+    rec('plan: turning the plan flag off refuses further proposals, and the channel stays because the brief flag still needs it', planOffRes.ok && planOffRes.flags.mindPlan === false && planAfter.off === true && hasChannel() && (await call(B + '.audit()')).rows.filter((r) => r.kind === 'plan').length === planRowsBefore);
 
     // off again
     const offRes = await call(B + ".setFlag('mindBrief', false)");

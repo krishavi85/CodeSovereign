@@ -136,6 +136,7 @@ contextBridge.exposeInMainWorld('desktop', {
     flags: () => invoke('builder:flags'),
     setFlag: (flag, on) => invoke('builder:setFlag', String(flag), on === true),
     brief: (input) => invoke('builder:brief', input),
+    plan: (input) => invoke('builder:plan', input),
     audit: () => invoke('builder:audit')
   },
   sovereign: {

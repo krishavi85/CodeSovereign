@@ -829,14 +829,20 @@ function registerIpc() {
       if (!builder.FLAGS.includes(flag)) throw new Error('unknown flag');
       if (on === true) {
         if (store.get('sovereignAgentsEnabled') !== true) throw new Error('Turn on the Sovereign agents first (Settings, Agents).');
-        const yes = await sovConfirm({ yes: 'Turn on', title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?',
-          detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)".\n\nThis creates a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. The notes are advice only: whether a build is verified is still decided by the checks, never by the notes.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.' });
+        const tail = '\n\nThis uses a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. Whether a build is verified is still decided by the checks, never by the agent.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
+        const texts = {
+          mindBrief: { title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?', detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)". The notes are advice only.' + tail },
+          mindPlan: { title: 'Plan proposal', message: 'Let SovereignMind propose a task plan?', detail: 'The app sends the same short summary (secrets and key files left out) and SovereignMind proposes a list of build steps. The app keeps only steps that name one of its own built-in specialists, in a fixed format, and shows the rest as discarded with reasons. Nothing runs until you click "Run this plan"; running it uses the builder\'s normal specialists and checks, and those steps can write files in the current project.' + tail }
+        };
+        const tx = texts[flag];
+        const yes = await sovConfirm({ yes: 'Turn on', title: tx.title, message: tx.message, detail: tx.detail });
         if (!yes) return ok({ flags: builder.flags(), cancelled: true });
       }
       return ok({ flags: await builder.setFlag(flag, on === true) });
     } catch (e) { return fail(e); }
   });
   ipcMain.handle('builder:brief', async (_e, input) => { try { return ok(await builder.brief(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:plan', async (_e, input) => { try { return ok(await builder.plan(input)); } catch (e) { return fail(e); } });
   ipcMain.handle('builder:audit', async () => { try { return ok({ rows: builder.audit(50) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {

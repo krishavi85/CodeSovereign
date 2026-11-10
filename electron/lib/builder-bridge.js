@@ -9,7 +9,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const FLAGS = ['mindBrief'];
+const FLAGS = ['mindBrief', 'mindPlan'];
+const PLAN = require('../../dist/builder-plan.js');
 const LIMITS = { request: 4000, files: 200, filePath: 200, deps: 80, dep: 80, readme: 8000, item: 300, items: 8 };
 
 const SECRET_PATTERNS = [
@@ -123,7 +124,30 @@ function createBridge(o) {
     }
   }
 
-  return { FLAGS, flags, setFlag, brief, audit: readAudit };
+  // S2: a task-plan PROPOSAL. Validated here against the fixed schema (dist/builder-plan.js); the page validates again before anything runs, and nothing runs without a click.
+  async function plan(input) {
+    if (flags().mindPlan !== true) return { ok: false, off: true, error: 'The plan proposal is turned off.' };
+    const { payload, stats } = sanitize(input);
+    const hash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const t0 = Date.now();
+    if (!payload.request) { audit({ kind: 'plan', outcome: 'rejected', reason: 'empty request' }); return { ok: false, error: 'There is no request to plan.' }; }
+    try {
+      const r = await manager.advise(agent, payload, 'plan');
+      if (!r || r.status !== 'done' || !r.advice) {
+        audit({ kind: 'plan', outcome: String((r && r.status) || 'failed'), ms: Date.now() - t0, sha256: hash, stats });
+        return { ok: false, status: r && r.status, error: 'The planner did not finish' + (r && r.error && r.error.message ? ': ' + oneLine(r.error.message, 200) : '.') };
+      }
+      const v = PLAN.validate(PLAN.parse(r.advice.modelText));
+      audit({ kind: 'plan', outcome: v.tasks.length ? 'done' : 'empty', ms: Date.now() - t0, sha256: hash, stats, accepted: v.tasks.length, dropped: v.dropped.length, ignored: v.ignored.length, origin: String(r.origin || '') });
+      if (!v.tasks.length) return { ok: false, status: 'done', error: 'The planner did not return a usable plan.', dropped: v.dropped, ignored: v.ignored };
+      return { ok: true, status: 'done', plan: { tasks: v.tasks, dropped: v.dropped, ignored: v.ignored, truncated: v.truncated }, label: 'Proposed plan (model-generated)' };
+    } catch (e) {
+      audit({ kind: 'plan', outcome: 'error', ms: Date.now() - t0, sha256: hash, stats, error: oneLine(e && e.message, 120) });
+      return { ok: false, error: oneLine(e && e.message, 200) || 'The planner is not available.' };
+    }
+  }
+
+  return { FLAGS, flags, setFlag, brief, plan, audit: readAudit };
 }
 
 module.exports = { createBridge, sanitize, redact, parseAdvice, LIMITS };

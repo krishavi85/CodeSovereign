@@ -43,7 +43,7 @@ module.exports = async function (t) {
   const input = { project: 'My App', request: 'Build a notes app. My key is ' + SECRET, context: { files: ['index.html', 'src/app.js', '.env', 'config/.env.local', 'keys/id_rsa', 'cert.pem', 'node_modules/x/index.js', '../escape.txt', 'a\nb.js'], deps: ['express', 'bad name!', '@scope/pkg'], readme: '# App\napi_key = ' + SECRET + '\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----\nplain text' } };
 
   // flags
-  t.ok('bridge: every flag is off by default', JSON.stringify(bridge.flags()) === '{"mindBrief":false}' && bridge.FLAGS.join() === 'mindBrief');
+  t.ok('bridge: every flag is off by default', JSON.stringify(bridge.flags()) === '{"mindBrief":false,"mindPlan":false}' && bridge.FLAGS.join() === 'mindBrief,mindPlan');
   const off = await bridge.brief(input);
   t.ok('bridge: with the flag off the brief is refused and NO call reaches any agent (zero manager calls, no audit row)', off.ok === false && off.off === true && calls.length === 0 && bridge.audit().length === 0 && !fs.existsSync(auditFile));
   let threw = false; try { await bridge.setFlag('nope', true); } catch (_) { threw = true; }

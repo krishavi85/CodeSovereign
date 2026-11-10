@@ -238,15 +238,16 @@ function createManager(o) {
     return builderChannel(name);
   }
   // -> the parsed route answer (status/advice/...). Throws when the channel is not enabled or the agent is not running.
-  async function advise(name, payload) {
+  async function advise(name, payload, route) {
     need(); chatOnly(name);
+    if (route !== undefined && route !== 'advise' && route !== 'plan') throw new Error('unknown builder route');
     const tok = builderTok(name);
     if (!tok) throw new Error('The builder channel is not enabled.');
     const info = readJson(path.join(homeOf(name), 'runtime.json'));
     if (!info || !pidAlive(info.pid)) throw new Error(spec(name).label + ' is not running');
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), o.adviseTimeoutMs || 130000);
     try {
-      const r = await fetchFn('http://127.0.0.1:' + info.port + '/v1/advise', { method: 'POST', signal: ctl.signal, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      const r = await fetchFn('http://127.0.0.1:' + info.port + '/v1/' + (route || 'advise'), { method: 'POST', signal: ctl.signal, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
       let j = null; try { j = await r.json(); } catch (_) { /* no body */ }
       if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error)) || ('request failed (' + r.status + ')'));
       return j;

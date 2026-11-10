@@ -2,10 +2,14 @@
    Settings: a card with one switch ("Planner brief"). The flag is held by the main process; turning it on shows a native confirmation there, so this page cannot flip it alone.
    Welcome: when the flag is on, a "Planner brief" button asks SovereignMind (through the main process, with a read-only scoped channel) for questions, risks and an outline.
    The reply is shown as "Planner notes (model-generated)". It is advice only: it changes nothing unless the person clicks "Keep notes", which saves them as a plain file
-   (.sovereign/planner-notes.md) in the project. The contract and the checks that decide "verified" are not touched. */
+   (.sovereign/planner-notes.md) in the project. The contract and the checks that decide "verified" are not touched.
+   Slice S2 (flag "Plan proposal"): a "Propose a plan" button asks SovereignMind for a task list. The main process AND this page validate it against dist/builder-plan.js (only the builder's own
+   specialists, a fixed format, bounded; everything else is shown as discarded with a reason). Nothing runs until the person clicks "Run this plan"; the run is the builder's normal
+   Engine.Orchestrator, and the result shown is what its own checks report. */
 (function () {
   'use strict';
-  var st = { loaded: false, flags: { mindBrief: false }, agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null };
+  var st = { loaded: false, flags: { mindBrief: false, mindPlan: false }, agentsEnabled: false, busy: '', brief: null, error: '', kept: false, t0: 0, tick: null, audit: null,
+    plan: null, planBusy: false, planError: '', planT0: 0, planTick: null, planRun: null, planRunning: false, planRequest: '' };
 
   function api() { return window.desktop && window.desktop.builder ? window.desktop.builder : null; }
   function $(id) { return document.getElementById(id); }
@@ -35,11 +39,12 @@
   /* ---------------- Settings card ---------------- */
   function settingsHtml() {
     if (!api()) return '';
-    var on = st.flags.mindBrief === true;
+    var on = st.flags.mindBrief === true, onPlan = st.flags.mindPlan === true;
     var why = !st.agentsEnabled ? '<div class="bld-desc">Turn on the Sovereign agents above first.</div>' : '';
     return '<div id="bldHost"><div class="card bld-card"><h3 class="cs-h3">Builder integration (experimental)</h3>' +
       '<div class="bld-desc">Optional helpers that let SovereignMind advise the app builder. Everything here is off by default. The helpers give advice only: whether a build is verified is still decided by the checks, never by what an agent says.</div>' +
       '<label class="bld-toggle"><input type="checkbox" id="bldBrief"' + (on ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !on) ? ' disabled' : '') + '> <span><b>Planner brief</b> &mdash; before you generate an app, SovereignMind suggests questions, risks and an outline.</span></label>' + why +
+      '<label class="bld-toggle"><input type="checkbox" id="bldPlanSw"' + (onPlan ? ' checked' : '') + (st.busy === 'flag' || (!st.agentsEnabled && !onPlan) ? ' disabled' : '') + '> <span><b>Plan proposal</b> &mdash; SovereignMind proposes a list of build steps. Only steps for the builder\'s own specialists are kept, and nothing runs until you click Run.</span></label>' +
       '<div class="bld-desc">What is sent: your request, project file names, dependency names and the README, with secrets and key files left out. It goes only to SovereignMind on this computer, over a separate read-only channel that cannot write files, run commands or approve anything. Each request is logged (time, sizes, a fingerprint; never the text).</div>' +
       (st.error ? '<div class="bld-err">' + esc(st.error) + '</div>' : '') +
       '</div></div>';
@@ -51,17 +56,18 @@
     var n = $('bldHost'); if (n) { n.__b = true; if (sec) { n.setAttribute('data-set-sec', sec); n.style.display = disp; } }
     bindSettings();
   }
-  function bindSettings() {
-    var cb = $('bldBrief'); if (!cb) return;
+  function bindFlag(id, flag) {
+    var cb = $(id); if (!cb) return;
     cb.onchange = function () {
       var want = cb.checked; st.busy = 'flag'; st.error = ''; paintSettings();
-      api().setFlag('mindBrief', want).then(function (r) {
+      api().setFlag(flag, want).then(function (r) {
         st.busy = '';
-        if (r && r.ok) { st.flags = r.flags || st.flags; if (r.cancelled) st.error = ''; } else st.error = (r && r.error) || 'The setting was not changed.';
+        if (r && r.ok) { st.flags = r.flags || st.flags; } else st.error = (r && r.error) || 'The setting was not changed.';
         paintSettings();
       }, function () { st.busy = ''; st.error = 'The setting was not changed.'; paintSettings(); });
     };
   }
+  function bindSettings() { bindFlag('bldBrief', 'mindBrief'); bindFlag('bldPlanSw', 'mindPlan'); }
 
   /* ---------------- Welcome: planner notes ---------------- */
   function listHtml(title, items) {
@@ -85,8 +91,10 @@
     return '<div id="bldNotes" class="bld-panel" aria-live="polite">' + body + '</div>';
   }
   function buttonHtml() {
-    if (!api() || st.flags.mindBrief !== true) return '';
-    return '<button type="button" id="bldBriefBtn" class="bld-btn"' + (st.busy === 'brief' ? ' disabled' : '') + ' title="Ask SovereignMind for questions, risks and an outline before you generate">Planner brief</button>';
+    if (!api()) return '';
+    var plan = st.flags.mindPlan === true ? '<button type="button" id="bldPlanBtn" class="bld-btn"' + (st.planBusy ? ' disabled' : '') + ' title="Ask SovereignMind to propose build steps. Nothing runs until you click Run this plan">Propose a plan</button>' : '';
+    if (st.flags.mindBrief !== true) return plan;
+    return plan + '<button type="button" id="bldBriefBtn" class="bld-btn"' + (st.busy === 'brief' ? ' disabled' : '') + ' title="Ask SovereignMind for questions, risks and an outline before you generate">Planner brief</button>';
   }
   function paintNotes() {
     var n = $('bldNotes'), html = notesHtml();
@@ -94,6 +102,7 @@
     bindWelcome();
   }
   function bindWelcome() {
+    bindPlan();
     var b = $('bldBriefBtn'); if (b) b.onclick = run;
     var sk = $('bldSkip'); if (sk) sk.onclick = function () { st.busy = ''; st.brief = null; st.error = ''; clearTick(); paintBtn(); paintNotes(); };
     var dm = $('bldDismiss'); if (dm) dm.onclick = function () { st.brief = null; st.kept = false; paintNotes(); };
@@ -125,13 +134,94 @@
     paintNotes();
   }
 
+  /* ---------------- Welcome: plan proposal (S2) ---------------- */
+  function validator() { return window.BuilderPlan || null; }
+  function planHtml() {
+    if (!api() || st.flags.mindPlan !== true) return '';
+    var body = '';
+    if (st.planBusy) {
+      var secs = Math.max(0, Math.round((Date.now() - st.planT0) / 1000));
+      body = '<div class="bld-desc" role="status">Asking SovereignMind for a plan&hellip; ' + secs + ' s. You can skip this and generate now.</div><button type="button" class="bld-btn" id="bldPlanSkip">Skip</button>';
+    } else if (st.planError) {
+      body = '<div class="bld-err">' + esc(st.planError) + ' Generating works as usual.</div>';
+    } else if (st.plan) {
+      var p = st.plan, L = (validator() && validator().LABEL) || {};
+      body = '<div class="bld-head">Proposed plan (model-generated)</div><div class="bld-desc">Suggestions from a local model. Only steps for the builder\'s own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.</div>' +
+        '<ol class="bld-steps">' + p.tasks.map(function (t) { return '<li><b>' + esc(t.name) + '</b> <span class="bld-desc">(' + esc(L[t.agent] || t.agent) + (t.dependsOn.length ? '; after ' + esc(t.dependsOn.join(', ')) : '') + ')</span></li>'; }).join('') + '</ol>' +
+        (p.dropped && p.dropped.length ? '<div class="bld-desc">' + p.dropped.length + ' proposed step' + (p.dropped.length === 1 ? ' was' : 's were') + ' discarded: ' + esc(p.dropped.slice(0, 5).map(function (d) { return (d.id ? d.id + ': ' : '') + d.reason; }).join('; ')) + (p.dropped.length > 5 ? '; &hellip;' : '') + '</div>' : '') +
+        (p.ignored && p.ignored.length ? '<div class="bld-desc">Ignored extra fields: ' + esc(p.ignored.join(', ')) + '</div>' : '');
+      if (st.planRunning) body += '<div class="bld-desc" role="status">Running the plan&hellip;</div>';
+      else if (st.planRun) body += runHtml(st.planRun);
+      body += '<div class="bld-actions">' + (st.planRun || st.planRunning ? '' : '<button type="button" class="bld-btn" id="bldPlanRun">Run this plan</button>') + '<button type="button" class="bld-btn" id="bldPlanDismiss"' + (st.planRunning ? ' disabled' : '') + '>Dismiss</button></div>';
+    }
+    return '<div id="bldPlan" class="bld-panel" aria-live="polite">' + body + '</div>';
+  }
+  function runHtml(r) {
+    if (r.error) return '<div class="bld-err">The run stopped: ' + esc(r.error) + '</div>';
+    return '<div class="bld-sec"><div class="bld-sec-h">Result, as reported by the builder\'s own checks</div><ul>' + r.tasks.map(function (t) { return '<li>' + esc(t.name) + ': <b>' + esc(t.status) + '</b></li>'; }).join('') + '</ul>' +
+      (r.dod ? '<div class="bld-desc">Definition-of-Done: ' + esc(r.dod) + '</div>' : '') + '</div>';
+  }
+  function paintPlan() {
+    var n = $('bldPlan'), html = planHtml();
+    if (n) { if (html) n.outerHTML = html; else n.parentNode && n.parentNode.removeChild(n); }
+    var b = $('bldPlanBtn'); if (b) b.disabled = st.planBusy;
+    bindPlan();
+  }
+  function bindPlan() {
+    var b = $('bldPlanBtn'); if (b) b.onclick = proposePlan;
+    var sk = $('bldPlanSkip'); if (sk) sk.onclick = function () { st.planBusy = false; st.plan = null; st.planError = ''; clearPlanTick(); paintPlan(); };
+    var dm = $('bldPlanDismiss'); if (dm) dm.onclick = function () { st.plan = null; st.planRun = null; st.planError = ''; paintPlan(); };
+    var rn = $('bldPlanRun'); if (rn) rn.onclick = runPlan;
+  }
+  function clearPlanTick() { if (st.planTick) { clearInterval(st.planTick); st.planTick = null; } }
+  function proposePlan() {
+    var ta = $('welcomePrompt'); var request = ta ? String(ta.value || '').trim() : '';
+    if (!request) { st.planError = 'Describe the app first, then ask for a plan.'; st.plan = null; paintPlan(); return; }
+    var token = ++proposePlan.n; st.planBusy = true; st.planError = ''; st.plan = null; st.planRun = null; st.planRequest = request; st.planT0 = Date.now();
+    var s = summary();
+    paintPlan();
+    clearPlanTick(); st.planTick = setInterval(function () { if (st.planBusy) paintPlan(); else clearPlanTick(); }, 1000);
+    api().plan({ project: s.project, request: request, context: { files: s.files, deps: s.deps, readme: s.readme } }).then(function (r) {
+      if (token !== proposePlan.n || !st.planBusy) return;
+      st.planBusy = false; clearPlanTick();
+      if (r && r.ok && r.plan) {
+        // validated in the main process already; validated again here, so what is shown and what can run is exactly what this page checked itself
+        var v = validator() ? validator().validate(r.plan.tasks) : { tasks: [], dropped: [], ignored: [] };
+        if (v.tasks.length) st.plan = { tasks: v.tasks, dropped: (r.plan.dropped || []).concat(v.dropped), ignored: (r.plan.ignored || []).concat(v.ignored) };
+        else st.planError = 'The planner did not return a usable plan.';
+      } else {
+        st.planError = (r && r.error) || 'The planner is not available.';
+        if (r && r.dropped && r.dropped.length) st.planError += ' (' + r.dropped.length + ' proposed step' + (r.dropped.length === 1 ? '' : 's') + ' discarded: ' + r.dropped.slice(0, 3).map(function (d) { return (d.id ? d.id + ': ' : '') + d.reason; }).join('; ') + ')';
+      }
+      paintPlan();
+    }, function () { if (token !== proposePlan.n) return; st.planBusy = false; clearPlanTick(); st.planError = 'The planner is not available.'; paintPlan(); });
+  }
+  proposePlan.n = 0;
+  // The only place a proposal can start work, and only from the click on "Run this plan". It re-validates, passes ONLY {id, name, agent, dependsOn}, and reports what the builder's checks say.
+  function runPlan() {
+    if (st.planRunning || st.planRun || !st.plan || !validator()) return;   // one run per proposal
+    var v = validator().validate(st.plan.tasks);
+    if (!v.tasks.length) { st.planError = 'There is nothing valid to run.'; st.plan = null; paintPlan(); return; }
+    if (!(window.Engine && Engine.Orchestrator && Engine.Orchestrator.run)) { st.planRun = { error: 'The builder is not available on this page.' }; paintPlan(); return; }
+    st.planRunning = true; st.planRun = null; paintPlan();
+    var tasks = v.tasks.map(function (t) { return { id: t.id, name: t.name, agent: t.agent, dependsOn: t.dependsOn.slice() }; });
+    var done = function (res) { st.planRunning = false; st.planRun = res; paintPlan(); };
+    try {
+      Promise.resolve(Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest } })).then(function (rec) {
+        var out = { tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
+        try { var d = Engine.DoD && Engine.DoD.load(); if (d && d.criteria) { var ks = Object.keys(d.criteria); out.dod = ks.filter(function (k) { return !!d.criteria[k]; }).length + ' of ' + ks.length + ' checks met'; } } catch (_) { /* no DoD yet */ }
+        done(out);
+      }, function (e) { done({ error: String(e && e.message || e).slice(0, 200) }); });
+    } catch (e) { done({ error: String(e && e.message || e).slice(0, 200) }); }
+  }
+
   /* ---------------- styles ---------------- */
   function css() {
     if ($('bldStyle')) return;
     var s = document.createElement('style'); s.id = 'bldStyle';
     s.textContent = '.bld-card{padding:20px;margin-bottom:18px}.bld-desc{font-size:12.5px;color:var(--muted,#8b93a7);line-height:1.5;margin:6px 0}.bld-toggle{display:flex;align-items:flex-start;gap:10px;font-size:13px;margin:12px 0;cursor:pointer}.bld-err{font-size:12.5px;color:#fbbf24;margin:8px 0}' +
       '.bld-btn{font:600 12.5px Inter,sans-serif;color:#c7cddb;border:1px solid rgba(255,255,255,.14);background:transparent;border-radius:8px;padding:7px 12px;cursor:pointer}.bld-btn:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}.bld-btn[disabled]{opacity:.55;cursor:default}' +
-      '.bld-panel{border:1px dashed rgba(167,139,250,.45);border-radius:12px;padding:14px 16px;margin:0 0 14px;background:rgba(124,91,214,.05)}.bld-head{font:700 13px Inter,sans-serif;color:#c4b5fd;margin-bottom:4px}.bld-sec-h{font:600 12.5px Inter,sans-serif;color:#c7cddb;margin:10px 0 4px}.bld-panel ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#c7cddb}.bld-text{font-size:13px;line-height:1.55;color:#c7cddb;white-space:pre-wrap}.bld-actions{display:flex;gap:10px;align-items:center;margin-top:12px}';
+      '.bld-panel{border:1px dashed rgba(167,139,250,.45);border-radius:12px;padding:14px 16px;margin:0 0 14px;background:rgba(124,91,214,.05)}.bld-head{font:700 13px Inter,sans-serif;color:#c4b5fd;margin-bottom:4px}.bld-sec-h{font:600 12.5px Inter,sans-serif;color:#c7cddb;margin:10px 0 4px}.bld-panel ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#c7cddb}.bld-text{font-size:13px;line-height:1.55;color:#c7cddb;white-space:pre-wrap}.bld-actions{display:flex;gap:10px;align-items:center;margin-top:12px}.bld-steps{margin:8px 0;padding-left:20px;font-size:13px;line-height:1.6;color:#c7cddb}';
     document.head.appendChild(s);
   }
 
@@ -155,12 +245,12 @@
       var rw = window.renderWelcome;
       window.renderWelcome = function () {
         var out = rw.apply(this, arguments);
-        if (!api() || st.flags.mindBrief !== true) return out;
+        if (!api() || (st.flags.mindBrief !== true && st.flags.mindPlan !== true)) return out;
         var g = out.indexOf('<div style="flex:1"></div>\n          <button id="genAppBtn"');
         if (g < 0) g = out.indexOf('<button id="genAppBtn"');
         if (g >= 0) out = out.slice(0, g) + buttonHtml() + out.slice(g);
         var t = out.indexOf('<div style="display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap;align-items:center">');
-        if (t >= 0) out = out.slice(0, t) + notesHtml() + out.slice(t);
+        if (t >= 0) out = out.slice(0, t) + notesHtml() + planHtml() + out.slice(t);
         return out;
       };
       window.renderWelcome.__bld = true;
@@ -171,7 +261,7 @@
         var r = ra.apply(this, arguments);
         try {
           if (window.S && S.screen === 'settings') { var h = $('bldHost'); if (h && !h.__b) { h.__b = true; bindSettings(); if (!st.loaded) refresh().then(paintSettings); } }
-          if (window.S && (S.screen === 'welcome' || !S.screen)) { if (!st.loaded) refresh().then(function () { if (st.flags.mindBrief && window.renderAll) window.renderAll(); }); bindWelcome(); }
+          if (window.S && (S.screen === 'welcome' || !S.screen)) { if (!st.loaded) refresh().then(function () { if ((st.flags.mindBrief || st.flags.mindPlan) && window.renderAll) window.renderAll(); }); bindWelcome(); }
         } catch (_) { /* best effort */ }
         return r;
       };
@@ -181,5 +271,5 @@
   }
   install();
 
-  if (window.__SOV_TEST) window.__bldTest = { st: st, summary: summary, notesHtml: notesHtml, settingsHtml: settingsHtml, run: run, keep: keep, refresh: refresh };
+  if (window.__SOV_TEST) window.__bldTest = { st: st, summary: summary, notesHtml: notesHtml, planHtml: planHtml, proposePlan: proposePlan, runPlan: runPlan, settingsHtml: settingsHtml, run: run, keep: keep, refresh: refresh };
 })();
