@@ -351,6 +351,101 @@
         "  await db.reset();\n});\n";
     }
 
+    // ---- behaviour of each entity through the HTTP API: change, remove, reject incomplete input, list by parent, keep an owner's rows private ----
+    // One file per entity: each file is its own process, so the server's per-IP rate limit (120 requests a minute) is never shared between entities.
+    if (ordered.length === domain.length && domain.length >= 1) {
+      var strField = function (e) { return e.fields.filter(function (fl) { return (fl.type === 'text' || fl.type === 'longtext') && fl.name !== 'id'; })[0]; };
+      var ownerRef = function (e) { return e.fields.filter(function (fl) { return fl.type === 'ref' && fl.ref === 'user'; })[0]; };
+      var seedApi = ordered.map(function (e) {
+        return "  ids." + e.name + " = (await call('/api/" + e.table + "', { method: 'POST', headers: H, body: JSON.stringify(" + sampleFor(e, 'owner') + ") })).j.id;\n";
+      }).join('');
+      domain.forEach(function (e) {
+        var sf = strField(e), oref = ownerRef(e);
+        var owned = !!(s.auth && e.ownable && oref);
+        var needsInput = e.fields.some(function (fl) { return fl.required && fl.type !== 'id' && fl !== oref; });
+        var t = [];
+        t.push(head('behaviour-' + e.name) + "const db = require('../src/db');\nconst { server } = require('../server');\n\n" +
+          "let base, H, owner; const ids = {};\n" +
+          "const call = (p, o) => fetch(base + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));\n" +
+          "const send = (m, b, h) => ({ method: m, headers: h || H, body: JSON.stringify(b) });\n" +
+          "async function boot() {\n" +
+          "  await db.reset(); await db.migrate();\n" +
+          "  await new Promise((r) => server.listen(0, r)); base = 'http://localhost:' + server.address().port;\n" +
+          (s.auth
+            ? "  const reg = await call('/api/auth/register', send('POST', { email: 'admin@x.co', password: 'password123' }, { 'content-type': 'application/json' }));\n" +
+              "  H = { 'content-type': 'application/json', authorization: 'Bearer ' + reg.j.token }; owner = reg.j.user.id;\n"
+            : "  H = { 'content-type': 'application/json' }; owner = 1;\n") +
+          seedApi + "}\n" +
+          "async function stop() { await new Promise((r) => server.close(r)); await db.reset(); }\n" +
+          "async function run(fn) { await boot(); try { await fn(); } finally { await stop(); } }\n" +
+          "// a second row of the same kind must not collide with a unique index: only the text differs\n" +
+          "const vary = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v + n : v]));\n");
+        if (sf) {
+          t.push("\ntest('behaviour: a " + e.name + " can be changed and then removed', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  const up = await call('/api/" + e.table + "/' + id, send('PATCH', { " + sf.name + ": 'changed' }));\n" +
+            "  assert.equal(up.s, 200); assert.equal(up.j." + sf.name + ", 'changed');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).j." + sf.name + ", 'changed', 'the change is stored');\n" +
+            "  const del = await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H });\n" +
+            "  assert.equal(del.s, 200); assert.equal(del.j.ok, true);\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 404, 'a removed " + e.name + " is gone');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H })).s, 404, 'removing it twice is a 404');\n" +
+            "  });\n});\n");
+        } else {
+          t.push("\ntest('behaviour: a " + e.name + " can be removed', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H })).s, 200);\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 404);\n" +
+            "  });\n});\n");
+        }
+        if (needsInput) {
+          t.push("\ntest('behaviour: an incomplete " + e.name + " is refused and nothing is stored', async () => {\n" +
+            "  await run(async () => {\n" +
+            "  const before = (await call('/api/" + e.table + "', { headers: H })).j.rows.length;\n" +
+            "  const bad = await call('/api/" + e.table + "', send('POST', {}));\n" +
+            "  assert.equal(bad.s, 400, 'missing required fields -> 400');\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: H })).j.rows.length, before, 'nothing was stored');\n" +
+            "  });\n});\n");
+        }
+        e.fields.forEach(function (fl) {
+          if (fl.type !== 'ref' || fl.ref === 'user' || !placed[fl.ref]) return;
+          var parent = domain.filter(function (d) { return d.name === fl.ref; })[0];
+          t.push("\ntest('behaviour: " + e.table + " can be listed by " + fl.name + ", and go when their " + fl.ref + " goes', async () => {\n" +
+            "  await run(async () => {\n" +
+            "  const p2 = await call('/api/" + parent.table + "', send('POST', vary(" + sampleFor(parent, 'owner') + ", '-2')));\n" +
+            "  assert.equal(p2.s, 201);\n" +
+            "  const c2 = await call('/api/" + e.table + "', send('POST', vary(Object.assign(" + sampleFor(e, 'owner') + ", { " + fl.name + ": p2.j.id }), '-2')));\n" +
+            "  assert.equal(c2.s, 201);\n" +
+            "  const one = await call('/api/" + e.table + "?" + fl.name + "=' + ids." + fl.ref + ", { headers: H });\n" +
+            "  assert.equal(one.j.rows.length, 1, 'only the " + e.name + " of the first " + fl.ref + "');\n" +
+            "  assert.equal(one.j.rows[0]." + fl.name + ", ids." + fl.ref + ");\n" +
+            "  const two = await call('/api/" + e.table + "?" + fl.name + "=' + p2.j.id, { headers: H });\n" +
+            "  assert.equal(two.j.rows.length, 1); assert.equal(two.j.rows[0]." + fl.name + ", p2.j.id);\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: H })).j.rows.length, 2, 'unfiltered shows both');\n" +
+            "  await call('/api/" + parent.table + "/' + ids." + fl.ref + ", { method: 'DELETE', headers: H });\n" +
+            "  const left = await call('/api/" + e.table + "', { headers: H });\n" +
+            "  assert.equal(left.j.rows.length, 1, 'the first " + fl.ref + "\\'s " + e.table + " went with it');\n" +
+            "  assert.equal(left.j.rows[0]." + fl.name + ", p2.j.id);\n" +
+            "  });\n});\n");
+        });
+        if (owned) {
+          t.push("\ntest('behaviour: another signed-in user cannot see or touch someone else\\'s " + e.table + "', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  const other = await call('/api/auth/register', send('POST', { email: 'other@x.co', password: 'password123' }, { 'content-type': 'application/json' }));\n" +
+            "  assert.notEqual(other.j.user.role, 'admin', 'the second user is not an admin');\n" +
+            "  const O = { 'content-type': 'application/json', authorization: 'Bearer ' + other.j.token };\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: O })).j.rows.length, 0, 'their list is empty');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: O })).s, 403, 'reading is forbidden');\n" +
+            (sf ? "  assert.equal((await call('/api/" + e.table + "/' + id, send('PATCH', { " + sf.name + ": 'hijack' }, O))).s, 403, 'changing is forbidden');\n" : "") +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: O })).s, 403, 'removing is forbidden');\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: { 'content-type': 'application/json' } })).s, 401, 'no sign-in, no list');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 200, 'the owner still has it');\n" +
+            "  });\n});\n");
+        }
+        out['test/behaviour-' + e.name + '.test.js'] = t.join('');
+      });
+    }
+
     // ---- performance + memory-leak probe (blueprint §45-46) ----
     out['test/perf.test.js'] =
       head('perf') +

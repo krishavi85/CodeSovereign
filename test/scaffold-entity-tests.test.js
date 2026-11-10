@@ -64,6 +64,23 @@ module.exports = async function (t) {
         fs.writeFileSync(srvFile, brokenSrv);
         const m3 = runTests(dir);
         t.ok('mutation: if the tags API stops answering, the generated tests FAIL', m3.status !== 0 && /tag/.test(String(m3.stdout) + String(m3.stderr)));
+        fs.writeFileSync(srvFile, srv);
+
+        // ---- behaviour tests (one file per entity) ----
+        t.ok('behaviour: a file per entity is generated', files.some((f) => f.path === '/test/behaviour-note.test.js') && files.some((f) => f.path === '/test/behaviour-tag.test.js'));
+        t.ok('behaviour: they really ran (change and remove, refuse incomplete, list by parent, keep an owner\'s rows private)', /a note can be changed and then removed/.test(out) && /a tag can be changed and then removed/.test(out) && /an incomplete tag is refused/.test(out) && /tags can be listed by noteId, and go when their note goes/.test(out) && /another signed-in user cannot see or touch someone else's notes/.test(out));
+        const mutate = (file, from, to, why) => { const p = path.join(dir, 'src', 'services', file); const o = fs.readFileSync(p, 'utf8'); const n = o.replace(from, to); t.ok('behaviour mutation set-up: ' + why + ' (the break is real)', n !== o); fs.writeFileSync(p, n); return () => fs.writeFileSync(p, o); };
+        const failsWith = (rx) => { const r2 = runTests(dir); return r2.status !== 0 && rx.test(String(r2.stdout) + String(r2.stderr)); };
+        let undo = mutate('note.js', "user.role !== 'admin' && row.ownerId !== user.id", 'false', 'the owner check is removed from the note service');
+        t.ok('behaviour mutation: if anyone can read or change someone else\'s note, the generated tests FAIL', failsWith(/someone else's notes/));
+        undo();
+        undo = mutate('tag.js', "where[k] = query[k]", 'void k', 'the tag list stops filtering by query');
+        t.ok('behaviour mutation: if listing tags ignores ?noteId=, the generated tests FAIL', failsWith(/tags can be listed by noteId/));
+        undo();
+        undo = mutate('note.js', 'return db.update(ENTITY, id, input);', 'return row;', 'updating a note no longer stores the change');
+        t.ok('behaviour mutation: if a change to a note is not stored, the generated tests FAIL', failsWith(/a note can be changed and then removed/));
+        undo();
+        t.ok('after undoing every break the generated tests pass again (the failures above were caused by the breaks)', runTests(dir).status === 0);
       }
     } finally { rm(dir); }
   }

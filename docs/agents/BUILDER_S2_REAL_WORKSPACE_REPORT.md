@@ -92,3 +92,22 @@ Single-entity projects get no new files.
 **Results.** Full suite **5359 passed, 0 failed**; `acceptance:build` **26/26**; closed-loop `acceptance` **39/39**; real-workspace run **12/12** (tables `notes`, `tags`; contract "note, tag; 9 requirements"; builder 14 of 14). The workspace's own `npm test` now runs 6 tests, including "every entity (note, tag) validates and stores", "tag.noteId must point at an existing note, and is removed with it" and "api: every entity (note, tag) can be created and listed", all passing.
 
 **Limits.** These tests check storage, references, cascade and routing per entity; they do not test any behaviour specific to what a note or tag *means* (for example filtering notes by tag), because the contract does not describe such behaviour. Python-backend projects still get only the accessibility test. Only the Node stack was run.
+
+---
+
+## Update 4: behaviour tests in the generated project
+
+**What "behaviour" means here.** The contract says nothing about what a note or tag *does* beyond storing it, so there is no request-specific behaviour to test (for example "filter notes by tag" is not in the contract). What the generated API does promise, and what a user relies on, is: an item can be changed and then removed; incomplete input is refused; children can be listed by their parent and go with it; one user's items are private. These are generated and run per entity.
+
+**Change** (`dist/engine.scaffold.js`, `tests()`): one file per domain entity, `test/behaviour-<entity>.test.js` (any project with at least one entity, Node stack), each its own process so the server's per-IP rate limit is never shared. Each test starts the real server, always stops it (even when an assertion fails; a first version could hang), and checks through HTTP:
+- change then remove: `PATCH` returns and stores the new text; `DELETE` returns ok; a removed item is a 404; removing it twice is a 404;
+- an incomplete create returns 400 and stores nothing;
+- for each reference to another entity: `GET /api/<children>?<parentId>=N` returns only that parent's children (two parents, two children, unfiltered shows both), and deleting the parent removes its children;
+- when the project has sign-in and the entity has an owner: a second, non-admin user sees an empty list, gets 403 reading, changing and removing the first user's item, an anonymous caller gets 401, and the owner still has it.
+Second rows differ in text so unique indexes (the demo project has one) do not collide.
+
+**Proof the tests have teeth** (`test/scaffold-entity-tests.test.js`, now 24 checks): the generated notes-and-tags project's own tests pass; then three more deliberate breaks each make them fail, and undoing them makes them pass again: the owner check removed from the note service; the tag list ignoring `?noteId=`; a change to a note not being stored. (Earlier breaks: references unchecked, no cascade, tags route gone.)
+
+**Results.** Full suite **5368 passed, 0 failed**; `acceptance:build` **26/26**; closed-loop `acceptance` **39/39**; real-workspace run **12/12**. The generated notes-and-tags app now runs **11 tests** of its own, all passing, including "tags can be listed by noteId, and go when their note goes". That app has no sign-in, so the ownership test was not generated for it; it is covered only by the temp-folder generation with sign-in.
+
+**Limits.** These are generic API behaviours, not product behaviour; request-specific behaviour (search, tag filters in the page, ordering) needs the contract to describe it, which it does not. The browser page itself is not tested. Python-backend projects are unchanged. Equality filters only (`?field=value`); no ranges or text search exist in the generated API.
