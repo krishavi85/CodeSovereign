@@ -111,3 +111,28 @@ Second rows differ in text so unique indexes (the demo project has one) do not c
 **Results.** Full suite **5368 passed, 0 failed**; `acceptance:build` **26/26**; closed-loop `acceptance` **39/39**; real-workspace run **12/12**. The generated notes-and-tags app now runs **11 tests** of its own, all passing, including "tags can be listed by noteId, and go when their note goes". That app has no sign-in, so the ownership test was not generated for it; it is covered only by the temp-folder generation with sign-in.
 
 **Limits.** These are generic API behaviours, not product behaviour; request-specific behaviour (search, tag filters in the page, ordering) needs the contract to describe it, which it does not. The browser page itself is not tested. Python-backend projects are unchanged. Equality filters only (`?field=value`); no ranges or text search exist in the generated API.
+
+---
+
+## Update 5: page tests in the generated project
+
+**Gap.** The generated tests covered the data layer and the HTTP API, but nothing ran the generated browser page (`public/index.html` + `public/app.js`).
+
+**Change** (`dist/engine.scaffold.js`): a `test/page.test.js` is generated for projects with the plain (vanilla) frontend on the Node stack. It runs the page's own `app.js` in Node against the **real server**, inside a tiny DOM stand-in (about 40 lines, no browser, no dependency; the stand-in is built from the project's own `index.html`). It checks:
+- every entity has a form, a list and an error area, and every field is labelled;
+- with sign-in: with no token the sign-in panel shows and **no entity data is requested**, a bad token does not open the app, a good token does and names the signed-in user;
+- empty lists say so; filled lists show each row with a delete button and its text;
+- submitting each form creates the item, refreshes the list, clears the form and shows no error;
+- an incomplete submit shows the server's message, stores nothing and re-enables the button;
+- the delete button removes the item on the server and refreshes the list;
+- text typed by a user is shown escaped (`&lt;img`), never as a live tag.
+
+The test is written as real code inside the scaffold (so it is syntax-checked) and emitted with `Function.prototype.toString`.
+
+**Proof the tests have teeth** (`test/scaffold-entity-tests.test.js`, now 38 checks): five breaks of the generated page each make the project's own tests fail, and undoing them makes them pass: the page stops escaping text; the delete button no longer deletes; the form posts to the wrong address; a refused submit shows no error; the lists are visible before sign-in. (My first version of the error-display break hit the sign-in form's identical line instead of the entity form's, passed, and was fixed to target the right one: a weak mutation, caught by checking that the break was real.)
+
+**Regression found by the wider acceptance runs, and fixed.** `acceptance:build` dropped to 23/26: the generated project's own security scan (the `securityGatesPass` gate) flagged `readFileSync(path.join(__dirname, '..', ...))` in the page test as path traversal (it flags `..` inside any file-read call). The paths are now built outside the read call. A new guard in the scaffold test scans the generated project, test files included, and requires no high finding and a score of at least 80 (it is 88).
+
+**Results.** Full suite **5382 passed, 0 failed**; `acceptance:build` **26/26**; closed-loop `acceptance` **39/39**; real-workspace run **12/12**. The generated notes-and-tags app now runs **18 tests** of its own, all passing, including the page tests.
+
+**Limits.** This is not a browser: no layout, CSS, focus or real event behaviour, and the stand-in only supports what the generated script uses. Pages from the framework frontends (non-vanilla) and the Python backend get no page test. The i18n script and the optional MFA, passkey and OAuth controls are not exercised. The tests check that the page does what its script says, not that it looks right.

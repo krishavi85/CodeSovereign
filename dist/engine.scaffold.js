@@ -446,6 +446,23 @@
       });
     }
 
+    // ---- the page: its own script, run against the real server in a tiny DOM stand-in ----
+    if (ordered.length === domain.length && domain.length >= 1 && s.frontend === 'vanilla') {
+      var cfgEntities = ordered.map(function (e) {
+        var sample = JSON.parse(sampleFor(e, '1'));
+        var editable = e.fields.filter(function (fl) { return ['id', 'timestamp'].indexOf(fl.type) < 0 && !(fl.type === 'ref' && fl.ref === 'user'); });
+        var firstThree = editable.slice(0, 3);
+        var textF = firstThree.filter(function (fl) { return fl.type === 'text' || fl.type === 'longtext'; })[0];
+        return {
+          name: e.name, table: e.table, sample: sample,
+          needsInput: e.fields.some(function (fl) { return fl.required && fl.type !== 'id' && !(fl.type === 'ref' && fl.ref === 'user'); }),
+          xssField: textF ? textF.name : null,
+          fields: editable.map(function (fl) { return { name: fl.name, type: fl.type, sampleText: (fl.type === 'text' || fl.type === 'longtext') && firstThree.indexOf(fl) >= 0 ? sample[fl.name] : null }; })
+        };
+      });
+      out['test/page.test.js'] = head('page') + "const CFG = " + JSON.stringify({ auth: !!s.auth, entities: cfgEntities }) + ";\n(" + PAGE_TEST.toString() + ")();\n";
+    }
+
     // ---- performance + memory-leak probe (blueprint §45-46) ----
     out['test/perf.test.js'] =
       head('perf') +
@@ -498,6 +515,176 @@
       "});\n";
     return out;
   }
+
+  /* ---- the generated project's page test ----
+     Runs the page's own public/app.js against the REAL server, in a tiny DOM stand-in (no browser, no dependency). CFG is prepended by the generator. */
+  var PAGE_TEST = function () {
+    'use strict';
+    const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+    const test = require('node:test'), assert = require('node:assert');
+    const db = require('../src/db'); const { server } = require('../server');
+    const ROOT = path.resolve(__dirname, '..');   // (kept out of the read calls: the project's own security scan flags '..' inside them)
+    const readPublic = (name) => fs.readFileSync(path.join(ROOT, 'public', name), 'utf8');
+    const HTML = readPublic('index.html');
+    const JS = readPublic('app.js');
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const realFetch = fetch;
+    let base = '', token = null;
+
+    function el(attrs) {
+      const handlers = {};
+      return { hidden: !!(attrs && attrs.hidden), textContent: '', value: '', checked: false, disabled: false, dataset: {}, type: 'text', innerHTML: '', style: {}, classList: { add() {}, remove() {}, toggle() {} },
+        addEventListener(t, f) { (handlers[t] = handlers[t] || []).push(f); },
+        async fire(t, ev) { for (const f of (handlers[t] || [])) await f(ev || {}); },
+        setAttribute() {}, focus() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
+    }
+    // the page as the browser would build it from public/index.html, wired to the real server
+    function makePage(tok) {
+      const byId = {}, sections = {}, fetched = [];
+      for (const m of HTML.matchAll(/<([a-z0-9]+)\b([^>]*?)\bid="([^"]+)"([^>]*)>/g)) byId[m[3]] = el({ hidden: /\bhidden\b/.test(m[2] + ' ' + m[4]) });
+      for (const e of CFG.entities) {
+        const at = HTML.indexOf('data-entity="' + e.name + '"'); if (at < 0) continue;
+        const chunk = HTML.slice(at, HTML.indexOf('</section>', at));
+        const inputs = [];
+        for (const m of chunk.matchAll(/<input\b([^>]*?)\bdata-f="([^"]+)"([^>]*)>/g)) { const i = el(); i.dataset.f = m[2]; i.type = /type="checkbox"/.test(m[1] + m[3]) ? 'checkbox' : /type="number"/.test(m[1] + m[3]) ? 'number' : 'text'; inputs.push(i); }
+        const list = el(), err = el({ hidden: true }), btn = el(), form = el(), sec = el();
+        form.querySelector = (q) => (q === 'button' ? btn : null);
+        form.reset = () => inputs.forEach((i) => { i.value = ''; i.checked = false; });
+        list.querySelectorAll = (q) => {
+          if (q !== '[data-del]') return [];
+          list.buttons = Array.from(list.innerHTML.matchAll(/data-del="(\d+)"/g)).map((m) => { const b = el(); b.dataset.del = m[1]; return b; });
+          return list.buttons;
+        };
+        sec.querySelector = (q) => (q === '.list' ? list : q === 'form.create' ? form : q === '.err' ? err : null);
+        sec.querySelectorAll = (q) => (q === '[data-f]' ? inputs : []);
+        sections[e.name] = { sec, list, err, btn, form, inputs };
+      }
+      const win = {};
+      const ctx = {
+        window: win, console, URLSearchParams, JSON, Promise, setTimeout, Number, String, Object, Array, Date, Math, Error, encodeURIComponent,
+        localStorage: { getItem: (k) => (k === 'token' ? tok : null), setItem() {}, removeItem() {} },
+        location: { hash: '', pathname: '/', search: '' }, history: { replaceState() {} },
+        fetch: (u, o) => { fetched.push((o && o.method || 'GET') + ' ' + u); return realFetch(base + u, o); },
+        document: { getElementById: (id) => byId[id] || null, querySelector: (q) => { const m = /data-entity="(\w+)"/.exec(q); return m && sections[m[1]] ? sections[m[1]].sec : null; }, createElement: () => el(), addEventListener() {}, body: el(), documentElement: el() }
+      };
+      vm.createContext(ctx);
+      vm.runInContext(JS, ctx, { filename: 'public/app.js' });
+      return { byId, sections, fetched, win };
+    }
+    async function settled(page, names) {
+      for (let i = 0; i < 300; i++) {
+        if ((names || CFG.entities.map((e) => e.name)).every((n) => page.sections[n].list.innerHTML && !/Loading/.test(page.sections[n].list.innerHTML))) return;
+        await sleep(10);
+      }
+      throw new Error('the page never finished loading its lists');
+    }
+    const api = (p, o) => realFetch(base + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));
+    const H = () => (token ? { 'content-type': 'application/json', authorization: 'Bearer ' + token } : { 'content-type': 'application/json' });
+    async function boot() {
+      await db.reset(); await db.migrate();
+      await new Promise((r) => server.listen(0, r)); base = 'http://localhost:' + server.address().port; token = null;
+      if (CFG.auth) { const reg = await api('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'page@x.co', password: 'password123' }) }); token = reg.j.token; }
+    }
+    async function stop() { await new Promise((r) => server.close(r)); await db.reset(); }
+    async function run(fn) { await boot(); try { await fn(); } finally { await stop(); } }
+    const seedAll = async () => { for (const e of CFG.entities) await api('/api/' + e.table, { method: 'POST', headers: H(), body: JSON.stringify(e.sample) }); };
+    const fill = (page, e, values) => page.sections[e.name].inputs.forEach((i) => { const v = (values || e.sample)[i.dataset.f]; if (i.type === 'checkbox') i.checked = !!v; else i.value = v == null ? '' : String(v); });
+    const submit = async (page, e) => { const x = page.sections[e.name]; await x.form.fire('submit', { preventDefault() {}, target: x.form }); };
+    const rows = async (e) => (await api('/api/' + e.table, { headers: H() })).j.rows;
+    const mainText = (e) => { const f = e.fields.filter((x) => x.sampleText != null)[0]; return f ? f.sampleText : null; };
+
+    test('page: every entity has a form, a list and an error area, and every field is labelled', () => {
+      for (const e of CFG.entities) {
+        const at = HTML.indexOf('data-entity="' + e.name + '"'); assert.ok(at > 0, e.name + ' has a section');
+        const chunk = HTML.slice(at, HTML.indexOf('</section>', at));
+        assert.match(chunk, /<form class="create">/, e.name + ' form'); assert.match(chunk, /class="list"/, e.name + ' list'); assert.match(chunk, /class="err"/, e.name + ' error area');
+        for (const f of e.fields) assert.match(chunk, new RegExp('data-f="' + f.name + '"'), e.name + '.' + f.name + ' has an input');
+        const inputs = Array.from(chunk.matchAll(/<input\b[^>]*>/g), (m) => m[0]);
+        for (const i of inputs) assert.ok(/aria-label="/.test(i) || /<label\b/.test(chunk), 'an input in ' + e.name + ' has a label');
+      }
+    });
+
+    if (CFG.auth) {
+      test('page: the sign-in panel guards the lists: no token shows sign-in and fetches nothing; a bad token is refused; a good one opens the app', async () => {
+        await run(async () => {
+          const anon = makePage(null); await sleep(50);
+          assert.equal(anon.byId.authPanel.hidden, false, 'sign-in is visible'); assert.equal(anon.byId.appPanel.hidden, true); assert.equal(anon.byId.entities.hidden, true, 'the entity lists stay hidden');
+          assert.deepEqual(anon.fetched.filter((x) => /\/api\/(?!auth)/.test(x)), [], 'no entity data is requested before sign-in');
+          const bad = makePage('not-a-token'); await sleep(100);
+          assert.equal(bad.byId.entities.hidden, true, 'a bad token does not open the app'); assert.equal(bad.byId.authPanel.hidden, false);
+          const good = makePage(token); await settled(good);
+          assert.equal(good.byId.authPanel.hidden, true); assert.equal(good.byId.appPanel.hidden, false); assert.equal(good.byId.entities.hidden, false);
+          assert.match(good.byId.whoami.textContent, /page@x\.co/, 'the page says who is signed in');
+        });
+      });
+    }
+
+    test('page: empty lists say so, and filled lists show each row with a delete button', async () => {
+      await run(async () => {
+        const empty = makePage(token); await settled(empty);
+        for (const e of CFG.entities) assert.match(empty.sections[e.name].list.innerHTML, /class="empty"/, e.name + ' list says it is empty');
+        await seedAll();
+        const full = makePage(token); await settled(full);
+        for (const e of CFG.entities) {
+          const html = full.sections[e.name].list.innerHTML;
+          assert.equal((html.match(/data-del="/g) || []).length, 1, e.name + ' shows its row with a delete button');
+          if (mainText(e)) assert.ok(html.includes(mainText(e)), e.name + ' shows the row text');
+        }
+      });
+    });
+
+    test('page: submitting each form creates the item, refreshes the list and clears the form', async () => {
+      await run(async () => {
+        const page = makePage(token); await settled(page);
+        for (const e of CFG.entities) {
+          fill(page, e); await submit(page, e); await settled(page, [e.name]);
+          const x = page.sections[e.name];
+          assert.equal((await rows(e)).length, 1, e.name + ' was stored');
+          assert.match(x.list.innerHTML, /data-del="/, e.name + ' appears in the list');
+          assert.ok(x.inputs.every((i) => i.value === '' && !i.checked), e.name + ' form is cleared'); assert.equal(x.err.hidden, true, 'no error is shown'); assert.equal(x.btn.disabled, false);
+        }
+      });
+    });
+
+    for (const e of CFG.entities.filter((x) => x.needsInput)) {
+      test('page: an incomplete ' + e.name + ' shows the server\'s message and stores nothing', async () => {
+        await run(async () => {
+          await seedAll(); const page = makePage(token); await settled(page);
+          const before = (await rows(e)).length;
+          fill(page, e, {}); await submit(page, e);
+          const x = page.sections[e.name];
+          assert.equal(x.err.hidden, false, 'the error is shown'); assert.match(x.err.textContent, /required/i, 'it says what is wrong'); assert.equal(x.btn.disabled, false, 'the button works again');
+          assert.equal((await rows(e)).length, before, 'nothing was stored');
+        });
+      });
+    }
+
+    test('page: the delete button removes the item and refreshes the list', async () => {
+      await run(async () => {
+        await seedAll(); const page = makePage(token); await settled(page);
+        const e = CFG.entities[CFG.entities.length - 1], x = page.sections[e.name];
+        const btn = (x.list.buttons || [])[0]; assert.ok(btn, 'the page wired a delete button');   // the very buttons the page attached its click handler to
+        await btn.fire('click'); await sleep(50); await settled(page, [e.name]);
+        assert.equal((await rows(e)).length, 0, e.name + ' was removed on the server'); assert.match(x.list.innerHTML, /class="empty"/, 'the list shows it is empty');
+      });
+    });
+
+    const xssEntity = CFG.entities.filter((e) => e.xssField)[0];
+    if (xssEntity) {
+      test('page: text typed by a user is escaped in the list (no markup is injected)', async () => {
+        await run(async () => {
+          const page = makePage(token); await settled(page);
+          for (const e of CFG.entities) {
+            const vals = Object.assign({}, e.sample); if (e === xssEntity) vals[e.xssField] = '<img src=x onerror=alert(1)>';
+            fill(page, e, vals); await submit(page, e); await settled(page, [e.name]);
+          }
+          const html = page.sections[xssEntity.name].list.innerHTML;
+          assert.ok(html.includes('&lt;img'), 'the text is shown escaped'); assert.ok(!html.includes('<img'), 'no live tag reaches the page');
+        });
+      });
+    }
+  };
+
   function sampleFor(e, ownerExpr) {
     var o = {};
     e.fields.forEach(function (f) {

@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-10T04:28:45.177Z",
+  "when": "2026-11-10T06:02:50.326Z",
   "electron": "43.6.0",
   "model": "qwen2.5:7b-instruct",
   "request": "A small notes app with tags: a Node.js HTTP server with a JSON API, an in-memory store, a simple HTML page and tests.",
@@ -7,7 +7,7 @@
     {
       "name": "the throwaway folder is open as a REAL desktop workspace (disk-backed, not the in-memory preview)",
       "ok": true,
-      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-JnGaGB"
+      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-K6tPKk"
     },
     {
       "name": "SovereignMind starts against the real model",
@@ -20,7 +20,7 @@
     {
       "name": "a real plan is proposed in the real page (attempts: 3)",
       "ok": true,
-      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Create project directory and files (Scaffold (DB, backend, auth, frontend)) | Define project requirements (Product (contract)) | Design "
+      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Create project structure (Scaffold (DB, backend, auth, frontend)) | Define project scope (Product (contract)) | Design API and in-memory"
     },
     {
       "name": "merely showing the proposal changed nothing on disk",
@@ -28,14 +28,14 @@
       "detail": "1 files before, 1 after"
     },
     {
-      "name": "the builder finished the run and the page shows its per-step statuses (71 s)",
+      "name": "the builder finished the run and the page shows its per-step statuses (73 s)",
       "ok": true,
-      "detail": "Result, as reported by the builder's own checks | Create project directory and files: COMPLETE | Define project requirements: ALREADY_MET | Design API and in-memory store: COMPLETE | Architect server and HTML structure: COMPLETE | Integrate in-memory store with server: ALREADY_MET | Write tests for server and HTML: ALREADY_MET | Review server and API security: ALREADY_MET | Verify in-memory store functionality: COMPLETE | Document project and API: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Dismiss"
+      "detail": "Result, as reported by the builder's own checks | Create project structure: COMPLETE | Define project scope: ALREADY_MET | Design API and in-memory store: COMPLETE | Architect backend with Node.js: COMPLETE | Integrate in-memory store: ALREADY_MET | Write tests for backend: ALREADY_MET | Verify backend functionality: COMPLETE | Document API and setup: ALREADY_MET | Ensure security measures: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Dismiss"
     },
     {
-      "name": "files were written to the workspace only after the click (1 -> 231)",
+      "name": "files were written to the workspace only after the click (1 -> 232)",
       "ok": true,
-      "detail": ".data/notes.json:232, .data/tags.json:28, .env.example:140, .github/release.yml:223, .github/workflows/ci.yml:812, .github/workflows/release.yml:1506, .gitignore:68, .gitlab-ci.yml:504, .sovereign/a11y-findings.json:1050, .sovereign/a11y-report.md:209, .sovereign/adapters.json:1328, .sovereign/analysis-summary.md:690, .sovereign/architecture-findings.json:199, .sovereign/architecture-rules.md:205, .sovereign/architecture.md:13189, .sovereign/asset-licenses.json:177, .sovereign/assumptions.md:1097, .sovereign/bootstrap-report.md:288, .sovereign/bootstrap.json:351, .sovereign/build-matrix.json:1681, .sovereign/changes.md:2301, .sovereign/cicd-report.md:282, .sovereign/cicd.json:343, .sovereign/completion-audit.json:1911, .sovereign/completion-audit.md:885, .sovereign/components.json:36493, .sovereign/connection-graph.json:13406, .sovereign/connection-health.json:16589, .sovereign/conventions.json:2328, .sovereign/conventions.md:765, .sovereign/cost-analysis.json:321, .sovereign/cost-sovereignty.md:219, .sovereign/decision-log.json:2450, .sovereign/decision-report.md:2080, .sovereign/decision-state.json:1358, .sovereign/definition-of-done.json:1394, .sovereign/delivery-manifest.json:7272, .sovereign/dependency-intel.json:899, .sovereign/dependency-report.md:310, .sovereign/design-findings.json:132"
+      "detail": ".data/notes.json:232, .data/tags.json:28, .env.example:140, .github/release.yml:223, .github/workflows/ci.yml:812, .github/workflows/release.yml:1506, .gitignore:68, .gitlab-ci.yml:504, .sovereign/a11y-findings.json:1050, .sovereign/a11y-report.md:209, .sovereign/adapters.json:1328, .sovereign/analysis-summary.md:689, .sovereign/architecture-findings.json:199, .sovereign/architecture-rules.md:205, .sovereign/architecture.md:13602, .sovereign/asset-licenses.json:177, .sovereign/assumptions.md:1097, .sovereign/bootstrap-report.md:288, .sovereign/bootstrap.json:351, .sovereign/build-matrix.json:1681, .sovereign/changes.md:2300, .sovereign/cicd-report.md:282, .sovereign/cicd.json:343, .sovereign/completion-audit.json:1911, .sovereign/completion-audit.md:885, .sovereign/components.json:36970, .sovereign/connection-graph.json:15052, .sovereign/connection-health.json:19249, .sovereign/conventions.json:2332, .sovereign/conventions.md:765, .sovereign/cost-analysis.json:321, .sovereign/cost-sovereignty.md:219, .sovereign/decision-log.json:2450, .sovereign/decision-report.md:2080, .sovereign/decision-state.json:1357, .sovereign/definition-of-done.json:1394, .sovereign/delivery-manifest.json:7272, .sovereign/dependency-intel.json:899, .sovereign/dependency-report.md:310, .sovereign/design-findings.json:132"
     },
     {
       "name": "the page reports the builder's own Definition-of-Done count and makes no verified claim of its own",
@@ -64,9 +64,9 @@
     }
   ],
   "welcomeHasButton": false,
-  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project requirements (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML structure (Architecture)\nIntegrate in-memory store with server (Integrations)\nWrite tests for server and HTML (Testing)\nReview server and API security (Security)\nVerify in-memory store functionality (Verify (build, run, observe))\nDocument project and API (Documentation)\nRun this plan\nDismiss",
-  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project requirements (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML structure (Architecture)\nIntegrate in-memory store with server (Integrations)\nWrite tests for server and HTML (Testing)\nReview server and API security (Security)\nVerify in-memory store functionality (Verify (build, run, observe))\nDocument project and API (Documentation)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nCreate project directory and files: COMPLETE\nDefine project requirements: ALREADY_MET\nDesign API and in-memory store: COMPLETE\nArchitect server and HTML structure: COMPLETE\nIntegrate in-memory store with server: ALREADY_MET\nWrite tests for server and HTML: ALREADY_MET\nReview server and API security: ALREADY_MET\nVerify in-memory store functionality: COMPLETE\nDocument project and API: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nDismiss",
-  "runSeconds": 71,
+  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project structure (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect backend with Node.js (Architecture)\nIntegrate in-memory store (Integrations)\nWrite tests for backend (Testing)\nVerify backend functionality (Verify (build, run, observe))\nDocument API and setup (Documentation)\nEnsure security measures (Security)\nRun this plan\nDismiss",
+  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project structure (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect backend with Node.js (Architecture)\nIntegrate in-memory store (Integrations)\nWrite tests for backend (Testing)\nVerify backend functionality (Verify (build, run, observe))\nDocument API and setup (Documentation)\nEnsure security measures (Security)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nCreate project structure: COMPLETE\nDefine project scope: ALREADY_MET\nDesign API and in-memory store: COMPLETE\nArchitect backend with Node.js: COMPLETE\nIntegrate in-memory store: ALREADY_MET\nWrite tests for backend: ALREADY_MET\nVerify backend functionality: COMPLETE\nDocument API and setup: ALREADY_MET\nEnsure security measures: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nDismiss",
+  "runSeconds": 73,
   "dod": {
     "criteria": {
       "implementationExists": true,
@@ -98,55 +98,55 @@
     ".sovereign/a11y-findings.json:1050",
     ".sovereign/a11y-report.md:209",
     ".sovereign/adapters.json:1328",
-    ".sovereign/analysis-summary.md:690",
+    ".sovereign/analysis-summary.md:689",
     ".sovereign/architecture-findings.json:199",
     ".sovereign/architecture-rules.md:205",
-    ".sovereign/architecture.md:13189",
+    ".sovereign/architecture.md:13602",
     ".sovereign/asset-licenses.json:177",
     ".sovereign/assumptions.md:1097",
     ".sovereign/bootstrap-report.md:288",
     ".sovereign/bootstrap.json:351",
     ".sovereign/build-matrix.json:1681",
-    ".sovereign/changes.md:2301",
+    ".sovereign/changes.md:2300",
     ".sovereign/cicd-report.md:282",
     ".sovereign/cicd.json:343",
     ".sovereign/completion-audit.json:1911",
     ".sovereign/completion-audit.md:885",
-    ".sovereign/components.json:36493",
-    ".sovereign/connection-graph.json:13406",
-    ".sovereign/connection-health.json:16589",
-    ".sovereign/conventions.json:2328",
+    ".sovereign/components.json:36970",
+    ".sovereign/connection-graph.json:15052",
+    ".sovereign/connection-health.json:19249",
+    ".sovereign/conventions.json:2332",
     ".sovereign/conventions.md:765",
     ".sovereign/cost-analysis.json:321",
     ".sovereign/cost-sovereignty.md:219",
     ".sovereign/decision-log.json:2450",
     ".sovereign/decision-report.md:2080",
-    ".sovereign/decision-state.json:1358",
+    ".sovereign/decision-state.json:1357",
     ".sovereign/definition-of-done.json:1394",
     ".sovereign/delivery-manifest.json:7272",
     ".sovereign/dependency-intel.json:899",
     ".sovereign/dependency-report.md:310",
     ".sovereign/design-findings.json:132",
-    ".sovereign/diagnostics/console-2026-11-10T04-30-43-535Z.json:559",
-    ".sovereign/diagnostics/console-2026-11-10T04-31-14-140Z.json:559",
-    ".sovereign/diagrams/component.mmd:12130",
+    ".sovereign/diagnostics/console-2026-11-10T06-04-42-803Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T06-05-13-971Z.json:559",
+    ".sovereign/diagrams/component.mmd:12544",
     ".sovereign/diagrams/dataflow.mmd:106",
     ".sovereign/diagrams/system-context.mmd:471",
     ".sovereign/documentation-index.json:629",
     ".sovereign/documentation-report.md:374",
     ".sovereign/evidence-ledger.json:4698",
-    ".sovereign/execution-evidence.json:2835",
+    ".sovereign/execution-evidence.json:3763",
     ".sovereign/feasibility.json:1521",
     ".sovereign/feature-graph.json:1256",
     ".sovereign/feature-graph.md:458",
     ".sovereign/interaction-inventory.json:4587",
     ".sovereign/journey-evidence.json:1002",
     ".sovereign/journey-report.md:305",
-    ".sovereign/known-issues.md:3964",
+    ".sovereign/known-issues.md:4520",
     ".sovereign/license-report.json:470",
     ".sovereign/localization-findings.json:328",
     ".sovereign/localization-report.md:203",
-    ".sovereign/orchestrator-run.json:4274",
+    ".sovereign/orchestrator-run.json:4216",
     ".sovereign/otel-evidence.json:600",
     ".sovereign/packaging-evidence.json:261",
     ".sovereign/perf-findings.json:206",
@@ -173,8 +173,8 @@
     ".sovereign/requirements.json:9186",
     ".sovereign/risk-register.json:1550",
     ".sovereign/runtime-trace.json:7190",
-    ".sovereign/security-findings.json:370",
-    ".sovereign/security-report.md:265",
+    ".sovereign/security-findings.json:634",
+    ".sovereign/security-report.md:395",
     ".sovereign/signing-evidence.json:540",
     ".sovereign/simulation-report.json:1065",
     ".sovereign/upgrade-plan.json:113",
@@ -215,20 +215,20 @@
     "delivery/evidence/build-matrix.json:1681",
     "delivery/evidence/cicd.json:343",
     "delivery/evidence/completion-audit.json:1911",
-    "delivery/evidence/components.json:36493",
-    "delivery/evidence/connection-graph.json:13406",
-    "delivery/evidence/connection-health.json:16589",
-    "delivery/evidence/conventions.json:2328",
+    "delivery/evidence/components.json:36970",
+    "delivery/evidence/connection-graph.json:15052",
+    "delivery/evidence/connection-health.json:19249",
+    "delivery/evidence/conventions.json:2332",
     "delivery/evidence/cost-analysis.json:321",
     "delivery/evidence/decision-log.json:2450",
-    "delivery/evidence/decision-state.json:1358",
+    "delivery/evidence/decision-state.json:1357",
     "delivery/evidence/definition-of-done.json:1394",
     "delivery/evidence/delivery-manifest.json:7272",
     "delivery/evidence/dependency-intel.json:899",
     "delivery/evidence/design-findings.json:132",
     "delivery/evidence/documentation-index.json:629",
     "delivery/evidence/evidence-ledger.json:4698",
-    "delivery/evidence/execution-evidence.json:2835",
+    "delivery/evidence/execution-evidence.json:3763",
     "delivery/evidence/feasibility.json:1521",
     "delivery/evidence/feature-graph.json:1256",
     "delivery/evidence/interaction-inventory.json:4587",
@@ -253,14 +253,14 @@
     "delivery/evidence/requirements.json:9186",
     "delivery/evidence/risk-register.json:1550",
     "delivery/evidence/runtime-trace.json:7190",
-    "delivery/evidence/security-findings.json:370",
+    "delivery/evidence/security-findings.json:634",
     "delivery/evidence/signing-evidence.json:540",
     "delivery/evidence/simulation-report.json:1065",
     "delivery/evidence/upgrade-plan.json:113",
     "delivery/evidence/visual-findings.json:3524",
     "delivery/evidence/visual-observations.json:6491",
     "delivery/evidence/wiring-trace.json:2273",
-    "delivery/known-issues.md:3964",
+    "delivery/known-issues.md:4520",
     "dist/app.css:1408",
     "dist/app.js:2681",
     "dist/design-tokens.css:334",
@@ -317,6 +317,7 @@
     "test/db.test.js:536",
     "test/entities-api.test.js:1398",
     "test/entities.test.js:1311",
+    "test/page.test.js:12178",
     "test/perf.test.js:2747"
   ],
   "tables": [
@@ -327,7 +328,7 @@
   "independentJudge": {
     "ran": true,
     "status": 0,
-    "tail": "✔ data layer: tag.noteId must point at an existing note, and is removed with it (16.2512ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":1,\"p95\":4,\"p99\":6,\"heapStartBytes\":6251400,\"heapEndBytes\":13959520,\"heapGrowthBytes\":7708120,\"heapSlopeBytesPerSample\":539904}\n✔ perf: p95 latency + no runaway memory over a load burst (572.8077ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2008.2752\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
+    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (59.8095ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":1,\"p95\":4,\"p99\":5,\"heapStartBytes\":6249432,\"heapEndBytes\":14036992,\"heapGrowthBytes\":7787560,\"heapSlopeBytesPerSample\":546904}\n✔ perf: p95 latency + no runaway memory over a load burst (572.2928ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2609.1411\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
   },
   "statuses": [
     "COMPLETE",
@@ -336,8 +337,8 @@
     "COMPLETE",
     "ALREADY_MET",
     "ALREADY_MET",
-    "ALREADY_MET",
     "COMPLETE",
+    "ALREADY_MET",
     "ALREADY_MET"
   ]
 }
