@@ -1,0 +1,99 @@
+{
+  "probedAt": "2026-11-10T22:03:49.671Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+    "threads": 16,
+    "memory": {
+      "totalGiB": 31.31,
+      "freeGiB": 16.04
+    }
+  },
+  "ollama": {
+    "reachable": true,
+    "version": "0.40.16",
+    "models": [
+      {
+        "name": "nomic-embed-text:latest",
+        "sizeGiB": 0.26,
+        "family": "nomic-bert",
+        "params": "137M",
+        "quant": "F16"
+      },
+      {
+        "name": "qwen2.5:7b-instruct",
+        "sizeGiB": 4.36,
+        "family": "qwen2",
+        "params": "7.6B",
+        "quant": "Q4_K_M"
+      },
+      {
+        "name": "qwen2.5-coder:7b",
+        "sizeGiB": 4.36,
+        "family": "qwen2",
+        "params": "7.6B",
+        "quant": "Q4_K_M"
+      }
+    ],
+    "loadedNow": [],
+    "envOverrides": [],
+    "requiredByDualBrain": {
+      "gpt-oss:20b": false,
+      "qwen3.5:9b": false
+    }
+  },
+  "admission": {
+    "floorGiB": 4,
+    "note": "download size + 0.5 GiB per 4K of context; planning figure, not measured for these models",
+    "gpt-oss:20b": {
+      "needGiB": 14.5,
+      "freeGiB": 16.04,
+      "floorGiB": 4,
+      "allowed": false,
+      "headroomGiB": -2.5
+    },
+    "qwen3.5:9b": {
+      "needGiB": 8.1,
+      "freeGiB": 16.04,
+      "floorGiB": 4,
+      "allowed": true,
+      "headroomGiB": 3.9
+    }
+  },
+  "loadTest": {
+    "model": "qwen2.5-coder:7b",
+    "skipped": null,
+    "before": {
+      "totalGiB": 31.31,
+      "freeGiB": 16.04
+    },
+    "firstRequestMs": 11014,
+    "generateOk": true,
+    "timings": {
+      "loadMs": 9261,
+      "promptEvalMs": 1597,
+      "evalTokens": 2,
+      "evalMs": 129
+    },
+    "whileLoaded": {
+      "mem": {
+        "totalGiB": 31.31,
+        "freeGiB": 11.52
+      },
+      "psSizeGiB": 4.72,
+      "psSizeVramGiB": 0,
+      "contextLength": 4096,
+      "expiresAt": "2026-11-10T19:05:00.7580134-03:00"
+    },
+    "residentDeltaGiB": 4.52,
+    "unloadRequestStatus": 200,
+    "unloadConfirmedByPs": true,
+    "unloadConfirmMs": 566,
+    "after": {
+      "totalGiB": 31.31,
+      "freeGiB": 16.16
+    },
+    "memoryReturnedGiB": 4.64
+  }
+}
