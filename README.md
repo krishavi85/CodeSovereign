@@ -128,7 +128,7 @@ Two local agents can run beside the app (**Settings → Agents**): SovereignMind
 | Memory write-back | After a run the builder's own certificate calls SOVEREIGN VERIFIED, the app can offer SovereignMind three notes it writes from fixed templates (not by a model). They stay pending until you approve them in Settings; approved notes remain low-authority records. | [S3](docs/agents/BUILDER_S3_MEMORY_WRITEBACK_REPORT.md) |
 | Claw events | The app records build results in SovereignClaw; SovereignClaw's scheduler can raise a "re-verify" reminder that appears as a request and runs only when you click it, for the open project. Re-verify refreshes evidence, README and the delivery folder; it does not change source code. | [S4](docs/agents/BUILDER_S4_CLAW_EVENTS_REPORT.md) |
 
-What is **not** claimed: these screens have been exercised by automated tests and a scripted real-app harness, not by a person; plan quality from a small local model is weak; the packaged installer has not been rebuilt with these changes; the production release gate is still BLOCKED (see [`docs/CLAIMS_AUDIT.md`](docs/CLAIMS_AUDIT.md)).
+What is **not** claimed: these screens have been exercised by automated tests and a scripted real-app harness, not by a person; plan quality from a small local model is weak; the packaged app was rebuilt with these changes and passed the same acceptance runs from `win-unpacked` ([report](docs/agents/BUILDER_PACKAGED_BUILD_REPORT.md)), but the new installer was not run, nothing is signed, and no person has driven the packaged build; the production release gate is still BLOCKED (see [`docs/CLAIMS_AUDIT.md`](docs/CLAIMS_AUDIT.md)).
 
 ## Backend / Supabase
 

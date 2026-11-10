@@ -41,7 +41,7 @@ async function run() {
     const pass = steps.length > 0 && steps.every((s) => s.ok);
     try { await win.webContents.executeJavaScript("window.desktop.sovereign.stop('sovereignmind').then(function(){return 1})").catch(() => 0); } catch (_) { /* */ }
     try { await win.webContents.executeJavaScript("window.desktop.sovereign.stop('sovereignclaw').then(function(){return 1})").catch(() => 0); } catch (_) { /* */ }
-    try { const out = path.join(__dirname, '..', 'docs', 'evidence', 'app', 'builder-ws-acceptance.json'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify(evidence, null, 2)); } catch (_) { /* */ }
+    try { const out = process.env.CS_BWS_EVIDENCE || path.join(__dirname, '..', 'docs', 'evidence', 'app', 'builder-ws-acceptance.json'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify(evidence, null, 2)); } catch (_) { /* */ }
     console.log('[acceptance-builder-ws] ' + (pass ? 'PASS' : 'FAIL') + ' (' + steps.filter((s) => s.ok).length + '/' + steps.length + ')');
     for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (_) { /* */ } }
     await sleep(500);
