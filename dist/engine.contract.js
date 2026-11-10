@@ -312,7 +312,9 @@
     version: 1, way: 1, time: 1, day: 1, week: 1, month: 1, year: 1, number: 1, name: 1, title: 1, status: 1,
     web: 1, mobile: 1, desktop: 1, android: 1, ios: 1, extension: 1, browser: 1, server: 1, cloud: 1,
     test: 1, tests: 1, docker: 1, deployment: 1, environment: 1, access: 1, control: 1, management: 1,
-    example: 1, everything: 1, anything: 1, someone: 1, something: 1
+    example: 1, everything: 1, anything: 1, someone: 1, something: 1,
+    filter: 1, tab: 1, theme: 1, setting: 1, option: 1, shortcut: 1, animation: 1, export: 1, import: 1, integration: 1, analytic: 1, metric: 1,
+    notification: 1, style: 1, language: 1, widget: 1, plugin: 1, test: 1, mode: 1, layout: 1, sidebar: 1, menu: 1
   };
   // very small, deterministic singulariser — good enough for domain nouns
   function singular(w) {
@@ -355,6 +357,14 @@
     // The verb patterns above capture only the FIRST noun after the verb —
     // "manage recipes and ingredients" lost `ingredient`. Take the whole
     // coordinated list ("a, b and c") after a management verb.
+    // "a notes app with tags" / "a tracker with projects, labels and comments": plural nouns right after "<app-ish word> with" are things the app stores.
+    // Plural only (singular ones are usually features: "with search", "with dark mode"), and the stop list above still applies.
+    var PL = "[a-z][a-z-]{2,19}s";
+    var WITH = new RegExp("\\b(?:apps?|applications?|systems?|tools?|sites?|websites?|platforms?|managers?|trackers?|organi[sz]ers?|boards?|lists?|apis?|backends?)\\s+with\\s+(?:their |your |my |our |the |all |multiple |searchable |custom )*(" + PL + "(?:\\s*,\\s*(?:and\\s+)?" + PL + ")*(?:\\s*,?\\s+and\\s+" + PL + ")?)\\b", "gi");
+    var wm;
+    while ((wm = WITH.exec(raw)) !== null) {
+      wm[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/).forEach(function (w) { if (w) addHit(w); });
+    }
     var LIST = /\b(?:manage|managing|track|tracking|organi[sz]e|organi[sz]ing|store|storing|catalog(?:ue)?|record|recording|log|logging)\s+(?:their |your |my |our |the |all )*([a-z][a-z-]{2,20}(?:\s*,\s*(?:and\s+)?[a-z][a-z-]{2,20})*\s*,?\s+and\s+[a-z][a-z-]{2,20})\b/gi;
     var lm;
     while ((lm = LIST.exec(raw)) !== null) {

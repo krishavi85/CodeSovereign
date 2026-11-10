@@ -52,7 +52,13 @@ module.exports = async function (t) {
   t.ok('a three-item list is fully captured', orders.includes('order') && orders.includes('payment') && orders.includes('refund'));
 
   // regressions other suites rely on
-  t.equal('a task tracker still yields task', names(await derive('a task tracker with tags')).join(','), 'task');
+  // (changed with the tags fix: plural nouns right after "<app> with" are data the app stores, so tags is now an entity; task must still come first)
+  t.equal('a task tracker with tags yields task first, then tag', names(await derive('a task tracker with tags')).join(','), 'task,tag');
+  t.equal('a notes app with tags yields note then tag (the real-workspace request)', names(await derive('A small notes app with tags: a Node.js HTTP server with a JSON API, an in-memory store, a simple HTML page and tests.')).join(','), 'note,tag');
+  t.ok('a tag refers to the thing it labels', (await derive('a notes app with tags')).entities.find((e) => e.name === 'tag').fields.some((f) => f.name === 'noteId' && f.type === 'ref'));
+  t.equal('features are not entities: search, dark mode, auth, charts, filters', names(await derive('a notes app with search, dark mode, auth, charts and filters')).join(','), 'note');
+  t.equal('a coordinated plural list after "app with" is captured', names(await derive('a recipe app with labels, photos and reviews')).slice().sort().join(','), 'label,photo,review');   // "recipe" (singular, before "app") is not picked up: a known limit
+  t.ok('singular "with" phrases are left alone', !names(await derive('a todo app with reminder')).includes('reminder'));
   const pm = names(await derive('Build a project management tool with tasks, projects, and comments, with user accounts and admin roles'));
   t.ok('the project-management prompt still yields project, task, comment', ['project', 'task', 'comment'].every((n) => pm.includes(n)));
   const noDue = (await derive('a task tracker with tags')).entities.find((e) => e.name === 'task');

@@ -54,3 +54,22 @@ Make the request reach the contract: on "Run this plan", derive the contract fro
 - One request, one model, a throwaway project; not a packaged build.
 
 **Tests.** 7 new page checks (derive happens before the run and offline; the run receives contract, spec and objective; refusal when not buildable or on error; Product specialist source); full suite **5339 passed, 0 failed**.
+
+---
+
+## Update 2: tags are now extracted (re-run 12/12)
+
+**Cause.** `entitiesFromPrompt` takes entities from a fixed candidate list (`note`, `task`, ...) plus verb patterns ("manage X", "track X"). Nothing read "a notes app **with tags**", so `tag` was never found.
+
+**Fix** (`dist/engine.contract.js`, `genericEntities`): plural nouns right after "<app, system, tool, tracker, board, list, api...> with", including coordinated lists ("with labels, photos and reviews"), are taken as things the app stores. Plural only, because singular phrases are usually features ("with search", "with dark mode"). The stop list grew by the usual feature words (filter, tab, theme, setting, option, notification, export, import, integration, menu...). The existing "<A> ... <B>" rule then makes a tag refer to its note (`noteId`).
+
+**One existing test expectation changed on purpose:** `contract-entities.test.js` required "a task tracker with tags" to yield only `task`. It now yields `task,tag`, with `task` first. That assertion was a regression guard for another change, nothing else in the repository depends on that prompt, and keeping it would have meant tags were an entity in one phrase and not in another.
+
+**Tests.** 5 new entity checks (the real request gives `note,tag`; a tag refers to its note; features such as search, dark mode, auth, charts, filters stay out; a plural list is captured; a singular "with reminder" is left alone). Full suite **5344 passed, 0 failed**. Closed-loop `npm run acceptance`: **39/39** (generation not broken).
+
+**Real workspace, same request and model (69 s, 12/12).** Contract: "note, tag; 9 requirements". Generated schema: `notes` and `tags` (`tags.noteId` references `notes(id)` with ON DELETE CASCADE); `server.js` and `public/index.html` mention tags; builder 14 of 14; independent `npm test` exit 0; steps 4 COMPLETE, 6 ALREADY_MET, 0 FAILED. The plan again needed 3 attempts.
+
+**Limits that remain.**
+- The generated `test/api.test.js` has no tag-specific test, so "tests pass" says nothing about tags working end to end; the checks measure the contract's generic requirements per entity.
+- "recipe" in "a recipe app with labels" is still missed (singular noun before "app"); only plural nouns after "with" are added.
+- The rules are heuristics on English text. A request phrased differently ("notes you can tag") will still miss tags.
