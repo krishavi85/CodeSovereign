@@ -267,6 +267,15 @@ function createManager(o) {
     return { presenter: presenterOk(name), pending: (j.pending || []).slice(0, 50).map((e) => { const d = (e.info && e.info.display) || {}; return { id: short(e.id, 80), tool: short(d.tool || (e.info && e.info.tool), 60), operation: short(d.operation, 80), expiresAt: e.expiresAt }; }) };
   }
 
+  // S4: the few SovereignClaw calls the builder bridge may make, with the owner credential held here (never given to the page). Anything else is refused by name, method and path shape.
+  const CLAW_CALLS = [['GET', /^\/v1\/events$/], ['GET', /^\/v1\/schedule\/jobs$/], ['POST', /^\/v1\/events$/], ['POST', /^\/v1\/schedule\/jobs$/], ['POST', /^\/v1\/schedule\/jobs\/job-[0-9a-f]{16}\/delete$/]];
+  async function clawCall(name, method, p, body) {
+    need();
+    if (name !== 'sovereignclaw') throw new Error('not SovereignClaw');
+    if (!CLAW_CALLS.some(([m, re]) => m === method && re.test(p))) throw new Error('that SovereignClaw call is not allowed here');
+    return http(name, method, p, body, 15000);
+  }
+
   // Notes the BUILDER offered (origin app_evidence) that are still waiting. Only these: model-proposed or user notes are never listed or decided here.
   async function builderNotes(name) {
     need(); chatOnly(name);
@@ -384,7 +393,7 @@ function createManager(o) {
     return { cancelled: !!(r && r.cancelled) };
   }
 
-  return { AGENTS, builderChannel, enableBuilderChannel, disableBuilderChannel, advise, builderNotes, decideBuilderNote, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
+  return { AGENTS, builderChannel, enableBuilderChannel, disableBuilderChannel, advise, builderNotes, decideBuilderNote, clawCall, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
 }
 
 module.exports = { createManager, AGENTS };

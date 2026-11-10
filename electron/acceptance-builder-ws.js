@@ -40,6 +40,7 @@ async function run() {
   const finish = async () => {
     const pass = steps.length > 0 && steps.every((s) => s.ok);
     try { await win.webContents.executeJavaScript("window.desktop.sovereign.stop('sovereignmind').then(function(){return 1})").catch(() => 0); } catch (_) { /* */ }
+    try { await win.webContents.executeJavaScript("window.desktop.sovereign.stop('sovereignclaw').then(function(){return 1})").catch(() => 0); } catch (_) { /* */ }
     try { const out = path.join(__dirname, '..', 'docs', 'evidence', 'app', 'builder-ws-acceptance.json'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify(evidence, null, 2)); } catch (_) { /* */ }
     console.log('[acceptance-builder-ws] ' + (pass ? 'PASS' : 'FAIL') + ' (' + steps.filter((s) => s.ok).length + '/' + steps.length + ')');
     for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (_) { /* */ } }
@@ -57,6 +58,8 @@ async function run() {
     fs.writeFileSync(path.join(ws, 'README.md'), '# Notes\n\nA new project.\n');
 
     win = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    const consoleErrors = [];
+    win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) consoleErrors.push(String(message).slice(0, 300)); });
     const canonical = workspace.setRoot(ws);
     store.addRecent({ path: canonical, name: path.basename(canonical), at: Date.now() });
     trust.grant(canonical);
@@ -190,6 +193,64 @@ async function run() {
       rec('this real run was NOT SOVEREIGN VERIFIED (certificate: ' + evidence.certificateStatus + '), so the page offers nothing and SovereignMind received nothing', certVerified === false && (await evNotes('pending')).length === 0 && (await evNotes('approved')).length === 0, evidence.certificateStatus);
       evidence.memoryPositivePathExercised = false;
     }
+
+    // ---- S4: SovereignClaw reminder -> request -> click -> re-verify -> event back ----
+    const clawHome = path.join(userData, 'agents', 'sovereignclaw');
+    fs.mkdirSync(clawHome, { recursive: true });
+    fs.writeFileSync(path.join(clawHome, 'config.json'), JSON.stringify({ model: MODEL, ollamaUrl: OLLAMA, scheduler: { enabled: true, minIntervalMs: 1000, tickMs: 200 } }));
+    const cst = await call("window.desktop.sovereign.start('sovereignclaw')");
+    rec('SovereignClaw starts (real process, fast scheduler for the test)', cst.ok && cst.agent.state === 'running', cst.error);
+    const onClaw = await call("window.desktop.builder.setFlag('clawEvents', true)");
+    rec('the Claw events flag is turned on (native confirmation answered by the harness)', onClaw.ok && onClaw.flags.clawEvents === true, onClaw.error);
+    const clawTok = fs.readFileSync(path.join(clawHome, 'owner-token'), 'utf8').trim();
+    const claw = (method, p, body) => fetch('http://127.0.0.1:' + global.__sovPorts.sovereignclaw + p, { method, headers: { authorization: 'Bearer ' + clawTok, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+    const proj = path.basename(canonical);
+    const job = await claw('POST', '/v1/schedule/jobs', { name: 'reverify:' + proj, schedule: { type: 'every', everyMs: 1500 }, prompt: 'Reminder: the project is due to be re-verified. Reply with one short sentence.', tools: ['clock_now'], catchUp: 'skip', maxRuns: 1 });
+    rec('a re-verify reminder exists in the real Claw scheduler (made as its owner would)', job.status === 200, job.status + ' ' + proj);
+    let rq = null; for (let i = 0; i < 80 && !rq; i++) { const r = await call('window.desktop.builder.requests()'); rq = r.ok && r.requests && r.requests[0]; if (!rq) await sleep(500); }
+    evidence.clawRequest = rq || null;
+    rec('the scheduler\'s firing is read back by the app as ONE request for this project', !!rq && rq.project === proj, rq ? JSON.stringify(rq) : 'none');
+    if (!rq) throw new Error('no request arrived');
+
+    // show it in the real page; nothing may start
+    await win.loadFile(RENDERER); await sleep(2000);
+    await js('window.openProject(' + JSON.stringify(canonical) + '); true');
+    hasWs = false; for (let i = 0; i < 80 && !hasWs; i++) { hasWs = await js('!!(window.Engine && Engine.FS.__hasWorkspace && Engine.FS.__hasWorkspace())').catch(() => false); if (!hasWs) await sleep(250); }
+    await js("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(1500);
+    let banner = ''; for (let i = 0; i < 40; i++) { banner = await js("(document.getElementById('bldReq')||{innerText:''}).innerText"); if (/Re-verify now/.test(banner)) break; await js("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(500); }
+    evidence.clawBanner = banner;
+    if (!/Re-verify now/.test(banner)) evidence.clawDiag = await js("(async function(){ var f = await window.desktop.builder.flags(); var r = await window.desktop.builder.requests(); return JSON.stringify({ screen: window.S && S.screen, flags: f, req: r, hasPlanBtn: !!document.getElementById('bldPlanBtn'), hasReq: !!document.getElementById('bldReq'), welcome: (document.getElementById('welcomePrompt')||{}).tagName || null }); })()").catch((e) => String(e));
+    evidence.consoleErrors = consoleErrors.slice(0, 10);
+    const filesBefore = listFiles(ws);
+    await sleep(4000);
+    const filesQuiet = listFiles(ws);
+    rec('the request is shown in the real page with Re-verify now, and nothing ran or changed on disk while it waited', /SovereignClaw asks to re-verify/.test(banner) && /Re-verify now/.test(banner) && JSON.stringify(filesBefore) === JSON.stringify(filesQuiet), banner.slice(0, 200).replace(/\n/g, ' | '));
+    const t1 = Date.now();
+    await js("var rb = document.querySelector('button[data-req][data-act=run]'); if (rb) rb.click(); 1");
+    let fin = ''; for (let i = 0; i < 900; i++) { fin = await js("(document.getElementById('bldReq')||{innerText:''}).innerText"); if (/Re-verify finished|The re-verify stopped|Open the project/.test(fin)) break; await sleep(1000); }
+    evidence.clawResult = fin; evidence.reverifySeconds = Math.round((Date.now() - t1) / 1000);
+    const m = /Re-verify finished for .*: (\d+) of (\d+) checks met\. Certificate: (SOVEREIGN VERIFIED|not verified)/.exec(fin);
+    rec('the click re-verified the open project through the real builder (' + evidence.reverifySeconds + ' s)', !!m, fin.replace(/\n/g, ' | ').slice(0, 300));
+    const dod2 = await js("JSON.stringify((function(){ var d = Engine.DoD && Engine.DoD.load(); return d ? { n: Object.keys(d.criteria||{}).length, met: Object.keys(d.criteria||{}).filter(function(k){return d.criteria[k]===true}).length, pass: d.PASS, at: d.generatedAt } : null; })())").then(JSON.parse);
+    const cert2 = (() => { try { return fs.readFileSync(path.join(ws, '.sovereign', 'release-certificate.md'), 'utf8'); } catch (_) { return ''; } })();
+    rec('what the page said matches the builder\'s own records on disk (counts and certificate)', !!m && dod2 && Number(m[1]) === dod2.met && Number(m[2]) === dod2.n && ((m[3] === 'SOVEREIGN VERIFIED') === (/\*\*SOVEREIGN VERIFIED\*\*/.test(cert2) && dod2.pass === true)), JSON.stringify(dod2));
+    const filesAfter = listFiles(ws);
+    const changed = filesAfter.filter((x) => !filesBefore.includes(x)).concat(filesBefore.filter((x) => !filesAfter.includes(x))).map((x) => x.split(':')[0]).filter((x, i, a) => a.indexOf(x) === i);
+    // evidence, the refreshed delivery folder, the dev-server access log and the generated README are what a run refreshes; source, tests, database and package files must not change
+    const outside = changed.filter((x) => !/^(\.sovereign\/|\.data\/|delivery\/|logs\/|coverage\/|\.nyc_output\/|README\.md$)/.test(x));
+    evidence.reverifyChangedFiles = changed;
+    rec('re-verifying refreshed only evidence and generated documentation (.sovereign, .data, delivery/, logs/, README.md); no source, test, database or package file changed (' + changed.length + ' changed)', outside.length === 0, outside.join(', ') || 'none outside those folders');
+    // the event back in Claw
+    let be = null; for (let i = 0; i < 60 && !be; i++) { const l = await claw('GET', '/v1/events'); be = (l.body.events || []).find((e) => e.type === 'builder.build'); if (!be) await sleep(500); }
+    evidence.clawBuildEvent = be || null;
+    rec('Claw received the result as a fixed-shape event with no tools', !!be && Array.isArray(be.tools) && be.tools.length === 0 && be.payload && be.payload.kind === 'reverify' && be.payload.project === proj && Number(be.payload.checksTotal) === (m ? Number(m[2]) : -1), be ? JSON.stringify(be.payload) : 'none');
+    const rqAfter = await call('window.desktop.builder.requests()');
+    rec('the request is consumed: no request is waiting any more', rqAfter.ok && rqAfter.requests.length === 0);
+    const reAgain = await call('window.desktop.builder.resolve(' + JSON.stringify(rq.id) + ", 'run')");
+    rec('the same request cannot be resolved (run) a second time', reAgain.ok === false);
+    const rowsC = (await call('window.desktop.builder.audit()')).rows.filter((r) => /^claw-/.test(r.kind));
+    evidence.clawAudit = rowsC;
+    rec('the audit holds the report and the request decision with fingerprints only (no project name)', rowsC.some((r) => r.kind === 'claw-report' && r.outcome === 'sent') && rowsC.some((r) => r.kind === 'claw-request' && r.outcome === 'run') && !JSON.stringify(rowsC).includes(proj));
   } catch (e) {
     rec('unexpected error', false, String(e && e.message || e));
   } finally {

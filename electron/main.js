@@ -823,16 +823,18 @@ function registerIpc() {
   ipcMain.handle('sovereign:fileAccessDisable', async (_e, n) => { try { sovCandidate = null; return ok({ access: await sovereign.disableFileAccess(sovName(n)) }); } catch (e) { return fail(e); } });
   /* ---- Builder integration (experimental, every flag off by default). The flags live here in the main process; the page can only ask. Turning one on needs a native
      confirmation and creates a dedicated scoped, read-only channel to SovereignMind (never the owner token). With a flag off nothing is sent to any agent. ---- */
-  const builder = require('./lib/builder-bridge').createBridge({ manager: sovereign, getFlags: () => store.get('builderFlags') || {}, setFlags: (f) => store.set('builderFlags', f), auditFile: path.join(app.getPath('userData'), 'builder-audit.jsonl') });
+  const builder = require('./lib/builder-bridge').createBridge({ manager: sovereign, getFlags: () => store.get('builderFlags') || {}, setFlags: (f) => store.set('builderFlags', f), getHandled: () => store.get('builderHandled') || [], setHandled: (l) => store.set('builderHandled', l), auditFile: path.join(app.getPath('userData'), 'builder-audit.jsonl') });
   ipcMain.handle('builder:flags', async () => { try { return ok({ flags: builder.flags(), agentsEnabled: store.get('sovereignAgentsEnabled') === true }); } catch (e) { return fail(e); } });
   ipcMain.handle('builder:setFlag', async (_e, flag, on) => {
     try {
       if (!builder.FLAGS.includes(flag)) throw new Error('unknown flag');
       if (on === true) {
         if (store.get('sovereignAgentsEnabled') !== true) throw new Error('Turn on the Sovereign agents first (Settings, Agents).');
+        const clawTail = '\n\nSovereignClaw must be running. The app reads and writes only a few fixed things in it: it adds build-result events and "re-verify" reminders, and reads back the reminders that came due. A reminder only shows a request in the app; nothing is re-verified until you click. SovereignClaw cannot start a build.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
         const tail = '\n\nThis uses a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. Whether a build is verified is still decided by the checks, never by the agent.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
         const texts = {
           mindBrief: { title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?', detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)". The notes are advice only.' + tail },
+          clawEvents: { title: 'Claw events', message: 'Let the app and SovereignClaw exchange build events?', detail: 'After a build or a re-verify the app can record a short result in SovereignClaw (project name, verified or not, check counts; no files and no text). SovereignClaw\'s scheduler can also remind you to re-verify a project: the reminder appears as a request in the app and runs only when you click it.' + clawTail },
           mindMemory: { title: 'Memory write-back', message: 'Let the app offer SovereignMind notes from verified builds?', detail: 'After a build that the app\'s own checks mark SOVEREIGN VERIFIED, the app can offer SovereignMind a few short notes (what was built, which stack verified, how to verify again). The notes are written by the app from its check results, not by a model. They wait as "pending" in SovereignMind and are never used until you approve them there. Nothing is sent without your click.' + tail },
           mindPlan: { title: 'Plan proposal', message: 'Let SovereignMind propose a task plan?', detail: 'The app sends the same short summary (secrets and key files left out) and SovereignMind proposes a list of build steps. The app keeps only steps that name one of its own built-in specialists, in a fixed format, and shows the rest as discarded with reasons. Nothing runs until you click "Run this plan"; running it uses the builder\'s normal specialists and checks, and those steps can write files in the current project.' + tail }
         };
@@ -862,6 +864,20 @@ function registerIpc() {
       return ok({ decision, notes: await sovereign.builderNotes('sovereignmind') });
     } catch (e) { return fail(e); }
   });
+  // S4 (flag clawEvents). Fixed-shape calls only; the page never names a path, token or tool.
+  ipcMain.handle('builder:report', async (_e, input) => { try { return ok(await builder.report(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:requests', async () => { try { return ok(await builder.requests()); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:resolve', async (_e, id, decision) => { try { return ok(await builder.resolveRequest(String(id), String(decision))); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:reminders', async () => { try { return ok(await builder.reminders()); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:schedule', async (_e, project, every) => {
+    try {
+      if (builder.flags().clawEvents !== true) return ok({ ok: false, off: true, error: 'Claw events are turned off.' });
+      const yes = await sovConfirm({ yes: 'Add reminder', title: 'Re-verify reminder', message: 'Ask SovereignClaw to remind you to re-verify "' + String(project).slice(0, 48) + '" ' + (every === 'weekly' ? 'every week' : 'every day') + '?', detail: 'SovereignClaw will raise a reminder on that schedule while it is running. Each reminder makes the local model write one short sentence. The app then shows a request; nothing is re-verified until you click it. Re-verifying refreshes the project\'s evidence files, generated README and delivery folder (not the source code). You can remove the reminder in Settings.' });
+      if (!yes) return ok({ ok: false, cancelled: true });
+      return ok(await builder.schedule({ project: String(project), every: String(every) }));
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('builder:unschedule', async (_e, id) => { try { return ok(await builder.unschedule(String(id))); } catch (e) { return fail(e); } });
   ipcMain.handle('builder:audit', async () => { try { return ok({ rows: builder.audit(50) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {

@@ -300,7 +300,7 @@ async function builderAcceptance(h) {
   const SECRET = 'sk-live-ABCDEF0123456789abcdef0123456789';
   try {
     const keys = await call('Object.keys(' + B + ').sort()');
-    rec('builder: the preload exposes eight builder calls (flags, setFlag, brief, plan, remember, notes, decideNote, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,decideNote,flags,notes,plan,remember,setFlag', keys.join(','));
+    rec('builder: the preload exposes fourteen builder calls (flags, setFlag, brief, plan, remember, notes, decideNote, report, requests, resolve, reminders, schedule, unschedule, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,decideNote,flags,notes,plan,remember,reminders,report,requests,resolve,schedule,setFlag,unschedule', keys.join(','));
     const f0 = await call(B + '.flags()');
     rec('builder: every flag is off on a fresh data folder, and there is no audit file', f0.ok && f0.flags.mindBrief === false && f0.flags.mindPlan === false && !fs.existsSync(auditFile));
     const input = { project: 'Notes', request: 'Build a small notes app with tags. My key is ' + SECRET, context: { files: ['index.html', 'src/app.js', '.env', 'keys/id_rsa'], deps: ['express'], readme: '# Notes\nA tiny notes app.\napi_key = ' + SECRET + '\n' } };

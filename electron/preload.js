@@ -138,6 +138,12 @@ contextBridge.exposeInMainWorld('desktop', {
     brief: (input) => invoke('builder:brief', input),
     plan: (input) => invoke('builder:plan', input),
     remember: (input) => invoke('builder:remember', input),
+    report: (input) => invoke('builder:report', input),
+    requests: () => invoke('builder:requests'),
+    resolve: (id, decision) => invoke('builder:resolve', String(id), String(decision)),
+    reminders: () => invoke('builder:reminders'),
+    schedule: (project, every) => invoke('builder:schedule', String(project), String(every)),
+    unschedule: (id) => invoke('builder:unschedule', String(id)),
     notes: () => invoke('builder:notes'),
     decideNote: (id, decision) => invoke('builder:decideNote', String(id), String(decision)),
     audit: () => invoke('builder:audit')

@@ -85,7 +85,13 @@ const spec = {
     const x = rt.extra;
     const safeTools = () => rt.registry.describe().filter((t) => t.perm === 'own' || t.perm === 'read').map((t) => t.name);
     return [
-      { method: 'POST', path: '/v1/events', handler: (c) => { need(typeof c.body.type === 'string', 'type is required'); return x.events.enqueue(c.body.type, c.body.payload, c.body.prompt, 'api'); } },
+      // M3.21: an owner caller may NARROW the tools the handling run gets (tools: [] = none). The list can only name tools this agent really has; omitting it keeps the old behaviour.
+      { method: 'POST', path: '/v1/events', handler: (c) => {
+        need(typeof c.body.type === 'string', 'type is required');
+        const t = c.body.tools;
+        need(t === undefined || (Array.isArray(t) && t.length <= 20 && t.every((n) => typeof n === 'string' && safeTools().indexOf(n) >= 0)), 'tools must be a list of tool names this agent has');
+        return x.events.enqueue(c.body.type, c.body.payload, c.body.prompt, 'api', t === undefined ? undefined : { tools: t });
+      } },
       { method: 'GET', path: '/v1/events', handler: () => ({ events: x.events.list(50) }) },
       { method: 'GET', path: '/v1/events/:id', handler: (c) => { const e = x.events.get(c.params.id); if (!e) throw err('NOT_FOUND', 'event not found'); return e; } },
       // inbound gate for a channel that authenticates its own senders. Unknown senders are refused and audited; accepted messages become events

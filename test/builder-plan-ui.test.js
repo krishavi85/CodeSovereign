@@ -94,7 +94,7 @@ module.exports = async function (t) {
   const dism = await load(api(), orch); dism.T.st.flags.mindPlan = true; dism.T.st.loaded = true;
   dism.T.proposePlan(); await flush();
   const src = fs.readFileSync(path.join(dist, 'app.builder.js'), 'utf8');
-  t.ok('plan ui: the only call that starts work is Engine.Orchestrator.run inside runPlan (nothing else in the module can start a run)', (src.match(/Orchestrator\.run\(/g) || []).length === 1 && /function runPlan\(\)[\s\S]*Orchestrator\.run\(/.test(src) && !/Engine\.Agents\.run|Scaffold\.(generate|writeTo)|Engine\.Agent\.run/.test(src));
+  t.ok('plan ui: work can start in exactly two places, both behind a click: Engine.Orchestrator.run inside runPlan (Run this plan) and inside reverify (S4, reached only from the Re-verify now click handler); nothing else in the module can start a run', (src.match(/Orchestrator\.run\(/g) || []).length === 2 && /function runPlan\(\)[\s\S]*Orchestrator\.run\(/.test(src) && /function reverify\(project\)[\s\S]*Orchestrator\.run\(/.test(src) && (src.match(/reverify\(/g) || []).length === 2 && /return reverify\(r\.project\)/.test(src) && !/Engine\.Agents\.run|Scaffold\.(generate|writeTo)|Engine\.Agent\.run/.test(src));
 
   // ---- the request must reach the contract (found in the real-workspace run) ----
   const before2 = runs.length, dBefore = derived.length;
