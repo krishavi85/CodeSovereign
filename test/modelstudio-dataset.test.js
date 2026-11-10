@@ -464,6 +464,25 @@ module.exports = async function (t) {
       const p1 = imp(c, [s2.sourceId], { name: 'one' }); let busy = null; try { await imp(c, [s2.sourceId], { name: 'two' }); } catch (e) { busy = e.code; } await p1;
       t.equal('a second import while one is running is refused (BUSY)', busy, 'BUSY');
 
+      // untrusted content is data: nothing in a hostile folder can start a process, run a hook or change what the app may do
+      const marker = path.join(w, 'EXECUTED.marker'); const mk2 = JSON.stringify(marker);
+      const hostile = makeRepo(w, 'hostile', { license: 'MIT', files: {
+        'run.js': 'require("fs").writeFileSync(' + mk2 + ', "x");\n' + genCode('hostrun', 20),
+        'package.json': JSON.stringify({ name: 'h', license: 'MIT', scripts: { postinstall: 'node -e "require(\'fs\').writeFileSync(' + marker.replace(/\\/g, '/') + ',1)"', test: 'calc.exe' } }),
+        'a;b.js': genCode('semi', 20), '$(calc).js': genCode('subst', 20), 'x`y`.js': genCode('tick', 20), 'sub/&&whoami.js': genCode('amp', 20),
+        '.git/hooks/post-checkout': '#!/bin/sh\ntouch ' + marker.replace(/\\/g, '/') + '\n', '.git/config': '[core]\n\tfsmonitor = calc.exe\n\tsshCommand = calc.exe\n',
+        '.github/workflows/ci.yml': 'on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: calc.exe\n', 'Makefile': 'all:\n\tcalc.exe\n', 'setup.py': 'import os; os.system("calc.exe")\n'
+      } });
+      const cp = require('child_process'); const spawned = []; const saved0 = {};
+      for (const k of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) { saved0[k] = cp[k]; cp[k] = function (...a) { spawned.push(k + ':' + String(a[0])); throw new Error('process creation is not allowed in this test'); }; }
+      const beforeFlag = c.status().enabled; const beforeTables = c.internal.ensure().db.all("SELECT name FROM sqlite_master WHERE type IN ('table','trigger')").length;
+      let hres; try { hres = await imp(c, [c.internal.approveSourcePath(hostile).sourceId], { name: 'hostile-set' }); } finally { for (const k of Object.keys(saved0)) cp[k] = saved0[k]; }
+      t.ok('a hostile folder (hooks, scripts, odd file names, a git fsmonitor setting) imports as plain data', hres.created === true || hres.outcome === 'EMPTY');
+      t.deepEqual('...and no process was created by the import', spawned, []);
+      t.equal('...no script from it ran (marker file absent)', fs.existsSync(marker), false);
+      t.ok('...the application flag and the registry schema are unchanged by it', c.status().enabled === beforeFlag && c.internal.ensure().db.all("SELECT name FROM sqlite_master WHERE type IN ('table','trigger')").length === beforeTables);
+      t.ok('...the git hook, config, workflow and build files were never read as examples', hres.created ? !JSON.stringify(readJsonl(path.join(datasetDir(c, hres.datasetId, 'train'), fs.readdirSync(datasetDir(c, hres.datasetId, 'train')).find((f) => /^examples/.test(f))))).match(/post-checkout|fsmonitor|workflows|Makefile/) : true);
+
       // chat records
       const chat = [
         { messages: [{ role: 'user', content: 'Write a function that adds two numbers and returns the sum.' }, { role: 'assistant', content: 'function add(a, b) {\n  return a + b;\n}\n\n// Usage: add(2, 3) returns 5 and works for any two numbers you pass in.\n' }] },
