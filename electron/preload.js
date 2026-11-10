@@ -168,6 +168,25 @@ contextBridge.exposeInMainWorld('desktop', {
     cancel: (name, sessionId) => invoke('sovereign:cancel', name, sessionId)
   },
 
+  /* Sovereign Model Studio (experimental, off by default). Plain requests only: the main process validates every request and response against a schema,
+     the page never passes a path (folders are chosen in a native dialog and come back as an opaque id), and there is no method that starts a process. */
+  modelStudio: {
+    status: () => invoke('modelstudio:status', {}),
+    setEnabled: (enabled) => invoke('modelstudio:setEnabled', { enabled: enabled === true }),
+    capability: (req) => invoke('modelstudio:capability', req == null ? {} : req),
+    baseModels: () => invoke('modelstudio:baseModels', {}),
+    jobCreate: (req) => invoke('modelstudio:jobCreate', req),
+    jobs: () => invoke('modelstudio:jobs', {}),
+    jobGet: (req) => invoke('modelstudio:jobGet', req),
+    audit: (req) => invoke('modelstudio:audit', req == null ? {} : req),
+    datasetPickSource: () => invoke('modelstudio:datasetPickSource', {}),
+    datasetSources: () => invoke('modelstudio:datasetSources', {}),
+    datasetImport: (req) => invoke('modelstudio:datasetImport', req),
+    datasets: () => invoke('modelstudio:datasets', {}),
+    datasetGet: (req) => invoke('modelstudio:datasetGet', req),
+    datasetVerify: (req) => invoke('modelstudio:datasetVerify', req)
+  },
+
   hermes: {
     getStatus: (key) => invoke('hermes:status', key),
     install: () => invoke('hermes:install'),

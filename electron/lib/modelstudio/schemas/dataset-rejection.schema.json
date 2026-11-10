@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "sms/dataset-rejection/1",
+  "title": "SMS rejected candidate",
+  "description": "A candidate that did not become an example. It has no target and no messages, so a rejected candidate can never be read as a supervised target. Content is not stored: only a hash and the reasons.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["label", "source_uri", "repository_id", "reasons", "content_hash"],
+  "properties": {
+    "label": { "const": "rejected" },
+    "source_uri": { "type": "string", "maxLength": 600 },
+    "repository_id": { "type": "string" },
+    "reasons": { "type": "array", "minItems": 1, "items": { "type": "string", "maxLength": 80 } },
+    "content_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+  }
+}

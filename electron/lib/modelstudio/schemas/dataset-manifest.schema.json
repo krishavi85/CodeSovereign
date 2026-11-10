@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "sms/dataset-manifest/1",
+  "title": "SMS immutable dataset manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "dataset_id", "name", "role", "created_at", "generator", "sources", "parameters", "split", "tokenizer", "files", "counts", "content_root", "manifest_hash"],
+  "properties": {
+    "manifest_version": { "const": 1 },
+    "dataset_id": { "type": "string", "pattern": "^ds_[0-9a-f]{16}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "role": { "enum": ["train", "sealed_eval"] },
+    "created_at": { "type": "string" },
+    "generator": { "type": "object", "required": ["name", "version", "implementation"], "properties": { "name": { "type": "string" }, "version": { "type": "string" }, "implementation": { "enum": ["node"] } } },
+    "sources": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["source_id", "repository_id", "display_name", "revision", "license_id", "license_verdict", "permission_scope", "ownership", "provenance_hash"],
+        "properties": {
+          "source_id": { "type": "string" },
+          "repository_id": { "type": "string" },
+          "display_name": { "type": "string" },
+          "revision": { "type": ["string", "null"] },
+          "license_id": { "type": "string" },
+          "license_verdict": { "const": "allowed" },
+          "permission_scope": { "enum": ["train_and_eval", "eval_only"] },
+          "ownership": { "enum": ["owned", "third_party"] },
+          "provenance_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "parameters": { "type": "object" },
+    "split": {
+      "type": "object",
+      "required": ["algorithm", "seed", "ratios", "group_count", "warnings"],
+      "properties": {
+        "algorithm": { "type": "string" },
+        "seed": { "type": "string" },
+        "ratios": { "type": "object" },
+        "chronological": { "type": ["object", "null"] },
+        "group_count": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tokenizer": { "type": "object", "required": ["kind", "exact"], "properties": { "kind": { "type": "string" }, "exact": { "const": false }, "chars_per_token": { "type": "number" } } },
+    "files": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": false, "required": ["name", "sha256", "bytes", "records"], "properties": { "name": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "bytes": { "type": "integer", "minimum": 0 }, "records": { "type": "integer", "minimum": 0 } } }
+    },
+    "counts": { "type": "object" },
+    "content_root": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "manifest_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

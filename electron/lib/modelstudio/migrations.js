@@ -1,0 +1,258 @@
+'use strict';
+/* Versioned SQLite migrations for the SMS registry. Metadata only: no checkpoint, weight or dataset content is ever stored in
+ * the database (a test asserts the schema has no BLOB column). Each migration is applied once, in a transaction, and its sha256
+ * is recorded; an edited migration or a database from a NEWER build is refused rather than guessed at. */
+const { JOB_STATES, TERMINAL_STATES, AGENTS, RUNTIMES } = require('./constants');
+
+const q = (a) => a.map((s) => "'" + s + "'").join(', ');
+const TERM = q(TERMINAL_STATES);
+
+const M1_TABLES = `
+CREATE TABLE base_models (
+  base_model_id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  hf_repo_id TEXT,
+  revision TEXT CHECK (revision IS NULL OR length(revision) = 40),
+  license_id TEXT,
+  license_status TEXT NOT NULL CHECK (license_status IN ('unverified_from_spec','verified','rejected')),
+  context_tokens INTEGER CHECK (context_tokens IS NULL OR context_tokens > 0),
+  context_status TEXT NOT NULL DEFAULT 'unknown' CHECK (context_status IN ('unverified_from_spec','verified','unknown')),
+  architecture TEXT,
+  modality TEXT NOT NULL DEFAULT 'text' CHECK (modality = 'text'),
+  weights_format TEXT NOT NULL DEFAULT 'safetensors' CHECK (weights_format = 'safetensors'),
+  requires_remote_code INTEGER NOT NULL DEFAULT 0 CHECK (requires_remote_code = 0),
+  status TEXT NOT NULL DEFAULT 'unverified' CHECK (status IN ('unverified','approved','blocked')),
+  source TEXT NOT NULL CHECK (source IN ('spec','user')),
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE datasets (
+  dataset_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  role TEXT NOT NULL CHECK (role IN ('train','sealed_eval')),
+  status TEXT NOT NULL CHECK (status IN ('ready','blocked')),
+  manifest_hash TEXT NOT NULL CHECK (length(manifest_hash) = 64),
+  manifest_rel_path TEXT NOT NULL,
+  example_count INTEGER NOT NULL DEFAULT 0,
+  split_counts_json TEXT NOT NULL DEFAULT '{}',
+  split_algorithm TEXT,
+  split_seed TEXT,
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'user'
+);
+
+CREATE TABLE dataset_sources (
+  source_id TEXT PRIMARY KEY,
+  dataset_id TEXT REFERENCES datasets(dataset_id),
+  source_type TEXT NOT NULL CHECK (source_type IN ('local_folder','local_repository','local_jsonl')),
+  display_name TEXT NOT NULL,
+  approved_path TEXT NOT NULL,
+  path_hash TEXT NOT NULL,
+  repository_id TEXT,
+  revision TEXT,
+  declared_license TEXT,
+  detected_license TEXT,
+  license_id TEXT,
+  license_verdict TEXT CHECK (license_verdict IS NULL OR license_verdict IN ('allowed','blocked')),
+  license_reason TEXT,
+  ownership TEXT CHECK (ownership IS NULL OR ownership IN ('owned','third_party')),
+  permission_scope TEXT CHECK (permission_scope IS NULL OR permission_scope IN ('train_and_eval','eval_only')),
+  provenance_hash TEXT,
+  status TEXT NOT NULL CHECK (status IN ('approved','provenance_recorded','ingested','blocked')),
+  file_counts_json TEXT NOT NULL DEFAULT '{}',
+  approved_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE dataset_examples_index (
+  dataset_id TEXT NOT NULL REFERENCES datasets(dataset_id),
+  example_id TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  repository_id TEXT NOT NULL,
+  split TEXT NOT NULL CHECK (split IN ('train','validation','test','sealed')),
+  cluster_id TEXT,
+  task_type TEXT NOT NULL,
+  quality_score REAL NOT NULL,
+  tokens_estimate INTEGER NOT NULL,
+  lsh_bands TEXT,
+  PRIMARY KEY (dataset_id, example_id)
+);
+
+CREATE TABLE experiments (
+  experiment_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  base_model_id TEXT NOT NULL REFERENCES base_models(base_model_id),
+  dataset_id TEXT NOT NULL REFERENCES datasets(dataset_id),
+  hypothesis TEXT,
+  config_json TEXT NOT NULL DEFAULT '{}',
+  config_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE training_jobs (
+  job_id TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiments(experiment_id),
+  parent_job_id TEXT REFERENCES training_jobs(job_id),
+  state TEXT NOT NULL CHECK (state IN (${q(JOB_STATES)})),
+  block_code TEXT,
+  block_reason TEXT,
+  device_request TEXT NOT NULL CHECK (device_request IN ('auto','cpu','gpu')),
+  method TEXT NOT NULL DEFAULT 'lora-bf16',
+  dataset_manifest_hash TEXT NOT NULL CHECK (length(dataset_manifest_hash) = 64),
+  base_model_id TEXT NOT NULL REFERENCES base_models(base_model_id),
+  current_attempt_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE job_attempts (
+  attempt_id TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES training_jobs(job_id),
+  attempt_no INTEGER NOT NULL CHECK (attempt_no >= 1),
+  resumes_attempt_id TEXT REFERENCES job_attempts(attempt_id),
+  state TEXT NOT NULL CHECK (state IN (${q(JOB_STATES)})),
+  started_at TEXT,
+  ended_at TEXT,
+  exit_code INTEGER,
+  error_code TEXT,
+  error_text TEXT,
+  UNIQUE (job_id, attempt_no)
+);
+
+CREATE TABLE checkpoints (
+  checkpoint_id TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES training_jobs(job_id),
+  attempt_id TEXT REFERENCES job_attempts(attempt_id),
+  step INTEGER NOT NULL CHECK (step >= 0),
+  rel_path TEXT NOT NULL,
+  sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+  size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0),
+  format TEXT NOT NULL DEFAULT 'safetensors' CHECK (format = 'safetensors'),
+  status TEXT NOT NULL DEFAULT 'valid' CHECK (status IN ('valid','corrupt','pruned')),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE metrics (
+  metric_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT NOT NULL REFERENCES training_jobs(job_id),
+  attempt_id TEXT REFERENCES job_attempts(attempt_id),
+  step INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  value REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE model_versions (
+  model_version_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  kind TEXT NOT NULL CHECK (kind IN ('base','adapter','merged')),
+  base_model_id TEXT NOT NULL REFERENCES base_models(base_model_id),
+  parent_model_version_id TEXT REFERENCES model_versions(model_version_id),
+  job_id TEXT REFERENCES training_jobs(job_id),
+  checkpoint_id TEXT REFERENCES checkpoints(checkpoint_id),
+  agent_scope TEXT NOT NULL CHECK (agent_scope IN ('shared', ${q(AGENTS)})),
+  artifact_rel_path TEXT,
+  artifact_sha256 TEXT CHECK (artifact_sha256 IS NULL OR length(artifact_sha256) = 64),
+  status TEXT NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','approved','rejected','retired')),
+  created_at TEXT NOT NULL,
+  UNIQUE (name, version, agent_scope)
+);
+
+CREATE TABLE evaluations (
+  evaluation_id TEXT PRIMARY KEY,
+  model_version_id TEXT REFERENCES model_versions(model_version_id),
+  base_model_id TEXT REFERENCES base_models(base_model_id),
+  dataset_id TEXT REFERENCES datasets(dataset_id),
+  suite TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','running','completed','failed')),
+  summary_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  completed_at TEXT
+);
+
+CREATE TABLE evaluation_cases (
+  case_id TEXT PRIMARY KEY,
+  evaluation_id TEXT NOT NULL REFERENCES evaluations(evaluation_id),
+  example_id TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('pass','fail','error','skipped')),
+  score REAL,
+  detail_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE deployments (
+  deployment_id TEXT PRIMARY KEY,
+  model_version_id TEXT NOT NULL REFERENCES model_versions(model_version_id),
+  agent TEXT NOT NULL CHECK (agent IN (${q(AGENTS)})),
+  runtime TEXT NOT NULL CHECK (runtime IN (${q(RUNTIMES)})),
+  runtime_model_name TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending','active','rolled_back','failed')),
+  previous_deployment_id TEXT REFERENCES deployments(deployment_id),
+  created_at TEXT NOT NULL,
+  activated_at TEXT
+);
+
+CREATE TABLE approvals (
+  approval_id TEXT PRIMARY KEY,
+  subject_type TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('pending','granted','denied')),
+  requested_by TEXT NOT NULL,
+  decided_by TEXT,
+  reason TEXT,
+  requested_at TEXT NOT NULL,
+  decided_at TEXT
+);
+
+CREATE TABLE audit_events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  subject_type TEXT,
+  subject_id TEXT,
+  detail_json TEXT NOT NULL DEFAULT '{}',
+  prev_hash TEXT NOT NULL,
+  hash TEXT NOT NULL
+);
+`;
+
+const M2_INDEXES_AND_GUARDS = `
+CREATE INDEX idx_examples_hash ON dataset_examples_index(content_hash);
+CREATE INDEX idx_examples_split ON dataset_examples_index(dataset_id, split);
+CREATE INDEX idx_sources_dataset ON dataset_sources(dataset_id);
+CREATE INDEX idx_jobs_state ON training_jobs(state);
+CREATE INDEX idx_attempts_job ON job_attempts(job_id);
+CREATE INDEX idx_checkpoints_job ON checkpoints(job_id, step);
+CREATE INDEX idx_metrics_job ON metrics(job_id, name, step);
+CREATE INDEX idx_deploy_agent ON deployments(agent, status);
+CREATE INDEX idx_models_agent ON model_versions(agent_scope, status);
+
+-- the audit trail is append-only
+CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+
+-- a dataset manifest is immutable once recorded; a dataset is never edited or removed in place
+CREATE TRIGGER datasets_immutable BEFORE UPDATE OF dataset_id, role, manifest_hash, manifest_rel_path, example_count, split_counts_json, split_algorithm, split_seed ON datasets BEGIN SELECT RAISE(ABORT, 'a dataset manifest is immutable'); END;
+CREATE TRIGGER datasets_no_delete BEFORE DELETE ON datasets BEGIN SELECT RAISE(ABORT, 'a dataset manifest is immutable'); END;
+
+-- a job is bound to one dataset manifest and one base model for life
+CREATE TRIGGER jobs_bound_inputs BEFORE UPDATE OF dataset_manifest_hash, base_model_id, experiment_id ON training_jobs BEGIN SELECT RAISE(ABORT, 'a job keeps its dataset manifest and base model'); END;
+-- terminal states never move again (in particular never back to RUNNING); resuming is a NEW attempt on a NEW job state path, never an edit of a finished one
+CREATE TRIGGER jobs_terminal_state BEFORE UPDATE OF state ON training_jobs WHEN OLD.state IN (${TERM}) BEGIN SELECT RAISE(ABORT, 'a terminal job state never changes'); END;
+CREATE TRIGGER attempts_terminal_state BEFORE UPDATE OF state ON job_attempts WHEN OLD.state IN (${TERM}) BEGIN SELECT RAISE(ABORT, 'a terminal attempt state never changes'); END;
+
+-- an artifact reference is fixed once written (no training "in place")
+CREATE TRIGGER models_artifact_fixed BEFORE UPDATE OF artifact_sha256, artifact_rel_path, base_model_id, kind ON model_versions WHEN OLD.artifact_sha256 IS NOT NULL BEGIN SELECT RAISE(ABORT, 'a model version artifact is immutable'); END;
+CREATE TRIGGER checkpoints_fixed BEFORE UPDATE OF sha256, rel_path, size_bytes ON checkpoints BEGIN SELECT RAISE(ABORT, 'a checkpoint record is immutable'); END;
+`;
+
+const MIGRATIONS = [
+  { version: 1, name: 'core_tables', sql: M1_TABLES },
+  { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS }
+];
+
+module.exports = { MIGRATIONS };

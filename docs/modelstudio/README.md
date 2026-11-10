@@ -1,0 +1,36 @@
+# Sovereign Model Studio (SMS)
+
+An offline-first subsystem for preparing datasets and (in later PRs) fine-tuning, evaluating, registering and deploying open-weight
+models for the app's agents. First target: Qwen/Qwen3.5-9B -> "SovereignCoder-9B-v1" (bf16 LoRA, text/code only).
+
+## Status of this branch
+
+| PR | Scope | State |
+|---|---|---|
+| 1 | Foundation and threat model | this commit |
+| 2 | Dataset Factory | the next commit; `dataset-service.js` is a placeholder in this one |
+| 3-9 | Python training worker, evaluation, registry/deployment, full UI, verified feedback, release hardening, SovereignMind/SovereignClaw integration | **not started** |
+
+**No training exists in this build, none was run, and no model was downloaded.** No GPU is available on the development machine.
+Production release gate: still BLOCKED (unchanged by this work).
+
+## Turn it on
+
+Off by default. Either Settings -> "Model Studio" -> switch, or the developer variable `CODESOVEREIGN_MODEL_STUDIO=1`. The state is
+`modelStudioEnabled` in `desktop-state.json`. While off, the rail button and the screen do not exist and nothing is written to disk.
+
+## Where things are
+
+* Main process: `electron/lib/modelstudio/` (`controller`, `ipc`, `policy`, `dataset-service`, `model-registry`, `migrations`,
+  `experiment-store`, `artifact-store`, `audit`, `capability`, `state-machine`, `schema`, `stubs`, `dataset/*`, `schemas/*.json`).
+* Page: `dist/app.modelstudio.js`, `dist/modelstudio/view.js`.
+* Bridge: `window.desktop.modelStudio` (preload) -> channels `modelstudio:*` (14), guarded and schema-validated.
+* Tests: `node test/run.js modelstudio` (`modelstudio-foundation`, `modelstudio-ipc` incl. the page/flag-off checks, `modelstudio-dataset`).
+
+## Documents
+
+* [BASELINE_VERIFICATION.md](BASELINE_VERIFICATION.md): the spec checked against this repository; what is unverified.
+* [SECURITY_AND_THREAT_MODEL.md](SECURITY_AND_THREAT_MODEL.md)
+* [HARDWARE_CAPABILITY_MATRIX.md](HARDWARE_CAPABILITY_MATRIX.md)
+* [JOB_STATE_MACHINE.md](JOB_STATE_MACHINE.md), [REGISTRY_SCHEMA.md](REGISTRY_SCHEMA.md)
+* [adr/](adr/) decision records 0001-0009

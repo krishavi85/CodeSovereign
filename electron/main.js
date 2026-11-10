@@ -606,6 +606,19 @@ function registerIpc() {
       return _hwCache;
     } catch (e) { return fail(e); }
   });
+  /* ---- Sovereign Model Studio (experimental, OFF by default): foundation + dataset factory. No training exists in this build.
+     Every channel goes through the sender guard above; requests/responses are schema-validated in lib/modelstudio/ipc.js; the page never
+     names a path (folders are chosen in the native dialog below and referred to by an opaque id). ---- */
+  const modelStudio = require('./lib/modelstudio').create({
+    dataDir: path.join(app.getPath('userData'), 'modelstudio'),
+    flag: { get: () => store.get('modelStudioEnabled') === true, set: (on) => store.set('modelStudioEnabled', on === true) },
+    hardwareProbe: async () => (_hwCache && Date.now() - _hwCache.at < 60000 ? _hwCache : (_hwCache = await hardware.probe(app))),
+    pickFolder: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a folder to use as a dataset source', properties: ['openDirectory'], buttonLabel: 'Use this folder' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    }
+  });
+  require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }
   });
