@@ -7,8 +7,8 @@ models for the app's agents. First target: Qwen/Qwen3.5-9B -> "SovereignCoder-9B
 
 | PR | Scope | State |
 |---|---|---|
-| 1 | Foundation and threat model | this commit |
-| 2 | Dataset Factory | the next commit; `dataset-service.js` is a placeholder in this one |
+| 1 | Foundation and threat model | implemented here (local commit) |
+| 2 | Dataset Factory | implemented here, in Node (local commit) |
 | 3-9 | Python training worker, evaluation, registry/deployment, full UI, verified feedback, release hardening, SovereignMind/SovereignClaw integration | **not started** |
 
 **No training exists in this build, none was run, and no model was downloaded.** No GPU is available on the development machine.
@@ -33,4 +33,6 @@ Off by default. Either Settings -> "Model Studio" -> switch, or the developer va
 * [SECURITY_AND_THREAT_MODEL.md](SECURITY_AND_THREAT_MODEL.md)
 * [HARDWARE_CAPABILITY_MATRIX.md](HARDWARE_CAPABILITY_MATRIX.md)
 * [JOB_STATE_MACHINE.md](JOB_STATE_MACHINE.md), [REGISTRY_SCHEMA.md](REGISTRY_SCHEMA.md)
+* [DATASET_FACTORY.md](DATASET_FACTORY.md) (PR 2)
 * [adr/](adr/) decision records 0001-0009
+* [REPORT_PR1_PR2.md](REPORT_PR1_PR2.md): what was demonstrated vs. only tested vs. only designed, and what is missing.
