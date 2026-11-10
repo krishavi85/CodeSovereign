@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-09T22:56:34.805Z",
+  "when": "2026-11-10T00:41:28.656Z",
   "electron": "43.6.0",
   "node": "24.20.0",
   "model": "qwen2.5:7b-instruct",
@@ -25,7 +25,7 @@
     {
       "name": "both agents start through Electron utilityProcess and read running",
       "ok": true,
-      "detail": "mind pid 10860, claw pid 31780, 365 ms"
+      "detail": "mind pid 25580, claw pid 8448, 501 ms"
     },
     {
       "name": "the agents report the real model server as reachable",
@@ -39,7 +39,7 @@
     {
       "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
       "ok": true,
-      "detail": "2717 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+      "detail": "1980 ms: \"I am a reasoning and research assistant running locally on your computer.\""
     },
     {
       "name": "Stop generating through the bridge cancels the run and the agent keeps running",
@@ -63,7 +63,7 @@
     {
       "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
       "ok": true,
-      "detail": "http://127.0.0.1:55974/"
+      "detail": "http://127.0.0.1:55117/"
     },
     {
       "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
@@ -73,7 +73,7 @@
     {
       "name": "navigating the approval window to another origin is blocked",
       "ok": true,
-      "detail": "http://127.0.0.1:55974/"
+      "detail": "http://127.0.0.1:55117/"
     },
     {
       "name": "window.open from the approval window is denied",
@@ -169,6 +169,86 @@
     },
     {
       "name": "after the restart a write still waits for a fresh approval (nothing is pre-approved)",
+      "ok": true
+    },
+    {
+      "name": "builder: the preload exposes four builder calls (flags, setFlag, brief, audit), none that takes a path, token or url",
+      "ok": true,
+      "detail": "audit,brief,flags,setFlag"
+    },
+    {
+      "name": "builder: every flag is off on a fresh data folder, and there is no audit file",
+      "ok": true
+    },
+    {
+      "name": "builder: with the flag off a brief request is refused by the main process, nothing is audited, and Mind has no builder channel",
+      "ok": true
+    },
+    {
+      "name": "builder: turning the flag on needs the native confirmation; declining leaves it off and creates no channel",
+      "ok": true
+    },
+    {
+      "name": "builder: with the Sovereign agents switched off the flag cannot be turned on",
+      "ok": true
+    },
+    {
+      "name": "builder: after confirming, the flag is on and Mind has a dedicated channel: origin \"relayed\", 48-hex token, different from the owner token; nothing returned to the page contains the token",
+      "ok": true
+    },
+    {
+      "name": "builder: Mind is running again after the channel was added",
+      "ok": true
+    },
+    {
+      "name": "builder: the builder token is refused on the owner routes (sessions, memory, approvals, shutdown) in the real app",
+      "ok": true,
+      "detail": "401,401,401,401"
+    },
+    {
+      "name": "builder: a real brief comes back from the real model, labelled \"Planner notes (model-generated)\" (23 s; structured: true)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"status\":\"done\",\"advice\":{\"structured\":true,\"questions\":[\"What is the purpose of the notes app?\",\"Who will be using the app?\",\"What tags will be used for the notes?\",\"How will the app be deployed?\",\"What are the security concerns?\"],\"risks\":[\"Potential data breaches if API key is exposed\",\"Lack of user authentication could lead to unauthorized access\",\"No backup or recovery plan\"],\"remembered\":[],\"outline\":[\"Define the app's purpose and user base\",\"Choose tags for categorization\",\"Imp"
+    },
+    {
+      "name": "builder: the call is audited with sizes and a SHA-256 fingerprint; the audit holds no request text, no file name and no secret, and the reply holds no secret",
+      "ok": true,
+      "detail": "{\"t\":\"2026-11-10T00:40:48.494Z\",\"kind\":\"brief\",\"outcome\":\"done\",\"ms\":23129,\"sha256\":\"8b403338d3c46002283c153849a2ea239e6921d7fae41c6d4bbf221f4b948a6a\",\"stats\":{\"files\":2,\"droppedFiles\":2,\"deps\":1,\"readmeChars\":46,\"requestChars\":55},\"structured\":true,\"origin\":\"relayed\"}"
+    },
+    {
+      "name": "builder: a brief creates no memory proposal and no approval request (read-only by construction)",
+      "ok": true,
+      "detail": "{\"items\":[],\"namespaces\":{}}"
+    },
+    {
+      "name": "builder: the brief used its own per-project session (\"builder:Notes\")",
+      "ok": true
+    },
+    {
+      "name": "builder: in the real renderer, with the flag on, the Welcome screen shows the Planner brief button next to Generate",
+      "ok": true,
+      "detail": "{\"btn\":true,\"gen\":true}"
+    },
+    {
+      "name": "builder: clicking the button in the real page shows the labelled notes panel",
+      "ok": true,
+      "detail": "Planner notes (model-generated)\nAdvice from a local model. It may be wrong, and it does not change the plan or the checks.\nQuestions to consider\nWhat specific features should the tags functionality include?\nHow will the tags be used within the application?\nAre there any specific styling consideratio"
+    },
+    {
+      "name": "builder: nothing was written to the project by showing the notes",
+      "ok": true
+    },
+    {
+      "name": "builder: turning the flag off removes the channel from Mind and the old token no longer works",
+      "ok": true,
+      "detail": "status 401"
+    },
+    {
+      "name": "builder: with the flag off again a brief is refused and the audit has not grown",
+      "ok": true
+    },
+    {
+      "name": "builder: the Welcome screen no longer shows the button once the flag is off",
       "ok": true
     },
     {

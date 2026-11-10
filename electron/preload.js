@@ -131,6 +131,13 @@ contextBridge.exposeInMainWorld('desktop', {
   },
 
   // Experimental Sovereign agents. The page gets status, start/stop and a chat bridge; never a token or a path. Answers are { modelText, runtimeNotes[] }.
+  // Builder integration (experimental, off by default). Flags live in the main process; the page can only ask, and turning one on needs a native confirmation.
+  builder: {
+    flags: () => invoke('builder:flags'),
+    setFlag: (flag, on) => invoke('builder:setFlag', String(flag), on === true),
+    brief: (input) => invoke('builder:brief', input),
+    audit: () => invoke('builder:audit')
+  },
   sovereign: {
     status: (name) => invoke('sovereign:status', name),
     setEnabled: (on) => invoke('sovereign:setEnabled', on === true),

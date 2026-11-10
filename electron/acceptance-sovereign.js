@@ -116,6 +116,7 @@ async function run() {
       rec('closing the approval window ends the panel process', gone === true);
     }
     await fileAccessAcceptance({ call, S, rec, sleep, mindHome, freePort, win });
+    await builderAcceptance({ call, S, rec, sleep, mindHome, win, MODEL, OLLAMA, RENDERER });
     const cl = (await call(S + ".status('sovereignclaw')")).agent;
     rec('SovereignClaw ran alongside Mind the whole time and is still running; stopping it does not stop Mind', cl.state === 'running' && (await call(S + ".stop('sovereignclaw')")).agent.state === 'stopped' && (await call(S + ".status('sovereignmind')")).agent.state === 'running');
   } catch (e) {
@@ -285,6 +286,101 @@ async function fileAccessAcceptance(h) {
     try { fs.rmSync(parent, { recursive: true, force: true }); } catch (_) { /* */ }
   }
 }
+// The builder integration (S1) in the real app: real preload, IPC, main-process flags and bridge, real agent process, real model. The native confirmation is answered by the harness (global.__sovUi).
+async function builderAcceptance(h) {
+  const { call, S, rec, sleep, mindHome, win, MODEL, OLLAMA, RENDERER } = h;
+  const B = 'window.desktop.builder';
+  const userData = app.getPath('userData');
+  const auditFile = path.join(userData, 'builder-audit.jsonl');
+  const cfgFile = path.join(mindHome, 'config.json');
+  const readCfg = () => JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+  const hasChannel = () => (readCfg().channels || []).some((c) => c.id === 'builder');
+  let nextConfirm = false;
+  global.__sovUi = { pickFolder: async () => null, confirm: async () => nextConfirm };
+  const SECRET = 'sk-live-ABCDEF0123456789abcdef0123456789';
+  try {
+    const keys = await call('Object.keys(' + B + ').sort()');
+    rec('builder: the preload exposes four builder calls (flags, setFlag, brief, audit), none that takes a path, token or url', Array.isArray(keys) && keys.join() === 'audit,brief,flags,setFlag', keys.join(','));
+    const f0 = await call(B + '.flags()');
+    rec('builder: every flag is off on a fresh data folder, and there is no audit file', f0.ok && f0.flags.mindBrief === false && !fs.existsSync(auditFile));
+    const input = { project: 'Notes', request: 'Build a small notes app with tags. My key is ' + SECRET, context: { files: ['index.html', 'src/app.js', '.env', 'keys/id_rsa'], deps: ['express'], readme: '# Notes\nA tiny notes app.\napi_key = ' + SECRET + '\n' } };
+    const offBrief = await call(B + '.brief(' + JSON.stringify(input) + ')');
+    rec('builder: with the flag off a brief request is refused by the main process, nothing is audited, and Mind has no builder channel', offBrief.off === true && !fs.existsSync(auditFile) && !hasChannel());
+    nextConfirm = false;
+    const declined = await call(B + ".setFlag('mindBrief', true)");
+    rec('builder: turning the flag on needs the native confirmation; declining leaves it off and creates no channel', declined.ok && declined.cancelled === true && declined.flags.mindBrief === false && !hasChannel());
+    const noAgents = await call(S + '.setEnabled(false)');
+    nextConfirm = true;
+    const refusedOff = await call(B + ".setFlag('mindBrief', true)");
+    rec('builder: with the Sovereign agents switched off the flag cannot be turned on', noAgents.ok && refusedOff.ok === false && /Turn on the Sovereign agents/.test(refusedOff.error || ''));
+    await call(S + '.setEnabled(true)');
+
+    // point Mind at the real model, then turn the flag on (this adds the channel and restarts the agent)
+    await call(S + ".stop('sovereignmind')");
+    const base = readCfg(); delete base.capabilities;
+    fs.writeFileSync(cfgFile, JSON.stringify(Object.assign({}, base, { model: MODEL, ollamaUrl: OLLAMA, numCtx: 8192 })));
+    const st = await call(S + ".start('sovereignmind')");
+    nextConfirm = true;
+    const onRes = await call(B + ".setFlag('mindBrief', true)");
+    const ch = (readCfg().channels || []).find((c) => c.id === 'builder');
+    rec('builder: after confirming, the flag is on and Mind has a dedicated channel: origin "relayed", 48-hex token, different from the owner token; nothing returned to the page contains the token', st.ok && onRes.ok && onRes.flags.mindBrief === true && ch && ch.origin === 'relayed' && /^[0-9a-f]{48}$/.test(ch.token) && ch.token !== fs.readFileSync(path.join(mindHome, 'owner-token'), 'utf8').trim() && !JSON.stringify(onRes).includes(ch.token), onRes.error);
+    rec('builder: Mind is running again after the channel was added', (await call(S + ".status('sovereignmind')")).agent.state === 'running');
+
+    // the scoped token opens nothing but the advice route and chat
+    const port = global.__sovPorts.sovereignmind;
+    const tok = ch && ch.token;
+    const probe = async (m, p) => (await fetch('http://127.0.0.1:' + port + p, { method: m, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: m === 'POST' ? '{}' : undefined })).status;
+    const codes = [await probe('GET', '/v1/sessions'), await probe('GET', '/v1/memory'), await probe('GET', '/v1/approvals'), await probe('POST', '/v1/shutdown')];
+    rec('builder: the builder token is refused on the owner routes (sessions, memory, approvals, shutdown) in the real app', codes.every((c) => c === 401 || c === 403), codes.join(','));
+
+    // a real brief from the real model
+    const t0 = Date.now();
+    const brief = await call(B + '.brief(' + JSON.stringify(input) + ')');
+    const secs = Math.round((Date.now() - t0) / 1000);
+    const adv = brief.advice || {};
+    rec('builder: a real brief comes back from the real model, labelled "Planner notes (model-generated)" (' + secs + ' s; structured: ' + adv.structured + ')', brief.ok === true && brief.status === 'done' && brief.label === 'Planner notes (model-generated)' && (adv.structured ? (adv.questions.length + adv.risks.length + adv.outline.length + adv.remembered.length) > 0 : String(adv.text || '').length > 0), JSON.stringify(brief).slice(0, 500));
+    const audit = await call(B + '.audit()');
+    const rows = (audit.rows || []).filter((r) => r.kind === 'brief');
+    const rawAudit = fs.existsSync(auditFile) ? fs.readFileSync(auditFile, 'utf8') : '';
+    rec('builder: the call is audited with sizes and a SHA-256 fingerprint; the audit holds no request text, no file name and no secret, and the reply holds no secret', rows.length === 1 && rows[0].outcome === 'done' && /^[0-9a-f]{64}$/.test(rows[0].sha256) && rows[0].stats.droppedFiles === 2 && rows[0].stats.files === 2 && !rawAudit.includes('notes app') && !rawAudit.includes('index.html') && !rawAudit.includes(SECRET) && !JSON.stringify(brief).includes(SECRET), JSON.stringify(rows[0]));
+    // advice only: no memory proposal, no approval
+    const ownerTok = fs.readFileSync(path.join(mindHome, 'owner-token'), 'utf8').trim();
+    const mem = await (await fetch('http://127.0.0.1:' + port + '/v1/memory?status=pending', { headers: { authorization: 'Bearer ' + ownerTok } })).json();
+    const memItems = mem.items || mem.memories || mem.entries || [];
+    const apr = await call(S + ".approvals('sovereignmind')");
+    rec('builder: a brief creates no memory proposal and no approval request (read-only by construction)', Array.isArray(memItems) && memItems.length === 0 && apr.ok && apr.pending.length === 0, JSON.stringify(mem).slice(0, 200));
+    const sess = await call(S + ".sessions('sovereignmind')");
+    rec('builder: the brief used its own per-project session ("builder:Notes")', sess.ok && sess.sessions.some((s) => s.title === 'builder:Notes'));
+
+    // the page: with the flag on the Welcome screen has the button; with it off, it does not
+    await win.loadFile(RENDERER); await sleep(2500);
+    await win.webContents.executeJavaScript("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(1500);
+    const onUi = await win.webContents.executeJavaScript("JSON.stringify({ btn: !!document.getElementById('bldBriefBtn'), gen: !!document.getElementById('genAppBtn') })");
+    rec('builder: in the real renderer, with the flag on, the Welcome screen shows the Planner brief button next to Generate', JSON.parse(onUi).btn === true && JSON.parse(onUi).gen === true, onUi);
+    await win.webContents.executeJavaScript("(function(){ var ta = document.getElementById('welcomePrompt'); ta.value = 'A tiny notes app with tags'; document.getElementById('bldBriefBtn').click(); return 1; })()");
+    let shown = '';
+    for (let i = 0; i < 400; i++) { shown = await win.webContents.executeJavaScript("(document.getElementById('bldNotes')||{innerText:''}).innerText"); if (/Planner notes \(model-generated\)|Generating works as usual/.test(shown)) break; await sleep(500); }
+    rec('builder: clicking the button in the real page shows the labelled notes panel', /Planner notes \(model-generated\)/.test(shown) && /does not change the plan or the checks/.test(shown), shown.slice(0, 300));
+    const kept = await win.webContents.executeJavaScript("String(Engine.FS.read('/.sovereign/planner-notes.md'))");
+    rec('builder: nothing was written to the project by showing the notes', kept === 'null');
+
+    // off again
+    const offRes = await call(B + ".setFlag('mindBrief', false)");
+    const oldTok = await fetch('http://127.0.0.1:' + port + '/v1/advise', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ project: 'a', request: 'b' }) });
+    rec('builder: turning the flag off removes the channel from Mind and the old token no longer works', offRes.ok && offRes.flags.mindBrief === false && !hasChannel() && oldTok.status === 401, 'status ' + oldTok.status);
+    const before = fs.readFileSync(auditFile, 'utf8').split('\n').filter(Boolean).length;
+    const after = await call(B + '.brief(' + JSON.stringify(input) + ')');
+    rec('builder: with the flag off again a brief is refused and the audit has not grown', after.off === true && fs.readFileSync(auditFile, 'utf8').split('\n').filter(Boolean).length === before);
+    await win.loadFile(RENDERER); await sleep(2000);
+    await win.webContents.executeJavaScript("window.S.screen = 'welcome'; window.renderAll(); 1"); await sleep(1000);
+    rec('builder: the Welcome screen no longer shows the button once the flag is off', (await win.webContents.executeJavaScript("!document.getElementById('bldBriefBtn')")) === true);
+  } catch (e) {
+    rec('builder acceptance: unexpected error', false, String(e && e.message || e));
+  } finally {
+    global.__sovUi = undefined;
+  }
+}
+
 // run a bridge call in the page without waiting for it, and parse its result later
 function win_exec(h, expr) { return h.call(expr); }
 

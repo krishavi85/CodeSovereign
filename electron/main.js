@@ -820,6 +820,24 @@ function registerIpc() {
     } catch (e) { return fail(e); }
   });
   ipcMain.handle('sovereign:fileAccessDisable', async (_e, n) => { try { sovCandidate = null; return ok({ access: await sovereign.disableFileAccess(sovName(n)) }); } catch (e) { return fail(e); } });
+  /* ---- Builder integration (experimental, every flag off by default). The flags live here in the main process; the page can only ask. Turning one on needs a native
+     confirmation and creates a dedicated scoped, read-only channel to SovereignMind (never the owner token). With a flag off nothing is sent to any agent. ---- */
+  const builder = require('./lib/builder-bridge').createBridge({ manager: sovereign, getFlags: () => store.get('builderFlags') || {}, setFlags: (f) => store.set('builderFlags', f), auditFile: path.join(app.getPath('userData'), 'builder-audit.jsonl') });
+  ipcMain.handle('builder:flags', async () => { try { return ok({ flags: builder.flags(), agentsEnabled: store.get('sovereignAgentsEnabled') === true }); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:setFlag', async (_e, flag, on) => {
+    try {
+      if (!builder.FLAGS.includes(flag)) throw new Error('unknown flag');
+      if (on === true) {
+        if (store.get('sovereignAgentsEnabled') !== true) throw new Error('Turn on the Sovereign agents first (Settings, Agents).');
+        const yes = await sovConfirm({ yes: 'Turn on', title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?',
+          detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)".\n\nThis creates a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. The notes are advice only: whether a build is verified is still decided by the checks, never by the notes.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.' });
+        if (!yes) return ok({ flags: builder.flags(), cancelled: true });
+      }
+      return ok({ flags: await builder.setFlag(flag, on === true) });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('builder:brief', async (_e, input) => { try { return ok(await builder.brief(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:audit', async () => { try { return ok({ rows: builder.audit(50) }); } catch (e) { return fail(e); } });
   ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }

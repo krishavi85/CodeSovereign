@@ -212,6 +212,47 @@ function createManager(o) {
     return fileAccess(name);
   }
 
+  /* ---------------- builder channel (SovereignMind, read-only advice) ---------------- */
+  // A dedicated scoped channel token (origin "relayed", id "builder"). It is accepted only on routes the agent marks channel:true, so it cannot reach owner routes.
+  // The token lives in the agent's own config file and is never returned to the page. Removing the channel revokes it (the agent restarts without it).
+  const BUILDER_ID = 'builder';
+  const builderTok = (name) => { const ch = (readCfg(name).channels || []).find((x) => x && x.id === BUILDER_ID); return ch && typeof ch.token === 'string' && ch.token.length >= 16 ? ch.token : ''; };
+  function builderChannel(name) { chatOnly(name); return { enabled: !!builderTok(name) }; }
+  async function enableBuilderChannel(name) {
+    need(); chatOnly(name);
+    if (builderTok(name)) return builderChannel(name);
+    const c = readCfg(name), prev = JSON.stringify(c);
+    const others = (c.channels || []).filter((x) => x && x.id !== BUILDER_ID);
+    writeCfg(name, Object.assign({}, c, { channels: others.concat([{ id: BUILDER_ID, token: require('crypto').randomBytes(24).toString('hex'), origin: 'relayed' }]) }));
+    try { await restartIfRunning(name); } catch (e) { fs.writeFileSync(cfgFile(name), prev, { mode: 0o600 }); try { await restartIfRunning(name); } catch (_) { /* best effort */ } throw e; }
+    return builderChannel(name);
+  }
+  async function disableBuilderChannel(name) {
+    chatOnly(name);
+    const c = readCfg(name);
+    if (!builderTok(name)) return builderChannel(name);
+    const rest = (c.channels || []).filter((x) => x && x.id !== BUILDER_ID);
+    const next = Object.assign({}, c, { channels: rest }); if (!rest.length) delete next.channels;
+    writeCfg(name, next);
+    if (enabled()) await restartIfRunning(name);
+    return builderChannel(name);
+  }
+  // -> the parsed route answer (status/advice/...). Throws when the channel is not enabled or the agent is not running.
+  async function advise(name, payload) {
+    need(); chatOnly(name);
+    const tok = builderTok(name);
+    if (!tok) throw new Error('The builder channel is not enabled.');
+    const info = readJson(path.join(homeOf(name), 'runtime.json'));
+    if (!info || !pidAlive(info.pid)) throw new Error(spec(name).label + ' is not running');
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), o.adviseTimeoutMs || 130000);
+    try {
+      const r = await fetchFn('http://127.0.0.1:' + info.port + '/v1/advise', { method: 'POST', signal: ctl.signal, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      let j = null; try { j = await r.json(); } catch (_) { /* no body */ }
+      if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error)) || ('request failed (' + r.status + ')'));
+      return j;
+    } finally { clearTimeout(timer); }
+  }
+
   /* ---------------- approvals and receipts (SovereignMind) ---------------- */
   const crypto = require('crypto');
   const panels = new Map(); // agent -> handle of its approval-panel process
@@ -325,7 +366,7 @@ function createManager(o) {
     return { cancelled: !!(r && r.cancelled) };
   }
 
-  return { AGENTS, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
+  return { AGENTS, builderChannel, enableBuilderChannel, disableBuilderChannel, advise, validateFolder, fileAccess, enableFileAccess, disableFileAccess, status, start, stop, shutdown, approvals, enableApprovals, openApprovals, closeApprovals, receipts, sessions, createSession, transcript, send, cancel };
 }
 
 module.exports = { createManager, AGENTS };
