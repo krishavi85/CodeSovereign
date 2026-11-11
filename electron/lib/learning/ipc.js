@@ -22,7 +22,7 @@ const REQ = {
     enabled: { type: 'boolean' }, paused: { type: 'boolean' }, cron: { type: 'string', pattern: '^[0-9*/,\\- ]{1,60}$' }, timezone: { type: 'string', maxLength: 64, pattern: '^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$' },
     missedRun: { enum: ['once_on_next_start', 'skip'] }, overlapPolicy: { const: 'skip_if_active' }, lookbackDays: { type: 'integer', minimum: 1, maximum: 31 },
     maxRuntimeMinutes: { type: 'integer', minimum: 1, maximum: 240 }, maxNewDocuments: { type: 'integer', minimum: 1, maximum: 500 }, maxDownloadMegabytes: { type: 'integer', minimum: 1, maximum: 500 },
-    autoFineTune: { const: false }, autoDeployModel: { const: false }
+    autoFineTune: { const: false }, autoDeployModel: { const: false }, validateAfterSync: { type: 'boolean' }, publishAfterValidate: { type: 'boolean' }
   }),
   sources: OBJ({}),
   proposeSource: OBJ({

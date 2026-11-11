@@ -224,15 +224,31 @@ function createKnowledge({ db, audit, store, clock, hooks }) {
 
   /* ---------- reading ---------- */
   const tokens = (q) => (String(q || '').toLowerCase().match(/[a-z0-9_]{2,}/g) || []).slice(0, 8);
+  // A document replaced by a newer version stays served from the ACTIVE snapshot until the next publication succeeds (the previous known-good index keeps
+  // answering if a publication fails). Rejected, conflicted, stale and revoked documents are never served, snapshot or not.
   function search(query, limit) {
     const tk = tokens(query); if (!tk.length) return { snapshot: null, results: [] };
     const snap = db.get("SELECT snapshot_id, version FROM knowledge_snapshots WHERE scope = 'public' AND status = 'active'");
     if (!snap) return { snapshot: null, results: [] };
     const rows = db.all(
       "SELECT c.chunk_id, c.document_id, c.ord, c.text FROM knowledge_fts f JOIN knowledge_chunks c ON c.chunk_id = f.rowid JOIN documents d ON d.document_id = c.document_id JOIN document_trust t ON t.document_id = c.document_id " +
-      "WHERE knowledge_fts MATCH ? AND c.snapshot_id = ? AND d.status = 'ACCEPTED' AND t.trust_state IN ('ACCEPTED','INDEXED') ORDER BY bm25(knowledge_fts) LIMIT ?",
+      "WHERE knowledge_fts MATCH ? AND c.snapshot_id = ? AND d.status IN ('ACCEPTED','SUPERSEDED') AND t.trust_state IN ('ACCEPTED','INDEXED','SUPERSEDED') ORDER BY bm25(knowledge_fts) LIMIT ?",
       tk.map((w) => '"' + w + '"').join(' '), snap.snapshot_id, Math.max(1, Math.min(20, limit || 5)));
-    return { snapshot: snap.version, results: rows.map((r) => ({ chunk_id: r.chunk_id, ord: r.ord, text: r.text, usage: 'reference_data_only', instruction_authority: 'none', provenance: provenance(r.document_id) })) };
+    // citations: one numbered entry per source document, so an answer can say where each statement came from
+    const order = [...new Set(rows.map((r) => r.document_id))]; const num = new Map(order.map((d, i) => [d, i + 1]));
+    const citations = order.map((d) => {
+      const p = provenance(d); const insp = db.get('SELECT title FROM document_inspection WHERE document_id = ?', d); let host = ''; try { host = new URL(p.canonical_url).host; } catch (_) { /* */ }
+      return { id: num.get(d), title: (insp && insp.title) || host, url: p.canonical_url, publisher: host, published_at: p.published_at, retrieved_at: p.retrieved_at, license: p.license.identifier, source_revision: p.source_revision, content_sha256: p.content_sha256.slice(0, 16) };
+    });
+    // where sources DISAGREE about something the question mentions, say so instead of presenting either side as fact
+    const disputes = []; const seen = new Set();
+    for (const w of tk) {
+      for (const c of db.all("SELECT kind, subject, qualifier FROM knowledge_claims WHERE scope = 'public' AND status = 'disputed' AND subject LIKE ? ORDER BY created_at LIMIT 10", '%' + w + '%')) {
+        const key = c.kind + '|' + c.subject + '|' + c.qualifier; if (seen.has(key)) continue; seen.add(key);
+        disputes.push({ kind: c.kind, subject: c.subject, qualifier: c.qualifier, note: 'sources disagree; not settled', values: db.all("SELECT k.value, k.as_of, (SELECT GROUP_CONCAT(DISTINCT e.evidence_class) FROM claim_evidence e WHERE e.claim_id = k.claim_id) AS evidence FROM knowledge_claims k WHERE k.scope = 'public' AND k.kind = ? AND k.subject = ? AND k.qualifier = ? AND k.status = 'disputed'", c.kind, c.subject, c.qualifier) });
+      }
+    }
+    return { snapshot: snap.version, results: rows.map((r) => ({ chunk_id: r.chunk_id, ord: r.ord, text: r.text, citation_id: num.get(r.document_id), usage: 'reference_data_only', instruction_authority: 'none', provenance: provenance(r.document_id) })), citations, disputes };
   }
   function listClaims(req) {
     const where = []; const args = [];
@@ -242,10 +258,17 @@ function createKnowledge({ db, audit, store, clock, hooks }) {
     return { claims: rows.map((c) => ({ claim_id: c.claim_id, scope: c.scope, kind: c.kind, subject: c.subject, qualifier: c.qualifier, value: c.value, as_of: c.as_of, status: c.status, settled: c.status === 'accepted',
       evidence: db.all('SELECT document_id, source_id, evidence_class, excerpt, published_at, retrieved_at FROM claim_evidence WHERE claim_id = ?', c.claim_id), conflicts: db.all('SELECT claim_a, claim_b, rule, resolution FROM claim_conflicts WHERE claim_a = ? OR claim_b = ?', c.claim_id, c.claim_id) })) };
   }
+  // how current is what the user would be told: age of the corpus, documents past the freshness window, and how the last collection went
+  function freshness() {
+    const oldest = db.get("SELECT MIN(retrieved_at) r, MAX(retrieved_at) m FROM documents WHERE status = 'ACCEPTED'");
+    const lastJob = db.get("SELECT status, ended_at FROM fetch_jobs WHERE status IN ('completed','partial','failed','cancelled') ORDER BY ended_at DESC LIMIT 1");
+    const cutoff = new Date(now() - STALE_DAYS * 86400000).toISOString();
+    return { staleAfterDays: STALE_DAYS, oldestAcceptedRetrievedAt: oldest ? oldest.r : null, newestAcceptedRetrievedAt: oldest ? oldest.m : null, staleDocuments: db.get("SELECT COUNT(*) n FROM documents WHERE status = 'ACCEPTED' AND retrieved_at < ?", cutoff).n, lastCollection: lastJob || null, lastPublishedAt: (db.get("SELECT activated_at a FROM knowledge_snapshots WHERE scope = 'public' AND status = 'active'") || {}).a || null };
+  }
   function overview() {
     const act = db.get("SELECT snapshot_id, version, document_count, chunk_count, claim_count, activated_at FROM knowledge_snapshots WHERE scope = 'public' AND status = 'active'");
     const by = {}; for (const r of db.all('SELECT trust_state s, COUNT(*) n FROM document_trust GROUP BY trust_state')) by[r.s] = r.n;
-    return { rulesVersion: RULES_VERSION, scope: 'public', privateScope: 'not available (no private knowledge is collected)', activeSnapshot: act || null, documentsByTrust: by, awaitingReview: db.get("SELECT COUNT(*) n FROM documents WHERE status = 'PENDING'").n, unresolvedConflicts: db.get("SELECT COUNT(*) n FROM knowledge_claims WHERE status = 'disputed'").n };
+    return { rulesVersion: RULES_VERSION, scope: 'public', privateScope: 'not available (no private knowledge is collected)', activeSnapshot: act || null, documentsByTrust: by, awaitingReview: db.get("SELECT COUNT(*) n FROM documents WHERE status = 'PENDING'").n, unresolvedConflicts: db.get("SELECT COUNT(*) n FROM knowledge_claims WHERE status = 'disputed'").n, freshness: freshness() };
   }
   function documentDetail(docId) {
     const p = provenance(docId); const insp = db.get('SELECT kind, title, text_chars, findings_json, blocking, review_needed FROM document_inspection WHERE document_id = ?', docId);

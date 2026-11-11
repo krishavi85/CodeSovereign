@@ -56,7 +56,7 @@ const DOCS = {
     d.prepare("INSERT INTO documents(document_id,source_id,topic,canonical_url,content_sha256,content_type,bytes,artifact_rel,published_at,retrieved_at,license_id,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(ids[k], sid, 'software_engineering', 'https://docs.example-site.org/docs/' + k, h, 'text/html', buf.length, rel, null, now, 'CC-BY-4.0', 'QUARANTINED');
   }
   d.close();
-  check('seeded 5 quarantined documents into a profile at migration ' + ver, ver === 6, { migration: ver });
+  check('seeded 5 quarantined documents into a profile at migration ' + ver, ver >= 6, { migration: ver });
 
   const b = await launch({ CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS: '4000' });
   check('before validation nothing is trusted: all 5 QUARANTINED and a search finds nothing', (await b.ev(L + '.documents({}).then(r => r.documents.map(x => x.status))')).every((s) => s === 'QUARANTINED') && (await b.ev(L + '.search({query:"zebra caching"}).then(r => r.results.length)')) === 0);

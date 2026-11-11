@@ -14,7 +14,7 @@ const { createKnowledge } = require('./knowledge');
 const FLAG_ENV = 'CODESOVEREIGN_LEARNING';
 const rid = (p) => p + '_' + crypto.randomBytes(8).toString('hex');
 const err = (code, msg) => { const e = new Error(msg); e.code = code; return e; };
-const DEFAULT_SCHEDULE = { enabled: false, paused: false, cron: '0 9 * * 0', timezone: 'America/Paramaribo', missedRun: 'once_on_next_start', overlapPolicy: 'skip_if_active', lookbackDays: 7, maxRuntimeMinutes: 120, maxNewDocuments: 120, maxDownloadMegabytes: 100, autoFineTune: false, autoDeployModel: false };
+const DEFAULT_SCHEDULE = { enabled: false, paused: false, cron: '0 9 * * 0', timezone: 'America/Paramaribo', missedRun: 'once_on_next_start', overlapPolicy: 'skip_if_active', lookbackDays: 7, maxRuntimeMinutes: 120, maxNewDocuments: 120, maxDownloadMegabytes: 100, autoFineTune: false, autoDeployModel: false, validateAfterSync: false, publishAfterValidate: false };
 
 function createLearning(deps) {
   const flag = deps.flag || { get: () => false, set() {} };
@@ -116,6 +116,14 @@ function createLearning(deps) {
       let status = 'completed'; let stats = {};
       try { stats = await c.collector.run(job); if (job.cancel.value) status = 'cancelled'; else if (['blocked', 'error', 'timeout', 'http_error', 'bad_content_type', 'too_large', 'rate_limited', 'bad_feed'].some((k) => stats[k])) status = 'partial'; }
       catch (e) { status = 'failed'; stats = Object.assign(job.stats || {}, { error: String(e && e.message || e).slice(0, 200) }); }
+      // optional follow-on steps (both OFF by default): validate what was collected, and publish if something new was accepted. No network, no model.
+      try {
+        const cfgNow = Object.assign({}, DEFAULT_SCHEDULE, setting('schedule', {}));
+        if (status !== 'cancelled' && status !== 'failed' && cfgNow.validateAfterSync && (stats.documents || 0) > 0) {
+          const v = c.knowledge.validatePending(500); stats.pipeline = v;
+          if (cfgNow.publishAfterValidate && (v.accepted || 0) > 0) { const pub = c.knowledge.publish(); stats.published = { status: pub.status, version: pub.version || null }; }
+        }
+      } catch (e) { stats.pipeline_error = String(e && e.message || e).slice(0, 160); }
       // the application may have shut down (database closed) while the job was running: that must never become an unhandled rejection;
       // the job stays "running" in the registry and is marked as interrupted by the recovery at the next start
       try {
