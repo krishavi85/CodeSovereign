@@ -14,6 +14,7 @@ const { redact } = require('../builder-bridge');
 const stubs = require('./stubs');
 const { createApprovals } = require('./approvals');
 const { createTrainingManager } = require('./training-manager');
+const { createLeases } = require('./compute-lease');
 const resources = require('./resources');
 const adapters = require('./worker-adapters');
 
@@ -38,7 +39,9 @@ function createModelStudio(deps) {
     const hardwareProbe = deps.hardwareProbe || (async () => null);
     const experiments = createExperimentStore({ db, audit, datasets, hardwareProbe, workerAvailable: () => false });
     const approvals = createApprovals({ db, audit, confirm: deps.confirm, ttlMs: deps.approvalTtlMs });
-    const manager = createTrainingManager({ db, audit, store, datasets, approvals, experiments, hardwareProbe, launch: deps.launchWorker, opts: deps.trainingOpts });
+    const leases = createLeases({ db, audit, clock });
+    leases.recover();                        // a lease left by a previous process (a crash) must not block this one
+    const manager = createTrainingManager({ db, audit, store, datasets, approvals, experiments, hardwareProbe, launch: deps.launchWorker, opts: deps.trainingOpts, leases });
     ctx = { db, audit, store, datasets, experiments, approvals, manager };
     manager.recover();                       // jobs that were in flight when the application last stopped keep their evidence and become resumable
     return ctx;

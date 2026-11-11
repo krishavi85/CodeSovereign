@@ -180,7 +180,7 @@ module.exports = async function (t) {
       const ms = makeStudio(dir, { confirm: async () => true }); const db = ms.internal.ensure().db;
       db.run("INSERT INTO dual_runs(run_id,title,goal,goal_sha256,status,brain_a_model,brain_b_model,repair_limit,params_hash,created_at,updated_at) VALUES ('drun_0123456789abcdef','t','g','h','created','mock-planner','mock-coder',1,'p','n','n')");
       for (const s of ['awaiting_approval', 'approved', 'planning', 'executing']) db.run("UPDATE dual_runs SET status = ? WHERE run_id = 'drun_0123456789abcdef'", s);
-      db.run("INSERT INTO compute_leases(lease_id,kind,owner_id,est_memory_mb,state,acquired_at) VALUES ('leftover','inference','drun_0123456789abcdef',512,'active','n')");
+      db.run("INSERT INTO compute_leases(lease_id,kind,owner_id,est_memory_mb,state,acquired_at) VALUES ('leftover','inference','drun_0123456789abcdef',512,'active','2020-01-01T00:00:00.000Z')");
       const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => true, set() {} }, measureFreeMb: async () => 16000, env: {} }); open.push({ ms, D });
       D.status(); D.runs();
       const r = D.run('drun_0123456789abcdef').run;

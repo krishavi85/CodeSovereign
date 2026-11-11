@@ -32,7 +32,7 @@ const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 const DEFAULT_BUDGET = { maxSteps: 1000, maxMinutes: 10, maxDiskMB: 64, maxRamGB: 1 };
 
-function createTrainingManager({ db, audit, store, datasets, approvals, experiments, hardwareProbe, launch, opts }) {
+function createTrainingManager({ db, audit, store, datasets, approvals, experiments, hardwareProbe, launch, opts, leases }) {
   const o = Object.assign({ heartbeatMs: 15000, graceMs: 2000, startMs: 10000, minuteMs: 60000, stepDelayMs: 100, maxConcurrent: 1 }, opts || {});
   const active = new Map();             // jobId -> live attempt state
   let stopped = false;
@@ -130,12 +130,15 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
   }
 
   /* ---------- scheduling and supervision ---------- */
+  const deferred = new Set();
+  const dropLease = (st) => { if (st && st.lease && leases) { try { leases.release(st.lease.leaseId, 'training job ended'); } catch (_) { /* database closed */ } st.lease = null; } };
+  const drop = (jobId) => { const st = active.get(jobId); dropLease(st); active.delete(jobId); };
   function schedule() {
     if (stopped) return;
     while (active.size < o.maxConcurrent) {
       const next = db.get("SELECT job_id FROM training_jobs WHERE state = 'QUEUED' ORDER BY updated_at, created_at LIMIT 1");
       if (!next || active.has(next.job_id)) return;
-      startAttempt(next.job_id);
+      if (startAttempt(next.job_id) === false) return;          // the compute lease is busy: try again shortly
     }
   }
 
@@ -169,10 +172,17 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
       audit.append('system', 'job.start_refused', 'job', jobId, { code: bad.code });
       return;
     }
+    // a training job and a model generation never overlap: both go through the one compute lease
+    let lease = null;
+    if (leases) {
+      try { lease = leases.claimSync({ kind: 'training', ownerId: jobId, estMb: 0 }); }
+      catch (e) { if (e.code === 'LEASE_BUSY') { if (!deferred.has(jobId)) { deferred.add(jobId); log(jobId, null, 'info', 'supervisor', 'waiting for the compute lease: ' + e.message); } const w = setTimeout(schedule, 500); if (w.unref) w.unref(); return false; } throw e; }
+      deferred.delete(jobId);
+    }
     experiments.transition(jobId, 'STARTING');
     const attemptId = row(jobId).current_attempt_id; const startStep = lastCheckpointStep(jobId);
     db.run('UPDATE job_attempts SET start_step = ?, started_at = ?, heartbeat_at = ? WHERE attempt_id = ?', startStep, db.now(), db.now(), attemptId);
-    const st = { attemptId, handle: null, cancelRequested: false, finalized: false, killReason: null, lastStep: startStep, startStep, timers: [] };
+    const st = { lease, attemptId, handle: null, cancelRequested: false, finalized: false, killReason: null, lastStep: startStep, startStep, timers: [] };
     active.set(jobId, st);
     log(jobId, attemptId, 'info', 'supervisor', 'starting attempt (resume from step ' + startStep + ')', { startStep });
     let handle;
@@ -283,19 +293,19 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
     // Single concurrency is about PROCESSES, not just job states: the next job starts only after this worker has really exited.
     // (A launcher that never reports an exit is released after a bounded wait so the queue cannot stall forever.)
     safeKill(st);
-    st.reap = () => { if (active.get(jobId) === st) { active.delete(jobId); setImmediate(schedule); } };
+    st.reap = () => { if (active.get(jobId) === st) { drop(jobId); setImmediate(schedule); } };
     setTimeout(st.reap, Math.max(500, o.graceMs * 2));
   }
 
   function onExit(jobId, st, code, signal) {
-    if (st.finalized) { if (st.reap) st.reap(); else active.delete(jobId); return; }
+    if (st.finalized) { if (st.reap) st.reap(); else drop(jobId); return; }
     clearTimers(st);
     const cur = row(jobId);
     if (st.cancelRequested || cur.state === 'CANCEL_REQUESTED') {
       st.finalized = true;
       try { experiments.transition(jobId, 'CANCELLED'); } catch (e) { /* already moved */ }
       log(jobId, st.attemptId, 'info', 'supervisor', 'cancelled; the worker exited (' + (signal || code) + ')');
-      active.delete(jobId); setImmediate(schedule); return;
+      drop(jobId); setImmediate(schedule); return;
     }
     if (st.killReason === 'TIMEOUT') return finish(jobId, st, 'FAILED', 'TIMEOUT', 'the job exceeded its time budget and was stopped');
     st.finalized = true;
@@ -308,7 +318,7 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
       if (attempts >= MAX_ATTEMPTS) experiments.transition(jobId, 'FAILED', { code: why, reason: 'the worker failed ' + attempts + ' times; giving up' });
       else experiments.transition(jobId, 'RECOVERABLE', { code: why, reason: 'the worker ended unexpectedly; the job can resume from step ' + lastCheckpointStep(jobId) });
     } catch (e) { log(jobId, st.attemptId, 'error', 'supervisor', 'could not record the crash: ' + e.message); }
-    active.delete(jobId); setImmediate(schedule);
+    drop(jobId); setImmediate(schedule);
   }
 
   /* ---------- user actions ---------- */
@@ -381,7 +391,7 @@ function createTrainingManager({ db, audit, store, datasets, approvals, experime
   }
 
   // stop supervising without writing anything (used by shutdown and by tests that simulate a crash of the application itself)
-  function abandon() { stopped = true; for (const [, st] of active) { st.finalized = true; clearTimers(st); safeKill(st); } active.clear(); }
+  function abandon() { stopped = true; for (const [, st] of active) { st.finalized = true; clearTimers(st); safeKill(st); dropLease(st); } active.clear(); }
 
   /* ---------- reading ---------- */
   const parse = (s) => { try { return JSON.parse(s); } catch (_) { return {}; } };

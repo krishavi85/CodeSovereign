@@ -12,7 +12,7 @@
 const crypto = require('crypto');
 const contracts = require('./contracts');
 const verifier = require('./verifier');
-const { createLeases } = require('./lease');
+const { createLeases } = require('../modelstudio/compute-lease');
 const { createMockBrains } = require('./mock-brains');
 const { createOllamaBrain } = require('./adapters');
 
@@ -133,6 +133,9 @@ function createDualBrain(deps) {
     const b = createOllamaBrain({ client: deps.ollama, modelKey: model.model_key, readPlan, timeoutMs: deps.generationTimeoutMs });
     return agent === 'brain_a' ? (ct, io) => b.plan(ct, io) : (ct, io) => b.implement(ct, io);
   }
+  function recordFootprint(key, mb) {
+    try { ctx.db.run('INSERT INTO model_footprints(model_key, measured_mb, samples, measured_at, source) VALUES (?,?,1,?,?) ON CONFLICT(model_key) DO UPDATE SET measured_mb = MAX(measured_mb, excluded.measured_mb), samples = samples + 1, measured_at = excluded.measured_at', key, mb, iso(), 'ollama /api/ps'); } catch (_) { /* shutting down */ }
+  }
   const latestProbe = (key) => ctx.db.get('SELECT * FROM runtime_probes WHERE model_key = ? ORDER BY probe_id DESC LIMIT 1', key);
 
   // one brain call under the compute lease, with streaming progress, cancellation, confirmed unload and validation of what comes back
@@ -144,15 +147,30 @@ function createDualBrain(deps) {
       let installed = false; try { installed = (await deps.ollama.tags()).some((t) => t.name === modelKey); } catch (e) { throw err(e.code === 'OLLAMA_NOT_RUNNING' ? 'OLLAMA_NOT_RUNNING' : 'BRAIN_ERROR', e.message); }
       if (!installed) throw err('MODEL_NOT_INSTALLED', modelKey + ' is not installed in the local model server (nothing was downloaded and no other model was substituted)');
     }
-    const lease = await ctx.leases.acquire({ kind: 'inference', ownerId: run.run_id, modelKey, estMb: m.est_memory_mb });
-    event(run.run_id, 'orchestrator', 'lease.acquired', { model: modelKey, runtime: m.runtime });
+    const fp = ctx.db.get('SELECT measured_mb FROM model_footprints WHERE model_key = ?', modelKey);
+    const estMb = fp ? Math.max(256, Math.ceil(fp.measured_mb * 1.15)) : m.est_memory_mb;                // a measurement replaces the registered guess
+    const lease = await ctx.leases.acquire({ kind: 'inference', ownerId: run.run_id, modelKey, estMb, waitMs: deps.leaseWaitMs || 0 });
+    event(run.run_id, 'orchestrator', 'lease.acquired', { model: modelKey, runtime: m.runtime, estMb, estimate: fp ? 'measured' : 'registered' });
     let out; let unloadFailed = false; let lastAt = 0; let lastChars = 0; let logged = 0;
     const io = {
       signal: cancel.ac.signal,
       onProgress: (pr) => { const t = Date.now(); if (logged < 200 && (t - lastAt > 750) && (pr.chars - lastChars >= 200 || (pr.thinkingChars > 0 && lastChars === 0))) { lastAt = t; lastChars = pr.chars; logged++; event(run.run_id, agent, 'brain.progress', { chars: pr.chars, thinkingChars: pr.thinkingChars }); } },
       stats: (st) => event(run.run_id, agent, 'brain.stats', st)
     };
-    try { out = await fn(contract, io); }
+    let sampled = false;
+    const baseProgress = io.onProgress;
+    io.onProgress = (pr) => { baseProgress(pr); if (!sampled && m.runtime === 'ollama') { sampled = true; deps.ollama.ps().then((l) => { const me = l.find((x) => x.name === modelKey); if (me && me.sizeBytes > 0) recordFootprint(modelKey, Math.ceil(me.sizeBytes / 1048576)); }).catch(() => {}); } };
+    try {
+      try { out = await fn(contract, io); }
+      catch (e1) {
+        // the model server may have restarted or dropped the connection: ONE retry, only after it answers again, never after a cancel
+        if (!cancel.value && e1 && ['OLLAMA_UNREACHABLE', 'OLLAMA_PROTOCOL'].includes(e1.code) && m.runtime === 'ollama') {
+          event(run.run_id, 'orchestrator', 'brain.retry', { model: modelKey, after: e1.code });
+          await deps.ollama.version();
+          out = await fn(contract, io);
+        } else throw e1;
+      }
+    }
     catch (e) {
       if (cancel.value || (e && e.code === 'CANCELLED')) throw err('CANCELLED', 'cancelled');
       throw err(e && PASS_CODES.includes(e.code) ? e.code : 'BRAIN_ERROR', agent + ' failed: ' + String(e && e.message).slice(0, 120));
@@ -273,7 +291,8 @@ function createDualBrain(deps) {
   function modelsView() {
     return ctx.db.all('SELECT model_key, display_name, role, runtime, est_memory_mb FROM runtime_models WHERE enabled = 1 ORDER BY runtime, role, model_key').map((m) => {
       const pr = m.runtime === 'ollama' ? latestProbe(m.model_key) : null;
-      return Object.assign({}, m, { installed: m.runtime === 'mock' ? true : !!(pr && pr.installed), probed_at: pr ? pr.probed_at : null, size_bytes: pr ? pr.size_bytes : null, note: m.runtime === 'ollama' && !(pr && pr.installed) ? 'not installed: it is never downloaded automatically' : null });
+      const fp = ctx.db.get('SELECT measured_mb, measured_at FROM model_footprints WHERE model_key = ?', m.model_key);
+      return Object.assign({}, m, { measured_mb: fp ? fp.measured_mb : null, installed: m.runtime === 'mock' ? true : !!(pr && pr.installed), probed_at: pr ? pr.probed_at : null, size_bytes: pr ? pr.size_bytes : null, note: m.runtime === 'ollama' && !(pr && pr.installed) ? 'not installed: it is never downloaded automatically' : null });
     });
   }
   const models = () => { need(); return { models: modelsView() }; };
