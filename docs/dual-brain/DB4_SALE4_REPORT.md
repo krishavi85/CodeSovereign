@@ -73,3 +73,8 @@ Still NOT verified live: a page that changes (a public page cannot be forced to)
 
 ## 8. After the live fixes
 * Full suite: **6958 passed, 0 failed**. The packaged-app checks in section 7 ran on the build before these two fixes (search fallback, dialog title); the live run used the source tree.
+
+## 9. Rebuilt packaged app (includes the live fixes)
+* Real-UI check: **38/38** (one earlier run had 37/38 on a dialog-timeout check; it passed on the rerun).
+* SALE packaged check: **19/19**. Dual-Brain packaged check: **16/17**.
+* The one non-pass is again "approval dialog, left untouched, ends in a timeout". The audit record (new diagnostics) shows `response: 0, checkbox: false, elapsedMs: 1592, outcome: no_checkbox`: something pressed the Approve button 1.6 s after the dialog opened, without the box ticked. The dialog fail-closed (nothing approved, run stayed awaiting approval), but I cannot say from the record whether a person or something else pressed it, so the check stays reported as a non-pass. It passed 17/17 on the earlier build when the machine was unattended.

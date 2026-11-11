@@ -102,7 +102,7 @@
    "detail": {
     "ok": true,
     "status": "published",
-    "snapshotId": "snap_c3383d19f14752e2",
+    "snapshotId": "snap_42643baa9abb945d",
     "version": 1,
     "documents": 1,
     "chunks": 3,
@@ -114,13 +114,13 @@
    "pass": true,
    "detail": {
     "schema_version": 1,
-    "document_id": "doc_4017513a3f19d03117379717",
-    "source_id": "lsrc_e7ae47106ca22abf",
+    "document_id": "doc_adacd99ba88c52953745e9d5",
+    "source_id": "lsrc_ba0f40844b06806e",
     "topic": "software_engineering",
     "canonical_url": "https://docs.example-site.org/docs/zebra",
     "source_revision": "sha256:e171082973fc953f",
     "published_at": null,
-    "retrieved_at": "2026-11-11T10:04:18.658Z",
+    "retrieved_at": "2026-11-11T11:17:43.981Z",
     "content_sha256": "e171082973fc953f3a8f5269faac2cfeb5e1294fe891a0f316b3587762b926eb",
     "license": {
      "identifier": "CC-BY-4.0",
@@ -133,7 +133,7 @@
     },
     "validation": {
      "status": "INDEXED",
-     "reviewed_at": "2026-11-11T10:04:23.270Z"
+     "reviewed_at": "2026-11-11T11:17:48.610Z"
     }
    }
   },
@@ -149,7 +149,7 @@
     "ok": true,
     "decided": "declined",
     "status": "PENDING",
-    "outcome": "timeout"
+    "outcome": "no_checkbox"
    }
   },
   {
@@ -159,7 +159,7 @@
     "ok": true,
     "decided": "declined",
     "rank": "secondary",
-    "outcome": "timeout"
+    "outcome": "no_checkbox"
    }
   },
   {
