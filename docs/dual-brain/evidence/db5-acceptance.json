@@ -1,0 +1,240 @@
+{
+ "startedAt": "2026-11-11T12:16:10.091Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "floorMb": 4096,
+ "planner": "qwen2.5:7b-instruct",
+ "coder": "qwen3.5:9b",
+ "scenarios": {
+  "S1_sequential_runs": [
+   {
+    "title": "hello file",
+    "status": "verified",
+    "failure": null,
+    "repairsUsed": 0,
+    "elapsedMs": 74148,
+    "freeBeforeMb": 17414,
+    "leases": [
+     {
+      "model": "qwen2.5:7b-instruct",
+      "estMb": 5500,
+      "estimate": "registered"
+     },
+     {
+      "model": "qwen3.5:9b",
+      "estMb": 7000,
+      "estimate": "registered"
+     }
+    ],
+    "stats": [
+     "brain_a:{\"evalCount\":72,\"thinkingChars\":0,\"totalMs\":23001}",
+     "brain_b:{\"evalCount\":187,\"thinkingChars\":459,\"totalMs\":49972}"
+    ],
+    "verdicts": [
+     "pass"
+    ],
+    "handoff": {
+     "planHash": "6c04c043fb1abb2b",
+     "patchHash": "a94b4d633f28a221",
+     "tasks": [
+      "brain_a:plan:done",
+      "brain_b:implement:done"
+     ]
+    },
+    "loadedAfter": []
+   },
+   {
+    "title": "add function",
+    "status": "failed",
+    "failure": "CONTRACT_VIOLATION",
+    "repairsUsed": 0,
+    "elapsedMs": 69169,
+    "freeBeforeMb": 17553,
+    "leases": [
+     {
+      "model": "qwen2.5:7b-instruct",
+      "estMb": 6001,
+      "estimate": "measured"
+     },
+     {
+      "model": "qwen3.5:9b",
+      "estMb": 7078,
+      "estimate": "measured"
+     }
+    ],
+    "stats": [
+     "brain_a:{\"evalCount\":70,\"thinkingChars\":0,\"totalMs\":19235}",
+     "brain_b:{\"evalCount\":207,\"thinkingChars\":498,\"totalMs\":49083}"
+    ],
+    "verdicts": [],
+    "handoff": {
+     "planHash": "1419558bc7465816",
+     "tasks": [
+      "brain_a:plan:done",
+      "brain_b:implement:failed"
+     ]
+    },
+    "loadedAfter": []
+   },
+   {
+    "title": "slugify function",
+    "status": "verified",
+    "failure": null,
+    "repairsUsed": 0,
+    "elapsedMs": 98815,
+    "freeBeforeMb": 17617,
+    "leases": [
+     {
+      "model": "qwen2.5:7b-instruct",
+      "estMb": 6001,
+      "estimate": "measured"
+     },
+     {
+      "model": "qwen3.5:9b",
+      "estMb": 7078,
+      "estimate": "measured"
+     }
+    ],
+    "stats": [
+     "brain_a:{\"evalCount\":121,\"thinkingChars\":0,\"totalMs\":25227}",
+     "brain_b:{\"evalCount\":351,\"thinkingChars\":916,\"totalMs\":72809}"
+    ],
+    "verdicts": [
+     "pass"
+    ],
+    "handoff": {
+     "planHash": "16a9d877bcc0566e",
+     "patchHash": "016db4387109bafd",
+     "tasks": [
+      "brain_a:plan:done",
+      "brain_b:implement:done"
+     ]
+    },
+    "loadedAfter": []
+   }
+  ],
+  "S2_memory_pressure_and_recovery": {
+   "needCoderMb": 11096,
+   "needPlannerMb": 9596,
+   "freeWithBallastMb": 10587,
+   "ballastMb": 7168,
+   "underPressure": {
+    "status": "blocked",
+    "failure": "BLOCKED_RESOURCE",
+    "detail": "needs about 7078 MB but only 10569 MB is free (4096 MB are always kept for the rest of the computer)",
+    "tasks": [
+     "brain_a:plan:done",
+     "brain_b:implement:failed"
+    ],
+    "planProduced": true,
+    "loadedModelsAfter": [],
+    "leasesAfter": 0,
+    "events": [
+     "run.created",
+     "run.awaiting_approval",
+     "run.params",
+     "run.approved",
+     "run.planning",
+     "task.started",
+     "lease.acquired",
+     "brain.progress",
+     "brain.stats",
+     "model.unload",
+     "lease.released",
+     "artifact.created",
+     "run.executing",
+     "run.blocked"
+    ]
+   },
+   "freeAfterReleaseMb": 10571,
+   "restartError": "NOT_APPROVED: the run must be approved first (it is blocked)",
+   "afterRecovery": {
+    "status": "verified",
+    "repairsUsed": 0,
+    "verdicts": [
+     "pass"
+    ]
+   }
+  },
+  "S3_context_size": [
+   {
+    "numCtx": 2048,
+    "freeBeforeMb": 11364,
+    "loadMs": 9735,
+    "loadedMb": 5835,
+    "freeLoadedMb": 4847,
+    "unloadConfirmed": true,
+    "freeAfterMb": 11352
+   },
+   {
+    "numCtx": 8192,
+    "freeBeforeMb": 11352,
+    "loadMs": 8959,
+    "loadedMb": 6153,
+    "freeLoadedMb": 4683,
+    "unloadConfirmed": true,
+    "freeAfterMb": 11402
+   },
+   {
+    "numCtx": 16384,
+    "freeBeforeMb": 11402,
+    "loadMs": 9015,
+    "loadedMb": 6425,
+    "freeLoadedMb": 4420,
+    "unloadConfirmed": true,
+    "freeAfterMb": 11391
+   },
+   {
+    "numCtx": 32768,
+    "freeBeforeMb": 11391,
+    "loadMs": 9510,
+    "loadedMb": 6969,
+    "freeLoadedMb": 3966,
+    "unloadConfirmed": true,
+    "freeAfterMb": 11443
+   }
+  ],
+  "S4_gpt_oss_20b": {
+   "loaded": false,
+   "neededFreeMb": 18096,
+   "freeNowMb": 11443,
+   "verdict": "refused by the memory check, short by 6653 MB",
+   "realFootprintMeasured": false
+  }
+ },
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 17428,
+ "sampling": {
+  "samples": 382,
+  "maxModelsLoadedAtOnce": 1,
+  "modelsSeen": [
+   "qwen2.5:7b-instruct",
+   "qwen3.5:9b"
+  ],
+  "minFreeMbDuring": 3996
+ },
+ "loadedAfter": [],
+ "freeMbAfter": 11443,
+ "activeLeases": 0,
+ "auditChainOk": true,
+ "footprintsRecorded": [
+  {
+   "model_key": "qwen2.5:7b-instruct",
+   "measured_mb": 5218,
+   "samples": 5
+  },
+  {
+   "model_key": "qwen3.5:9b",
+   "measured_mb": 6154,
+   "samples": 4
+  }
+ ],
+ "projectFilesWritten": false,
+ "endedAt": "2026-11-11T12:22:37.078Z"
+}
