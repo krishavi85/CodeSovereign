@@ -1,0 +1,519 @@
+{
+ "goal": "Create a small text file that greets the world.",
+ "models": {
+  "planner": "qwen2.5:7b-instruct",
+  "coder": "qwen3.5:9b"
+ },
+ "startedAt": "2026-11-11T03:24:40.731Z",
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMemoryMbBefore": 14661,
+ "probe": [
+  {
+   "model": "qwen2.5-coder:7b",
+   "installed": true
+  },
+  {
+   "model": "qwen3.5:9b",
+   "installed": true
+  },
+  {
+   "model": "gpt-oss:20b",
+   "installed": true
+  },
+  {
+   "model": "qwen2.5:7b-instruct",
+   "installed": true
+  }
+ ],
+ "elapsedMs": 70964,
+ "run": {
+  "status": "verified",
+  "failure": null,
+  "repairsUsed": 0,
+  "tasks": [
+   "brain_a:plan:done",
+   "brain_b:implement:done"
+  ],
+  "verifications": [
+   {
+    "verdict": "pass",
+    "checks": [
+     {
+      "name": "parses",
+      "ok": true
+     },
+     {
+      "name": "contract",
+      "ok": true
+     },
+     {
+      "name": "paths_safe",
+      "ok": true
+     },
+     {
+      "name": "size_bounds",
+      "ok": true
+     },
+     {
+      "name": "no_secrets",
+      "ok": true
+     },
+     {
+      "name": "no_embedded_instructions",
+      "ok": true
+     },
+     {
+      "name": "acceptance:src/hello.txt",
+      "ok": true,
+      "detail": "token not found"
+     }
+    ]
+   }
+  ]
+ },
+ "events": [
+  {
+   "seq": 1,
+   "kind": "run.created",
+   "actor": "user",
+   "detail": {
+    "models": [
+     "qwen2.5:7b-instruct",
+     "qwen3.5:9b"
+    ],
+    "repairLimit": 1,
+    "acceptance": 1
+   }
+  },
+  {
+   "seq": 2,
+   "kind": "run.awaiting_approval",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 3,
+   "kind": "run.params",
+   "actor": "user",
+   "detail": {
+    "acceptance": [
+     {
+      "name": "src/hello.txt",
+      "mustContain": "hello"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 4,
+   "kind": "run.approved",
+   "actor": "user",
+   "detail": {
+    "params": "1b57cd4601aa67e1"
+   }
+  },
+  {
+   "seq": 5,
+   "kind": "run.planning",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 6,
+   "kind": "task.started",
+   "actor": "orchestrator",
+   "detail": {
+    "taskId": "dtask_fe3561c5e7a8cb0e",
+    "owner": "brain_a",
+    "kind": "plan"
+   }
+  },
+  {
+   "seq": 7,
+   "kind": "lease.acquired",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct",
+    "runtime": "ollama"
+   }
+  },
+  {
+   "seq": 8,
+   "kind": "brain.progress",
+   "actor": "brain_a",
+   "detail": {
+    "chars": 202,
+    "thinkingChars": 0
+   }
+  },
+  {
+   "seq": 9,
+   "kind": "brain.stats",
+   "actor": "brain_a",
+   "detail": {
+    "evalCount": 72,
+    "thinkingChars": 0,
+    "totalMs": 22915
+   }
+  },
+  {
+   "seq": 10,
+   "kind": "model.unload",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct",
+    "confirmed": true
+   }
+  },
+  {
+   "seq": 11,
+   "kind": "lease.released",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct"
+   }
+  },
+  {
+   "seq": 12,
+   "kind": "artifact.created",
+   "actor": "brain_a",
+   "detail": {
+    "artifactId": "dart_972abf70c8ae16de",
+    "kind": "plan",
+    "sha256": "6c04c043fb1abb2b",
+    "bytes": 278
+   }
+  },
+  {
+   "seq": 13,
+   "kind": "run.executing",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 14,
+   "kind": "task.started",
+   "actor": "orchestrator",
+   "detail": {
+    "taskId": "dtask_4a18ab865386d0e2",
+    "owner": "brain_b",
+    "kind": "implement"
+   }
+  },
+  {
+   "seq": 15,
+   "kind": "lease.acquired",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen3.5:9b",
+    "runtime": "ollama"
+   }
+  },
+  {
+   "seq": 16,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 3
+   }
+  },
+  {
+   "seq": 17,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 27
+   }
+  },
+  {
+   "seq": 18,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 50
+   }
+  },
+  {
+   "seq": 19,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 68
+   }
+  },
+  {
+   "seq": 20,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 104
+   }
+  },
+  {
+   "seq": 21,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 120
+   }
+  },
+  {
+   "seq": 22,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 142
+   }
+  },
+  {
+   "seq": 23,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 160
+   }
+  },
+  {
+   "seq": 24,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 178
+   }
+  },
+  {
+   "seq": 25,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 198
+   }
+  },
+  {
+   "seq": 26,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 215
+   }
+  },
+  {
+   "seq": 27,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 227
+   }
+  },
+  {
+   "seq": 28,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 251
+   }
+  },
+  {
+   "seq": 29,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 268
+   }
+  },
+  {
+   "seq": 30,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 289
+   }
+  },
+  {
+   "seq": 31,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 319
+   }
+  },
+  {
+   "seq": 32,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 340
+   }
+  },
+  {
+   "seq": 33,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 360
+   }
+  },
+  {
+   "seq": 34,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 374
+   }
+  },
+  {
+   "seq": 35,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 403
+   }
+  },
+  {
+   "seq": 36,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 423
+   }
+  },
+  {
+   "seq": 37,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 0,
+    "thinkingChars": 440
+   }
+  },
+  {
+   "seq": 38,
+   "kind": "brain.progress",
+   "actor": "brain_b",
+   "detail": {
+    "chars": 1,
+    "thinkingChars": 459
+   }
+  },
+  {
+   "seq": 39,
+   "kind": "brain.stats",
+   "actor": "brain_b",
+   "detail": {
+    "evalCount": 187,
+    "thinkingChars": 459,
+    "totalMs": 46923
+   }
+  },
+  {
+   "seq": 40,
+   "kind": "model.unload",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen3.5:9b",
+    "confirmed": true
+   }
+  },
+  {
+   "seq": 41,
+   "kind": "lease.released",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen3.5:9b"
+   }
+  },
+  {
+   "seq": 42,
+   "kind": "artifact.created",
+   "actor": "brain_b",
+   "detail": {
+    "artifactId": "dart_5e784ad428866ead",
+    "kind": "patch_proposal",
+    "sha256": "a94b4d633f28a221",
+    "bytes": 145
+   }
+  },
+  {
+   "seq": 43,
+   "kind": "run.verifying",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 44,
+   "kind": "verification.pass",
+   "actor": "verifier",
+   "detail": {
+    "artifactId": "dart_5e784ad428866ead",
+    "failed": []
+   }
+  },
+  {
+   "seq": 45,
+   "kind": "run.verified",
+   "actor": "verifier",
+   "detail": {}
+  }
+ ],
+ "patchProposal": {
+  "schemaVersion": 1,
+  "summary": "Create a greeting text file at src/hello.txt",
+  "changes": [
+   {
+    "target": "src/hello.txt",
+    "op": "create",
+    "content": "hello\n"
+   }
+  ]
+ },
+ "plan": {
+  "schemaVersion": 1,
+  "summary": "Create a Greeting Text File",
+  "steps": [
+   {
+    "id": "s1",
+    "title": "Define the Content of the File",
+    "type": "analyze"
+   },
+   {
+    "id": "s2",
+    "title": "Create the File and Write the Content",
+    "type": "implement"
+   },
+   {
+    "id": "s3",
+    "title": "Verify the File Content",
+    "type": "test"
+   }
+  ]
+ },
+ "loadedAfter": [],
+ "freeMemoryMbAfter": 14757,
+ "activeLeases": 0,
+ "auditChainOk": true,
+ "projectFilesWritten": false
+}

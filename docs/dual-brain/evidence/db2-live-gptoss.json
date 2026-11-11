@@ -1,0 +1,112 @@
+{
+ "goal": "Create a small text file that greets the world.",
+ "models": {
+  "planner": "gpt-oss:20b",
+  "coder": "qwen3.5:9b"
+ },
+ "startedAt": "2026-11-11T03:25:52.061Z",
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMemoryMbBefore": 14765,
+ "probe": [
+  {
+   "model": "qwen2.5-coder:7b",
+   "installed": true
+  },
+  {
+   "model": "qwen3.5:9b",
+   "installed": true
+  },
+  {
+   "model": "gpt-oss:20b",
+   "installed": true
+  },
+  {
+   "model": "qwen2.5:7b-instruct",
+   "installed": true
+  }
+ ],
+ "elapsedMs": 52,
+ "run": {
+  "status": "blocked",
+  "failure": "BLOCKED_RESOURCE",
+  "repairsUsed": 0,
+  "tasks": [
+   "brain_a:plan:failed"
+  ],
+  "verifications": []
+ },
+ "events": [
+  {
+   "seq": 1,
+   "kind": "run.created",
+   "actor": "user",
+   "detail": {
+    "models": [
+     "gpt-oss:20b",
+     "qwen3.5:9b"
+    ],
+    "repairLimit": 1,
+    "acceptance": 1
+   }
+  },
+  {
+   "seq": 2,
+   "kind": "run.awaiting_approval",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 3,
+   "kind": "run.params",
+   "actor": "user",
+   "detail": {
+    "acceptance": [
+     {
+      "name": "src/hello.txt",
+      "mustContain": "hello"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 4,
+   "kind": "run.approved",
+   "actor": "user",
+   "detail": {
+    "params": "d85f08041c77150f"
+   }
+  },
+  {
+   "seq": 5,
+   "kind": "run.planning",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 6,
+   "kind": "task.started",
+   "actor": "orchestrator",
+   "detail": {
+    "taskId": "dtask_183ed195ecf3badc",
+    "owner": "brain_a",
+    "kind": "plan"
+   }
+  },
+  {
+   "seq": 7,
+   "kind": "run.blocked",
+   "actor": "orchestrator",
+   "detail": {
+    "code": "BLOCKED_RESOURCE"
+   }
+  }
+ ],
+ "loadedAfter": [],
+ "freeMemoryMbAfter": 14760,
+ "activeLeases": 0,
+ "auditChainOk": true,
+ "projectFilesWritten": false
+}

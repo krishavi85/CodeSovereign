@@ -6,12 +6,12 @@
  * press the Approve button. Run:  node scripts/dual-brain/db2-live.js <out.json> [goal]
  * It uses a throwaway Model Studio folder, writes no project file, and leaves the model server with nothing loaded. */
 const fs = require('fs'), os = require('os'), path = require('path');
-const outFile = process.argv[2]; const goal = process.argv[3] || 'Create a small text file that greets the world.';
+const outFile = process.argv[2]; const goal = process.argv[3] || 'Create a small text file that greets the world.'; const PLANNER = process.env.DB_PLANNER || 'qwen2.5:7b-instruct'; const CODER = process.env.DB_CODER || 'qwen2.5-coder:7b';
 const root = path.join(__dirname, '..', '..');
 const { createOllama } = require(path.join(root, 'electron', 'lib', 'dual-brain', 'ollama'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'db2-live-'));
 (async () => {
-  const out = { goal, models: { planner: 'qwen2.5:7b-instruct', coder: 'qwen2.5-coder:7b' }, startedAt: new Date().toISOString() };
+  const out = { goal, models: { planner: PLANNER, coder: CODER }, startedAt: new Date().toISOString() };
   const ollama = createOllama();
   out.server = { version: await ollama.version(), loadedBefore: (await ollama.ps()).map((m) => m.name) };
   out.freeMemoryMbBefore = Math.floor(os.freemem() / 1048576);

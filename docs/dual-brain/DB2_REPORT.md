@@ -39,3 +39,11 @@ The DB-1 checks (13-method bridge, off by default, refusals, approval dialog den
 ## 6. Full repository suite
 
 Full run: **6851 passed, 1 failed** (the foundation test's table list did not yet include the new `runtime_probes` table; fixed). After the fix `modelstudio-foundation`, `modelstudio-ipc`, `sale-ipc` and the four `dualbrain-*` suites were re-run and pass; I did not repeat the ~10-minute full run.
+
+## 7. Update 2026-11-11: the target models, downloaded with your approval
+
+`gpt-oss:20b` (13 GB) and `qwen3.5:9b` (6.6 GB) were pulled with `ollama pull` after your explicit "Yes, download both"; nothing else was downloaded. Evidence: `docs/dual-brain/evidence/db2-live-qwen35.json`, `db2-live-gptoss.json`.
+
+* **`qwen3.5:9b` as Brain B, `qwen2.5:7b-instruct` as Brain A: VERIFIED in 71 s** on the real orchestrator. Qwen3.5 honoured the structured-output schema with no `think` parameter; it streams a separate thinking field (459 characters here) that the client counted and discarded; 187 tokens in 46.9 s including load; unload confirmed by `/api/ps`; nothing loaded or leased afterwards. Its profile is now `verified: true` (one easy goal on one Ollama version: this is one observation, not a benchmark).
+* **`gpt-oss:20b` as Brain A: the run was BLOCKED (`BLOCKED_RESOURCE`) in 52 ms, by design.** Admission needs the model estimate (14,000 MB, my figure) plus the 4 GiB floor = about 18.1 GB free; 14.7 GB was free. No request was sent to the model. So **gpt-oss-20b is downloaded but has never been run**: its structured-output behaviour, the `think: "low"` setting (still `verified: false`), its real memory footprint and speed are all unknown.
+* To run it you would have to free about 3.5 GB (close other applications) or decide to lower the floor/estimate. I did not bypass the lease: loading a 13 GB model into 14.7 GB free on a 31 GB machine risks heavy swapping. If you want, a measured load (with the other applications closed) would replace my 14,000 MB estimate with a real number.
