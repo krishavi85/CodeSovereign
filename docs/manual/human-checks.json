@@ -1,0 +1,68 @@
+{
+ "startedAt": "2026-11-11T04:04:57.078Z",
+ "checks": [
+  {
+   "name": "run approval dialog",
+   "result": {
+    "ok": true,
+    "decided": "granted",
+    "status": "approved",
+    "outcome": "approved"
+   },
+   "waitedMs": 5933
+  },
+  {
+   "name": "run executed after the human approval",
+   "status": "verified",
+   "verifier": "independent-verifier-1"
+  },
+  {
+   "name": "native folder picker",
+   "result": {
+    "ok": true,
+    "sourceId": "src_d97c8b6cc41a3493",
+    "displayName": "Downloads"
+   },
+   "waitedMs": 26874
+  }
+ ],
+ "pageSawSources": {
+  "ok": true,
+  "sources": [
+   {
+    "source_id": "src_d97c8b6cc41a3493",
+    "display_name": "Downloads",
+    "status": "approved",
+    "license_id": null,
+    "license_verdict": null,
+    "license_reason": null,
+    "permission_scope": null,
+    "ownership": null,
+    "revision": null,
+    "dataset_id": null,
+    "approved_at": "2026-11-11T04:05:35.077Z"
+   }
+  ]
+ },
+ "pageSawAPath": false,
+ "approvalDecisions": [
+  {
+   "decision": "granted",
+   "source": "native_dialog",
+   "outcome": "approved",
+   "elapsed_ms": 5926,
+   "response": 0,
+   "checkbox": 1,
+   "scopes": "[\"dual_run\"]"
+  }
+ ],
+ "audit": [
+  "dual.run.create",
+  "approval.request",
+  "approval.granted",
+  "approval.consume",
+  "dual.run.approve",
+  "dual.run.verified",
+  "dataset.source.approve"
+ ]
+}
