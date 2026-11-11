@@ -181,7 +181,7 @@ function createDualBrain(deps) {
     if (unloadFailed) throw err('UNLOAD_UNCONFIRMED', modelKey + ' is still loaded after the unload request; the run was stopped so the next step does not start on a full memory');
     if (cancel.value) throw err('CANCELLED', 'cancelled');
     const errs = contracts.check(schemaName, out);
-    if (errs.length) { event(run.run_id, agent, 'output.rejected', { schema: schemaName, reason: errs[0] }); throw err('CONTRACT_VIOLATION', agent + ' output rejected: ' + errs[0]); }
+    if (errs.length) { event(run.run_id, agent, 'output.rejected', { schema: schemaName, reason: errs[0] }); const ex = err('CONTRACT_VIOLATION', agent + ' output rejected: ' + errs[0]); ex.reasons = errs; throw ex; }
     return out;
   }
 
@@ -202,11 +202,37 @@ function createDualBrain(deps) {
       setStatus(runId, 'executing');
       const h1 = { schemaVersion: 1, from: 'brain_a', to: 'brain_b', artifactId: planArt.artifactId, sha256: planArt.sha256 };
       resolveHandoff(h1, 'brain_b');
-      const t2 = newTask(runId, 2, 'brain_b', 'implement', (id) => contractFor(id, 'brain_b', 'implement', { artifactId: planArt.artifactId, sha256: planArt.sha256 })); task = t2.id;
-      let patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t2.contract, 'patchProposal');
-      let art = storeArtifact(runId, task, 'patch_proposal', 'brain_b', patch); endTask(task, 'done');
+      const planRef = { artifactId: planArt.artifactId, sha256: planArt.sha256 };
+      let ordN = 2; const nextOrd = () => ++ordN;
+      /* One coder step. A malformed answer (rejected by the strict output contract) is not a dead end while repair budget is left: the reason is
+       * recorded, one repair is spent, and the coder is asked again with that reason as feedback. Handoff / task-contract violations and every other
+       * error still end the run. */
+      // only plain SHAPE mistakes qualify (missing field, wrong type, empty list); anything that looks like a policy violation (unknown property such as a verdict or tool
+      // request, unsafe path, oversize) ends the run exactly as before
+      const BENIGN = /(: required|: expected \w+, got \w+|: fewer than \d+ items)$/;
+      const malformedOnly = (rs) => Array.isArray(rs) && rs.length > 0 && rs.every((x) => BENIGN.test(x));
+      const coderStep = async (kind, feedback) => {
+        let kd = kind; let fb = feedback;
+        for (;;) {
+          const t = newTask(runId, kd === 'implement' ? 2 : nextOrd(), 'brain_b', kd, (id) => contractFor(id, 'brain_b', kd, planRef, fb)); task = t.id;
+          try {
+            const p = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t.contract, 'patchProposal');
+            const a = storeArtifact(runId, task, 'patch_proposal', 'brain_b', p); endTask(task, 'done'); return { patch: p, art: a };
+          } catch (e) {
+            const cur = run();
+            if (e && e.code === 'CONTRACT_VIOLATION' && /output rejected/.test(String(e.message)) && malformedOnly(e.reasons) && !cancel.value && cur.repairs_used < cur.repair_limit) {
+              const reason = String(e.message).replace(/^.*output rejected:\s*/, '').slice(0, 150);
+              endTask(task, 'failed'); c.db.run('UPDATE dual_runs SET repairs_used = repairs_used + 1 WHERE run_id = ?', runId);
+              event(runId, 'orchestrator', 'brain.repair', { after: 'OUTPUT_REJECTED', reason, repairsUsed: cur.repairs_used + 1, repairLimit: cur.repair_limit });
+              kd = 'repair'; fb = ['your previous answer was rejected by the output contract: ' + reason]; continue;
+            }
+            throw e;
+          }
+        }
+      };
+      let { patch, art } = await coderStep('implement', []);
       /* verification, with bounded repair */
-      for (let ord = 3; ; ord++) {
+      for (;;) {
         if (cancel.value) throw err('CANCELLED', 'cancelled');
         setStatus(runId, 'verifying');
         const hv = { schemaVersion: 1, from: 'brain_b', to: 'verifier', artifactId: art.artifactId, sha256: art.sha256 };
@@ -221,10 +247,7 @@ function createDualBrain(deps) {
         c.db.run('UPDATE dual_runs SET repairs_used = repairs_used + 1 WHERE run_id = ?', runId);
         setStatus(runId, 'repairing');
         const feedback = v.checks.filter((x) => !x.ok).map((x) => x.name + (x.detail ? ': ' + x.detail : '')).slice(0, 8);
-        const planRef = { artifactId: planArt.artifactId, sha256: planArt.sha256 };
-        const t3 = newTask(runId, ord, 'brain_b', 'repair', (id) => contractFor(id, 'brain_b', 'repair', planRef, feedback)); task = t3.id;
-        patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t3.contract, 'patchProposal');
-        art = storeArtifact(runId, task, 'patch_proposal', 'brain_b', patch); endTask(task, 'done');
+        ({ patch, art } = await coderStep('repair', feedback));
       }
     } catch (e) {
       if (task) { try { endTask(task, 'failed'); } catch (_) { /* */ } }

@@ -92,6 +92,7 @@ module.exports = async function (t) {
       t.ok('while a generation holds the lease a queued training job WAITS in QUEUED (nothing started, the reason is in its log)', x.jobState(job.jobId) === 'QUEUED' && x.c.jobLogs(job.jobId).logs.some((l) => /waiting for the compute lease/.test(l.message)) && x.leases().every((l) => l.kind === 'inference'));
       inf.release(held.leaseId, 'test done');
       await until(() => x.jobState(job.jobId) === 'COMPLETED', 20000, 'the queued job to run after the release');
+      await until(() => x.leases().length === 0, 5000, 'the lease to be released after completion');
       t.ok('after the release the job starts by itself and completes', x.leases().length === 0);
     }
     {

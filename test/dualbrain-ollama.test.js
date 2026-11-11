@@ -32,6 +32,7 @@ function fakeOllama() {
       let out;
       if (st.mode.rawText) out = st.mode.rawText;
       else if (isPlan) out = JSON.stringify(Object.assign({ schemaVersion: 1, summary: 'plan', steps: [{ id: 's1', title: 'Do it', type: 'implement' }] }, st.mode.planExtra || {}));
+      else if (st.mode.malformedAlways || (st.mode.malformedFirst && !st.malformedDone)) { st.malformedDone = true; out = JSON.stringify({ schemaVersion: 1, summary: 'patch' }); }
       else {
         const acc = [...prompt.matchAll(/- file (\S+) must contain the text: (.+)/g)].map((m) => ({ path: m[1], tok: m[2] }));
         const repair = /<checks>/.test(prompt);
@@ -99,6 +100,26 @@ module.exports = async function (t) {
     const detail = (h, r) => h.D.run(r.runId).run;
     const kinds = (h, r) => h.db.all('SELECT kind FROM dual_events WHERE run_id = ? ORDER BY seq', r.runId).map((e) => e.kind);
 
+    /* DB-5.1: a malformed coder answer is a repairable event, a hostile one is not */
+    {
+      const h = await make({ mode: { malformedFirst: true } }); const r = await go(h, 'Create a hello file'); const d = detail(h, r);
+      const ev = h.db.all("SELECT kind, detail_json FROM dual_events WHERE run_id = ? AND kind IN ('output.rejected','brain.repair') ORDER BY seq", r.runId).map((e) => [e.kind, JSON.parse(e.detail_json)]);
+      t.ok('a coder answer missing a required field is rejected, the reason is recorded, one repair is spent, and the run still ends VERIFIED', d.status === 'verified' && d.repairs_used === 1 && ev.some((e) => e[0] === 'output.rejected' && /files: required/.test(e[1].reason)) && ev.some((e) => e[0] === 'brain.repair' && e[1].after === 'OUTPUT_REJECTED' && /files: required/.test(e[1].reason) && e[1].repairsUsed === 1));
+      t.ok('the rejected attempt is a failed task, the retry is a repair task given the reason, and nothing was stored for the rejected answer', d.tasks.map((x) => x.kind + ':' + x.status).join() === 'plan:done,implement:failed,repair:done' && d.artifacts.filter((a) => a.kind === 'patch_proposal').length === 1 && h.st.seen.filter((s) => s.url === '/api/chat' && s.body && s.body.messages.length && /your previous answer was rejected/.test(JSON.stringify(s.body.messages))).length === 1);
+      t.ok('the retry still passes the same contract and the independent verifier, and no model or lease is left behind', d.verifications.length === 1 && d.verifications[0].verdict === 'pass' && h.st.loaded.length === 0 && h.db.get("SELECT COUNT(*) n FROM compute_leases WHERE state = 'active'").n === 0);
+    }
+    {
+      const h = await make({ mode: { malformedAlways: true } }); const r = await go(h, 'Create a hello file'); const d = detail(h, r);
+      t.ok('a coder that keeps answering malformed stops at the repair limit: the run FAILS with CONTRACT_VIOLATION and never verifies', d.status === 'failed' && d.failure_code === 'CONTRACT_VIOLATION' && d.repairs_used === d.repair_limit && d.verifications.length === 0 && h.st.chats === d.repair_limit + 2);
+    }
+    {
+      const h = await make({ mode: { malformedAlways: true } }); const r = await go(h, 'Create a hello file', { repairLimit: 0 }); const d = detail(h, r);
+      t.ok('with repair limit 0 a malformed answer ends the run at once (no retry)', d.status === 'failed' && d.failure_code === 'CONTRACT_VIOLATION' && d.repairs_used === 0 && h.st.chats === 2);
+    }
+    {
+      const h = await make({ mode: { escape: true } }); const r = await go(h, 'Create a hello file'); const d = detail(h, r);
+      t.ok('a hostile answer (unsafe path) is NOT retried even with repair budget left: the run fails at once', d.status === 'failed' && d.failure_code === 'CONTRACT_VIOLATION' && d.repairs_used === 0 && !kinds(h, r).includes('brain.repair'));
+    }
     {
       const h = await make(); const pr = await h.D.probe();
       t.ok('probe: server running, version, the two stand-ins installed, the two targets NOT installed (never downloaded)', pr.server.running && pr.server.version === '0.99.0' && pr.models.filter((m) => m.installed && m.runtime === 'ollama').map((m) => m.model_key).sort().join() === 'qwen2.5-coder:7b,qwen2.5:7b-instruct' && pr.models.filter((m) => m.runtime === 'ollama' && !m.installed).map((m) => m.model_key).sort().join() === 'gpt-oss:20b,qwen3.5:9b' && pr.models.find((m) => m.model_key === 'gpt-oss:20b').note.includes('never downloaded'));
