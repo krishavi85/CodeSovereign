@@ -14,6 +14,7 @@ const contracts = require('./contracts');
 const verifier = require('./verifier');
 const { createLeases } = require('./lease');
 const { createMockBrains } = require('./mock-brains');
+const { createOllamaBrain } = require('./adapters');
 
 const FLAG_ENV = 'CODESOVEREIGN_DUALBRAIN';
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -38,7 +39,8 @@ function createDualBrain(deps) {
     const base = deps.modelStudio.internal.ensure();
     const measureFreeMb = deps.measureFreeMb || (async () => Math.floor(require('os').freemem() / 1048576));
     ctx = { db: base.db, audit: base.audit, store: base.store, approvals: base.approvals };
-    ctx.leases = createLeases({ db: ctx.db, audit: ctx.audit, clock, measureFreeMb, foreignModels: deps.foreignModels });
+    const foreignModels = deps.foreignModels || (deps.ollama ? async () => { try { return (await deps.ollama.ps()).map((m) => m.name); } catch (_) { return []; } } : undefined);
+    ctx.leases = createLeases({ db: ctx.db, audit: ctx.audit, clock, measureFreeMb, foreignModels });
     const recovered = ctx.leases.recover();
     for (const r of ctx.db.all("SELECT run_id, status FROM dual_runs WHERE status IN ('planning','executing','verifying','repairing')")) {
       ctx.db.run("UPDATE dual_runs SET status = 'failed', failure_code = 'APP_RESTART', failure_detail = ?, ended_at = ?, updated_at = ? WHERE run_id = ?", 'the application stopped while this run was ' + r.status, iso(), iso(), r.run_id);
@@ -63,7 +65,11 @@ function createDualBrain(deps) {
   }
 
   /* ---------- run creation and approval ---------- */
-  const modelOf = (key, role) => { const m = ctx.db.get('SELECT * FROM runtime_models WHERE model_key = ? AND enabled = 1', key); if (!m || m.role !== role) throw err('BAD_REQUEST', 'unknown or wrong-role model: ' + key); return m; };
+  const modelOf = (key, role) => {
+    const m = ctx.db.get('SELECT * FROM runtime_models WHERE model_key = ? AND enabled = 1', key); if (!m || m.role !== role) throw err('BAD_REQUEST', 'unknown or wrong-role model: ' + key);
+    if (m.runtime === 'ollama') { const pr = latestProbe(key); if (!(pr && pr.installed)) throw err('MODEL_NOT_INSTALLED', key + ' has not been seen installed (run the check first; models are never downloaded automatically)'); }
+    return m;
+  };
   function createRun(req) {
     const c = need();
     const a = modelOf(req.brainA || 'mock-planner', 'planner'); const b = modelOf(req.brainB || 'mock-coder', 'coder');
@@ -118,16 +124,43 @@ function createDualBrain(deps) {
   }
   const endTask = (taskId, status) => ctx.db.run('UPDATE dual_tasks SET status = ?, ended_at = ? WHERE task_id = ?', status, iso(), taskId);
 
-  // one brain call under the compute lease, with validation of what comes back
-  async function callBrain(run, cancel, agent, modelKey, contract, schemaName, fn) {
-    const m = ctx.db.get('SELECT est_memory_mb e FROM runtime_models WHERE model_key = ?', modelKey);
+  /* ---------- which function answers for a model ---------- */
+  const PASS_CODES = ['TIMEOUT', 'BAD_MODEL_OUTPUT', 'OUTPUT_TOO_LARGE', 'OLLAMA_NOT_RUNNING', 'OLLAMA_UNREACHABLE', 'OLLAMA_MODEL_ERROR', 'OLLAMA_HTTP', 'OLLAMA_PROTOCOL'];
+  function brainFn(agent, model, runId) {
+    if (model.runtime === 'mock') return agent === 'brain_a' ? (ct, io) => brains.brainA.plan(ct, io) : (ct, io) => brains.brainB.implement(ct, io);
+    if (!deps.ollama) throw err('RUNTIME_UNAVAILABLE', 'no local model server is configured');
+    const readPlan = (ref) => { const row = ctx.db.get('SELECT rel FROM dual_artifacts WHERE artifact_id = ? AND run_id = ?', ref.artifactId, runId); if (!row) throw err('INTEGRITY', 'unknown plan'); return ctx.store.readVerified(row.rel, ref.sha256).toString('utf8'); };
+    const b = createOllamaBrain({ client: deps.ollama, modelKey: model.model_key, readPlan, timeoutMs: deps.generationTimeoutMs });
+    return agent === 'brain_a' ? (ct, io) => b.plan(ct, io) : (ct, io) => b.implement(ct, io);
+  }
+  const latestProbe = (key) => ctx.db.get('SELECT * FROM runtime_probes WHERE model_key = ? ORDER BY probe_id DESC LIMIT 1', key);
+
+  // one brain call under the compute lease, with streaming progress, cancellation, confirmed unload and validation of what comes back
+  async function callBrain(run, cancel, agent, modelKey, contract, schemaName) {
+    const m = ctx.db.get('SELECT * FROM runtime_models WHERE model_key = ?', modelKey);
     const errsIn = contracts.check('taskContract', contract); if (errsIn.length) throw err('CONTRACT_VIOLATION', 'task contract: ' + errsIn[0]);
-    const lease = await ctx.leases.acquire({ kind: 'inference', ownerId: run.run_id, modelKey, estMb: m.e });
-    event(run.run_id, 'orchestrator', 'lease.acquired', { model: modelKey });
-    let out;
-    try { out = await fn(contract); }
-    catch (e) { throw err('BRAIN_ERROR', agent + ' failed: ' + String(e && e.message).slice(0, 120)); }
-    finally { ctx.leases.release(lease.leaseId, 'brain call finished'); event(run.run_id, 'orchestrator', 'lease.released', { model: modelKey }); }
+    const fn = brainFn(agent, m, run.run_id);
+    if (m.runtime === 'ollama') {                                                                // never download, never substitute another model
+      let installed = false; try { installed = (await deps.ollama.tags()).some((t) => t.name === modelKey); } catch (e) { throw err(e.code === 'OLLAMA_NOT_RUNNING' ? 'OLLAMA_NOT_RUNNING' : 'BRAIN_ERROR', e.message); }
+      if (!installed) throw err('MODEL_NOT_INSTALLED', modelKey + ' is not installed in the local model server (nothing was downloaded and no other model was substituted)');
+    }
+    const lease = await ctx.leases.acquire({ kind: 'inference', ownerId: run.run_id, modelKey, estMb: m.est_memory_mb });
+    event(run.run_id, 'orchestrator', 'lease.acquired', { model: modelKey, runtime: m.runtime });
+    let out; let unloadFailed = false; let lastAt = 0; let lastChars = 0; let logged = 0;
+    const io = {
+      signal: cancel.ac.signal,
+      onProgress: (pr) => { const t = Date.now(); if (logged < 200 && (t - lastAt > 750) && (pr.chars - lastChars >= 200 || (pr.thinkingChars > 0 && lastChars === 0))) { lastAt = t; lastChars = pr.chars; logged++; event(run.run_id, agent, 'brain.progress', { chars: pr.chars, thinkingChars: pr.thinkingChars }); } },
+      stats: (st) => event(run.run_id, agent, 'brain.stats', st)
+    };
+    try { out = await fn(contract, io); }
+    catch (e) {
+      if (cancel.value || (e && e.code === 'CANCELLED')) throw err('CANCELLED', 'cancelled');
+      throw err(e && PASS_CODES.includes(e.code) ? e.code : 'BRAIN_ERROR', agent + ' failed: ' + String(e && e.message).slice(0, 120));
+    } finally {
+      if (m.runtime === 'ollama') { let gone = false; try { gone = await deps.ollama.unload(modelKey, deps.unloadWaitMs); } catch (_) { /* reported below */ } event(run.run_id, 'orchestrator', 'model.unload', { model: modelKey, confirmed: gone }); unloadFailed = !gone; }
+      ctx.leases.release(lease.leaseId, unloadFailed ? 'unload not confirmed' : 'brain call finished'); event(run.run_id, 'orchestrator', 'lease.released', { model: modelKey });
+    }
+    if (unloadFailed) throw err('UNLOAD_UNCONFIRMED', modelKey + ' is still loaded after the unload request; the run was stopped so the next step does not start on a full memory');
     if (cancel.value) throw err('CANCELLED', 'cancelled');
     const errs = contracts.check(schemaName, out);
     if (errs.length) { event(run.run_id, agent, 'output.rejected', { schema: schemaName, reason: errs[0] }); throw err('CONTRACT_VIOLATION', agent + ' output rejected: ' + errs[0]); }
@@ -144,7 +177,7 @@ function createDualBrain(deps) {
       if (!allowed('brain_a', 'plan.propose')) throw err('CAPABILITY_DENIED', 'brain_a may not propose plans');
       setStatus(runId, 'planning');
       const t1 = newTask(runId, 1, 'brain_a', 'plan', (id) => contractFor(id, 'brain_a', 'plan', null)); task = t1.id;
-      const plan = await callBrain(run(), cancel, 'brain_a', r0.brain_a_model, t1.contract, 'plan', (ct) => brains.brainA.plan(ct));
+      const plan = await callBrain(run(), cancel, 'brain_a', r0.brain_a_model, t1.contract, 'plan');
       const planArt = storeArtifact(runId, task, 'plan', 'brain_a', plan); endTask(task, 'done');
       /* implementation (Brain B), by handoff of the plan */
       if (!allowed('brain_b', 'patch.propose')) throw err('CAPABILITY_DENIED', 'brain_b may not propose patches');
@@ -152,7 +185,7 @@ function createDualBrain(deps) {
       const h1 = { schemaVersion: 1, from: 'brain_a', to: 'brain_b', artifactId: planArt.artifactId, sha256: planArt.sha256 };
       resolveHandoff(h1, 'brain_b');
       const t2 = newTask(runId, 2, 'brain_b', 'implement', (id) => contractFor(id, 'brain_b', 'implement', { artifactId: planArt.artifactId, sha256: planArt.sha256 })); task = t2.id;
-      let patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t2.contract, 'patchProposal', (ct) => brains.brainB.implement(ct));
+      let patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t2.contract, 'patchProposal');
       let art = storeArtifact(runId, task, 'patch_proposal', 'brain_b', patch); endTask(task, 'done');
       /* verification, with bounded repair */
       for (let ord = 3; ; ord++) {
@@ -172,7 +205,7 @@ function createDualBrain(deps) {
         const feedback = v.checks.filter((x) => !x.ok).map((x) => x.name + (x.detail ? ': ' + x.detail : '')).slice(0, 8);
         const planRef = { artifactId: planArt.artifactId, sha256: planArt.sha256 };
         const t3 = newTask(runId, ord, 'brain_b', 'repair', (id) => contractFor(id, 'brain_b', 'repair', planRef, feedback)); task = t3.id;
-        patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t3.contract, 'patchProposal', (ct) => brains.brainB.implement(ct));
+        patch = await callBrain(run(), cancel, 'brain_b', r0.brain_b_model, t3.contract, 'patchProposal');
         art = storeArtifact(runId, task, 'patch_proposal', 'brain_b', patch); endTask(task, 'done');
       }
     } catch (e) {
@@ -192,13 +225,13 @@ function createDualBrain(deps) {
     const c = need(); const r = c.db.get('SELECT * FROM dual_runs WHERE run_id = ?', runId); if (!r) throw err('NO_SUCH_RUN', 'unknown run');
     if (r.status !== 'approved') throw err('NOT_APPROVED', 'the run must be approved first (it is ' + r.status + ')');
     if (active) throw err('RUN_ACTIVE', 'another run is in progress');
-    const cancel = { value: false }; const a = { runId, cancel };
+    const cancel = { value: false, ac: new AbortController() }; const a = { runId, cancel };
     a.promise = execute(runId, cancel).then(() => { if (active === a) active = null; });
     active = a; return { runId, status: 'planning' };
   }
   function cancelRun(runId) {
     const c = need(); const r = c.db.get('SELECT status FROM dual_runs WHERE run_id = ?', runId); if (!r) throw err('NO_SUCH_RUN', 'unknown run');
-    if (active && active.runId === runId) { active.cancel.value = true; return { runId, status: 'cancelling' }; }
+    if (active && active.runId === runId) { active.cancel.value = true; active.cancel.ac.abort(); return { runId, status: 'cancelling' }; }
     if (['created', 'awaiting_approval', 'approved', 'blocked'].includes(r.status)) { setStatus(runId, 'cancelled', { actor: 'user' }); return { runId, status: 'cancelled' }; }
     throw err('ILLEGAL_STATE', 'a run in state ' + r.status + ' cannot be cancelled');
   }
@@ -225,19 +258,38 @@ function createDualBrain(deps) {
   }
   // the page never sees a field called path/file: proposed workspace-relative names are shown as `target` (display only; nothing is written)
   const displayable = (o) => (o && Array.isArray(o.files) ? (({ files, ...rest }) => Object.assign(rest, { changes: files.map((f) => ({ target: f.path, op: f.op, content: f.content })) }))(o) : o);
+  // read-only look at the local model server: which registered models are installed, and what is loaded right now. It never downloads or loads anything.
+  async function probe() {
+    const c = need(); if (!deps.ollama) return { server: { running: false, version: null, loaded: [] }, models: modelsView() };
+    let version = null, tags = null, loaded = [];
+    try { version = await deps.ollama.version(); tags = await deps.ollama.tags(); loaded = (await deps.ollama.ps()).map((m) => m.name); } catch (_) { /* recorded as not running below */ }
+    for (const m of c.db.all("SELECT model_key FROM runtime_models WHERE runtime = 'ollama'")) {
+      const t = tags && tags.find((x) => x.name === m.model_key);
+      c.db.run('INSERT INTO runtime_probes(model_key, probed_at, server_version, installed, size_bytes, digest, detail_json) VALUES (?,?,?,?,?,?,?)', m.model_key, iso(), version, t ? 1 : 0, t ? t.size : null, t ? t.digest : null, JSON.stringify(tags ? { loaded: loaded.includes(m.model_key) } : { reason: 'the local model server did not answer' }));
+    }
+    c.audit.append('system', 'dual.probe', 'runtime', 'ollama', { running: !!tags, version, installed: c.db.all('SELECT model_key FROM runtime_probes WHERE probe_id IN (SELECT MAX(probe_id) FROM runtime_probes GROUP BY model_key) AND installed = 1').map((x) => x.model_key) });
+    return { server: { running: !!tags, version, loaded }, models: modelsView() };
+  }
+  function modelsView() {
+    return ctx.db.all('SELECT model_key, display_name, role, runtime, est_memory_mb FROM runtime_models WHERE enabled = 1 ORDER BY runtime, role, model_key').map((m) => {
+      const pr = m.runtime === 'ollama' ? latestProbe(m.model_key) : null;
+      return Object.assign({}, m, { installed: m.runtime === 'mock' ? true : !!(pr && pr.installed), probed_at: pr ? pr.probed_at : null, size_bytes: pr ? pr.size_bytes : null, note: m.runtime === 'ollama' && !(pr && pr.installed) ? 'not installed: it is never downloaded automatically' : null });
+    });
+  }
+  const models = () => { need(); return { models: modelsView() }; };
   async function resources() {
     const c = need(); const lease = c.leases.active(); const free = await (deps.measureFreeMb || (async () => Math.floor(require('os').freemem() / 1048576)))();
-    return { resources: { freeMemoryMb: free, floorMb: c.leases.FLOOR_MB, activeLease: lease ? { kind: lease.kind, owner: lease.owner_id, model: lease.model_key } : null, models: c.db.all('SELECT model_key, display_name, role, runtime, est_memory_mb FROM runtime_models WHERE enabled = 1 ORDER BY model_key'), policies: c.db.all('SELECT agent, capabilities_json FROM agent_capability_policies ORDER BY agent').map((p) => ({ agent: p.agent, capabilities: parse(p.capabilities_json, []) })) } };
+    return { resources: { freeMemoryMb: free, floorMb: c.leases.FLOOR_MB, activeLease: lease ? { kind: lease.kind, owner: lease.owner_id, model: lease.model_key } : null, models: modelsView(), policies: c.db.all('SELECT agent, capabilities_json FROM agent_capability_policies ORDER BY agent').map((p) => ({ agent: p.agent, capabilities: parse(p.capabilities_json, []) })) } };
   }
-  const status = () => { const on = enabled(); return { enabled: on, phase: 'DB-1: control plane with deterministic mock brains (no model is run; proposals only, nothing is written to any project)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
+  const status = () => { const on = enabled(); return { enabled: on, phase: 'DB-2: control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
   function setEnabled(on) { flag.set(on === true); if (on === true) ensure().audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: true }); else if (ctx) ctx.audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: false }); return { enabled: enabled() }; }
 
   // acceptance criteria are part of the approved parameters: record them once, in the journal, so execution reads exactly what was approved
   const createRunWithParams = (req) => { const r = createRun(req); event(r.runId, 'user', 'run.params', { acceptance: (req.acceptance || []).map((a) => ({ name: a.path, mustContain: a.mustContain })) }); return r; };
 
   return {
-    enabled, status, setEnabled, createRun: createRunWithParams, approveRun, startRun, cancelRun, runs: listRuns, run: getRun, events: (req) => getEvents(req.runId, req.after, req.limit), artifact: getArtifact, resources,
-    internal: { ensure, awaitRun: (id) => (active && active.runId === id ? active.promise : Promise.resolve(null)), active: () => (active ? active.runId : null), abandon: () => { if (active) active.cancel.value = true; } }
+    enabled, status, setEnabled, createRun: createRunWithParams, approveRun, startRun, cancelRun, probe, models, runs: listRuns, run: getRun, events: (req) => getEvents(req.runId, req.after, req.limit), artifact: getArtifact, resources,
+    internal: { ensure, awaitRun: (id) => (active && active.runId === id ? active.promise : Promise.resolve(null)), active: () => (active ? active.runId : null), abandon: () => { if (active) { active.cancel.value = true; active.cancel.ac.abort(); } } }
   };
 }
 

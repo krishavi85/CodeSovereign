@@ -22,19 +22,20 @@ const REQ = {
   startRun: OBJ({ runId: RUN }, ['runId']), cancelRun: OBJ({ runId: RUN }, ['runId']),
   runs: OBJ({}), run: OBJ({ runId: RUN }, ['runId']),
   events: OBJ({ runId: RUN, after: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 500 } }, ['runId']),
-  artifact: OBJ({ artifactId: ART }, ['artifactId']), resources: OBJ({})
+  artifact: OBJ({ artifactId: ART }, ['artifactId']), resources: OBJ({}), models: OBJ({}), probe: OBJ({})
 };
 const OK = (required, properties) => ({ type: 'object', required: ['ok'].concat(required || []), properties: Object.assign({ ok: { const: true } }, properties || {}) });
 const RES = {
   status: OK(['enabled', 'phase'], { enabled: { type: 'boolean' }, phase: S }), setEnabled: OK(['enabled']),
   createRun: OK(['runId', 'status'], { runId: S, status: S }), approveRun: OK(['decided', 'status'], { decided: { enum: ['granted', 'denied', 'declined'] }, status: S }),
   startRun: OK(['runId', 'status']), cancelRun: OK(['runId', 'status']), runs: OK(['runs'], { runs: { type: 'array' } }), run: OK(['run'], { run: { type: 'object' } }),
-  events: OK(['events'], { events: { type: 'array' } }), artifact: OK(['artifact'], { artifact: { type: 'object' } }), resources: OK(['resources'], { resources: { type: 'object' } })
+  events: OK(['events'], { events: { type: 'array' } }), artifact: OK(['artifact'], { artifact: { type: 'object' } }), resources: OK(['resources'], { resources: { type: 'object' } }),
+  models: OK(['models'], { models: { type: 'array' } }), probe: OK(['server', 'models'], { server: { type: 'object' }, models: { type: 'array' } })
 };
 const TABLE = [['dualbrain:status', 'status', true], ['dualbrain:setEnabled', 'setEnabled', true], ['dualbrain:createRun', 'createRun'], ['dualbrain:approveRun', 'approveRun'], ['dualbrain:startRun', 'startRun'], ['dualbrain:cancelRun', 'cancelRun'],
-  ['dualbrain:runs', 'runs'], ['dualbrain:run', 'run'], ['dualbrain:events', 'events'], ['dualbrain:artifact', 'artifact'], ['dualbrain:resources', 'resources']];
+  ['dualbrain:runs', 'runs'], ['dualbrain:run', 'run'], ['dualbrain:events', 'events'], ['dualbrain:artifact', 'artifact'], ['dualbrain:resources', 'resources'], ['dualbrain:models', 'models'], ['dualbrain:probe', 'probe']];
 const CHANNELS = TABLE.map((t) => t[0]);
-const ARGS = { status: () => [], setEnabled: (p) => [p.enabled], createRun: (p) => [p], approveRun: (p) => [p.runId, p.decision], startRun: (p) => [p.runId], cancelRun: (p) => [p.runId], runs: () => [], run: (p) => [p.runId], events: (p) => [p], artifact: (p) => [p.artifactId], resources: () => [] };
+const ARGS = { status: () => [], setEnabled: (p) => [p.enabled], createRun: (p) => [p], approveRun: (p) => [p.runId, p.decision], startRun: (p) => [p.runId], cancelRun: (p) => [p.runId], runs: () => [], run: (p) => [p.runId], events: (p) => [p], artifact: (p) => [p.artifactId], resources: () => [], models: () => [], probe: () => [] };
 const PATHY = /^(path|artifact_rel|rel|rel_path|dir|folder|file|files|cwd)$/i;
 const leaks = (v, d) => (d > 8 || v === null || typeof v !== 'object' ? false : Array.isArray(v) ? v.some((x) => leaks(x, d + 1)) : Object.keys(v).some((k) => PATHY.test(k) || leaks(v[k], d + 1)));
 

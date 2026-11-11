@@ -181,7 +181,9 @@ contextBridge.exposeInMainWorld('desktop', {
     run: (req) => invoke('dualbrain:run', req),
     events: (req) => invoke('dualbrain:events', req),
     artifact: (req) => invoke('dualbrain:artifact', req),
-    resources: () => invoke('dualbrain:resources', {})
+    resources: () => invoke('dualbrain:resources', {}),
+    models: () => invoke('dualbrain:models', {}),
+    probe: () => invoke('dualbrain:probe', {})
   },
 
   modelStudio: {

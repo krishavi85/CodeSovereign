@@ -85,7 +85,7 @@ module.exports = async function (t) {
       db.run("INSERT INTO compute_leases(lease_id,kind,owner_id,est_memory_mb,state,acquired_at) VALUES ('l1','inference','r1',1,'active','n')");
       t.ok('only ONE compute lease can be active (inference and training share it)', /UNIQUE/.test(fails(() => db.run("INSERT INTO compute_leases(lease_id,kind,owner_id,est_memory_mb,state,acquired_at) VALUES ('l2','training','job',1,'active','n')"))));
       t.ok('a lease can only be released, never reactivated or deleted', (() => { db.run("UPDATE compute_leases SET state = 'released' WHERE lease_id = 'l1'"); return /can only be released/.test(fails(() => db.run("UPDATE compute_leases SET state = 'active' WHERE lease_id = 'l1'"))) && /kept/.test(fails(() => db.run('DELETE FROM compute_leases'))); })());
-      t.ok('the mock models are registered as a closed set (planner + coder)', JSON.stringify(db.all('SELECT model_key FROM runtime_models ORDER BY 1').map((m) => m.model_key)) === JSON.stringify(['mock-coder', 'mock-planner']));
+      t.ok('the mock models are registered as a closed set (planner + coder)', JSON.stringify(db.all("SELECT model_key FROM runtime_models WHERE runtime = 'mock' ORDER BY 1").map((m) => m.model_key)) === JSON.stringify(['mock-coder', 'mock-planner']));
     }
 
     /* ============ approvals ============ */
@@ -102,8 +102,10 @@ module.exports = async function (t) {
       let again = null; try { await h.D.approveRun(r.runId, 'granted'); } catch (e) { again = e.code; }
       t.equal('an approved run cannot be approved again', again, 'ILLEGAL_STATE');
       const den = h.D.createRun({ title: 'Deny', goal: 'x' }); t.equal('denial through the page is recorded', (await h.D.approveRun(den.runId, 'denied')).decided, 'denied');
-      let badm = null; try { h.D.createRun({ title: 'x', goal: 'y', brainA: 'gpt-oss:20b' }); } catch (e) { badm = e.code; }
+      let badm = null; try { h.D.createRun({ title: 'x', goal: 'y', brainA: 'llama3:8b' }); } catch (e) { badm = e.code; }
       t.equal('a model that is not in the registry cannot be chosen (closed set, no free text)', badm, 'BAD_REQUEST');
+      let notinst = null; try { h.D.createRun({ title: 'x', goal: 'y', brainA: 'gpt-oss:20b' }); } catch (e) { notinst = e.code; }
+      t.equal('a registered target model that was never seen installed cannot be chosen (and nothing is downloaded)', notinst, 'MODEL_NOT_INSTALLED');
       let swap = null; try { h.D.createRun({ title: 'x', goal: 'y', brainA: 'mock-coder' }); } catch (e) { swap = e.code; }
       t.equal('a coder cannot be put in the planner seat', swap, 'BAD_REQUEST');
       t.equal('cancel works before the run starts', h.D.cancelRun(den.runId).status, 'cancelled');

@@ -20,7 +20,7 @@ module.exports = async function (t) {
     const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v; } }, measureFreeMb: async () => 16000, env: {} }); open.push({ ms, D });
     const channels = ipc.register((c, fn) => ipcMain.handle(c, fn), D);
     t.deepEqual('every channel went through the guarded handle', Object.keys(handlers).sort(), channels.slice().sort());
-    t.ok('11 channels, all namespaced dualbrain:', channels.length === 11 && channels.every((c) => /^dualbrain:[A-Za-z]+$/.test(c)));
+    t.ok('13 channels, all namespaced dualbrain:', channels.length === 13 && channels.every((c) => /^dualbrain:[A-Za-z]+$/.test(c)));
     const good = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: null } };
     const evil = { senderFrame: { url: 'https://evil.example/x.html', parent: null } }; const sub = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: {} } };
     for (const ch of channels) { let k = 0; for (const ev of [evil, sub, {}]) { try { await handlers[ch](ev, {}); } catch (_) { k++; } } t.equal(ch + ' refuses a foreign page, a sub-frame and a frameless sender', k, 3); }
@@ -53,7 +53,7 @@ module.exports = async function (t) {
     const ev = await call('events', { runId: cr.runId, after: 3 });
     t.ok('events can be read incrementally', ev.ok && ev.events.length > 0 && ev.events.every((e) => e.seq > 3));
     const res = await call('resources', {});
-    t.ok('resources: free memory, the 4 GiB floor, the two mock models, the fixed capability policies, no active lease', res.ok && res.resources.floorMb === 4096 && res.resources.models.length === 2 && res.resources.activeLease === null && res.resources.policies.length === 3);
+    t.ok('resources: free memory, the 4 GiB floor, the two mock models, the fixed capability policies, no active lease', res.ok && res.resources.floorMb === 4096 && res.resources.models.filter((m) => m.runtime === 'mock').length === 2 && res.resources.activeLease === null && res.resources.policies.length === 3);
     const dump = JSON.stringify([cr, run, ev, res, await call('runs', {}), await call('status', {})]);
     t.ok('no response carries a path', !/[A-Za-z]:\\\\/.test(dump) && !/dualbrain[\\/]drun/.test(dump) && !dump.includes(base.replace(/\\/g, '\\\\')));
     const bad = ipc.makeHandler('run', { enabled: () => true, run: async () => ({ run: { files: [1], path: 'C:/s' } }) }, false);
@@ -80,7 +80,7 @@ module.exports = async function (t) {
   t.deepEqual('the preload bridge exposes exactly the registered channels', [...new Set(pre)].sort(), ipc.CHANNELS.slice().sort());
   const dir = path.join(ROOT, 'electron', 'lib', 'dual-brain'); const files = fs.readdirSync(dir).map((f) => path.join(dir, f));
   const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  t.ok('no dual-brain file touches ipcMain, a process, a socket, the network, eval or the DOM', files.every((f) => !/ipcMain\s*\.\s*(handle|on|once)|child_process|utilityProcess|\bspawn\(|\bexecFile\(|\bfork\(|require\(['"](?:https?|net|dns|tls|vm|electron)['"]\)|\beval\(|new Function\(|innerHTML/.test(code(f))));
+  t.ok('no dual-brain file touches ipcMain, a process, eval or the DOM; the ONLY file with a socket is ollama.js and it requires nothing but http', files.every((f) => !/ipcMain\s*\.\s*(handle|on|once)|child_process|utilityProcess|\bspawn\(|\bexecFile\(|\bfork\(|require\(['"](?:https|net|dns|tls|vm|electron)['"]\)|\beval\(|new Function\(|innerHTML/.test(code(f)) && (path.basename(f) === 'ollama.js' || !/require\(['"]http['"]\)/.test(code(f)))) && /require\('http'\)/.test(code(path.join(dir, 'ollama.js'))));
   t.ok('no dual-brain file writes to the project folder: the only writer is the artifact store (no fs import)', files.every((f) => !/require\(['"]fs['"]\)/.test(code(f))));
   const pkg = JSON.parse(read('package.json')); const included = (rel) => { let inc = false; for (const p of pkg.build.files) { const neg = p.startsWith('!'); if (path.matchesGlob(rel, neg ? p.slice(1) : p)) inc = !neg; } return inc; };
   t.ok('build.files ships every dual-brain file and the migration, and no dependency was added', files.every((f) => included(path.relative(ROOT, f).split(path.sep).join('/'))) && included('electron/lib/modelstudio/migration-dual-brain.js') && Object.keys(pkg.dependencies).length === 9);
