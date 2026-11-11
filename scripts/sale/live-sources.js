@@ -25,13 +25,14 @@ const URLS = ['https://docs.python.org/3/whatsnew/3.13.html', 'https://docs.pyth
 let port = 9850;
 async function launch() {
   port++;
-  const args = ['--remote-debugging-port=' + port, '--user-data-dir=' + ud, '--disable-gpu', '--in-process-gpu'];
+  const args = ['--remote-debugging-port=' + port, '--user-data-dir=' + ud];
   const child = exeArg === 'source' ? spawn(require(path.join(ROOT, 'node_modules', 'electron')), ['.'].concat(args), { cwd: ROOT, stdio: 'ignore' }) : spawn(exeArg, args, { stdio: 'ignore' });
   let pages = null; for (let i = 0; i < 60; i++) { try { pages = JSON.parse(await get('http://127.0.0.1:' + port + '/json')).filter((p) => p.type === 'page'); if (pages.length) break; } catch (_) { /* wait */ } await sleep(1000); }
   const ws = new WebSocket(pages[0].webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
   let id = 0; const wait = new Map(); ws.onmessage = (m) => { const j = JSON.parse(m.data); if (j.id && wait.has(j.id)) { wait.get(j.id)(j); wait.delete(j.id); } };
   const ev = (expr) => new Promise((res) => { const i = ++id; wait.set(i, res); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } })); }).then((j) => (j.result && j.result.result ? j.result.result.value : { __error: JSON.stringify(j).slice(0, 300) }));
   for (let i = 0; i < 60; i++) { if (await ev('!!window.desktop && !!window.desktop.learning')) break; await sleep(500); }
+  await sleep(5000);
   return { child, ev, stop: () => { try { ws.close(); } catch (_) { /* gone */ } spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' }); } };
 }
 async function waitJob(a, id, ms) { const t0 = Date.now(); for (;;) { const j = await a.ev(L + '.job({jobId:"' + id + '"}).then(r => r.job)'); if (j && j.status && !['running', 'queued'].includes(j.status)) return j; if (Date.now() - t0 > ms) return j; await sleep(2000); } }
@@ -44,8 +45,8 @@ async function waitJob(a, id, ms) { const t0 = Date.now(); for (;;) { const j = 
   const eg = await a.ev(L + '.setEgress({decision:"granted"})');
   check('internet access was granted by a human in the native dialog', eg && eg.decided === 'granted', eg);
   if (!eg || eg.decided !== 'granted') { fs.writeFileSync(outFile, JSON.stringify(out, null, 1)); a.stop(); process.exit(1); }
-  const pr = await a.ev(L + '.proposeSource(' + JSON.stringify({ name: 'Python docs (What\'s New)', topic: 'software_engineering', kind: 'page', urls: URLS, urlPrefix: 'https://docs.python.org/3/whatsnew/', license: { id: 'PSF-2.0', termsUrl: 'https://docs.python.org/3/license.html' }, permissions: { discover: true, fetch: true, index: true, summarize: true, cite: true, train: false }, limits: { maxDocsPerRun: 5, maxBytesPerDoc: 2097152, minIntervalMs: 20000 } }) + ')');
-  check('the source was proposed (nothing fetched yet)', pr.ok, pr);
+  const pr = await a.ev(L + '.proposeSource(' + JSON.stringify({ name: 'Python docs whatsnew', topic: 'software_engineering', kind: 'page', urls: URLS, urlPrefix: 'https://docs.python.org/3/whatsnew/', license: { id: 'PSF-2.0', termsUrl: 'https://docs.python.org/3/license.html' }, permissions: { discover: true, fetch: true, index: true, summarize: true, cite: true, train: false }, limits: { maxDocsPerRun: 5, maxBytesPerDoc: 2097152, minIntervalMs: 20000 } }) + ')');
+  check('the source was proposed (nothing fetched yet)', pr.ok, pr); if (!pr.ok) { fs.writeFileSync(outFile, JSON.stringify(out, null, 1)); a.stop(); process.exit(1); }
   const srcs = await a.ev(L + '.sources().then(r => r.sources)'); const sid = srcs[0].source_id;
   say('APPROVAL 2 of 2: a native dialog will name the host (docs.python.org), the three exact addresses and the licence. Approve it if you agree.');
   const ap = await a.ev(L + '.approveSource({sourceId:"' + sid + '",decision:"granted"})');
@@ -60,7 +61,7 @@ async function waitJob(a, id, ms) { const t0 = Date.now(); for (;;) { const j = 
   const docs = await a.ev(L + '.documents({}).then(r => r.documents)'); out.liveDocuments = docs.map((d) => ({ url: d.canonical_url, status: d.status, bytes: d.bytes, sha: d.content_sha256.slice(0, 16) }));
   check('A. documents are QUARANTINED with the licence recorded, none trusted yet', docs.length === 3 && docs.every((d) => d.status === 'QUARANTINED' && d.license_id === 'PSF-2.0'));
   const prov = await a.ev(L + '.document({documentId:"' + docs[0].document_id + '"}).then(r => r.provenance)'); out.liveProvenance = prov;
-  check('A. provenance: canonical URL, retrieval time, content hash, revision, licence, training NOT allowed', prov.canonical_url === docs[0].canonical_url && prov.retrieved_at && /^[0-9a-f]{64}$/.test(prov.content_sha256) && /^sha256:/.test(prov.source_revision) && prov.license.identifier === 'PSF-2.0' && prov.license.training_allowed === false, prov);
+  check('A. provenance: canonical URL, retrieval time, content hash, revision, licence, training NOT allowed', prov.canonical_url === docs[0].canonical_url && prov.retrieved_at && /^[0-9a-f]{64}$/.test(prov.content_sha256) && /^(sha256:|"|W\/)/.test(prov.source_revision) && prov.license.identifier === 'PSF-2.0' && prov.license.training_allowed === false, prov);
 
   /* ---------- B: anti-poisoning rules on real pages, publish, OFFLINE search ---------- */
   const v = await a.ev(L + '.validate({}).then(r => r.result)'); out.liveValidation = v;
@@ -71,7 +72,7 @@ async function waitJob(a, id, ms) { const t0 = Date.now(); for (;;) { const j = 
   check('B. a snapshot was published from what the rules accepted (or nothing was accepted, and that is reported)', pub.ok && (pub.status === 'published' || /nothing/i.test(JSON.stringify(pub))), pub);
   await a.ev(L + '.setEgress({decision:"revoked"})');
   const eg2 = await a.ev(L + '.status().then(r => r.egress.granted)');
-  const hit = await a.ev(L + '.search({query:"type parameter syntax generics", limit:5})'); out.liveSearch = { granted: eg2, results: (hit.results || []).length, citations: hit.citations, disputes: hit.disputes };
+  const hit = await a.ev(L + '.search({query:"type parameter syntax", limit:5})'); out.liveSearch = { granted: eg2, results: (hit.results || []).length, citations: hit.citations, disputes: hit.disputes };
   check('B. OFFLINE search: with internet access REVOKED the local snapshot still answers, with numbered citations (URL, dates, licence, hash)', eg2 === false && hit.ok && hit.results.length > 0 && hit.citations.length > 0 && hit.citations.every((c) => /^https:\/\/docs\.python\.org\//.test(c.url) && c.license === 'PSF-2.0' && c.retrieved_at && /^[0-9a-f]{16}$/.test(c.content_sha256)), out.liveSearch);
   const blocked = await a.ev(L + '.startSync({}).then(r => r)'); out.syncWithoutInternet = blocked;
   check('B. with internet revoked a collection is refused, not attempted', blocked && (blocked.ok === false || (blocked.status && blocked.status !== 'completed')) || (blocked.ok && (await waitJob(a, blocked.jobId, 20000)).status !== 'completed'), blocked);

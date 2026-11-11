@@ -38,8 +38,24 @@ Sequential Dual-Brain cycle (planner, confirmed unload, coder, confirmed unload)
 * **gpt-oss:20b was not loaded.** At 17945 MB free the check needs 18096 MB (14000 estimate + 4096 floor): short by **151 MB**. That is a snapshot; it is close, and it is also only the registered guess (its real footprint has never been measured). Sequential operation does not help because this model alone is the problem. I did not lower the floor, change the estimate or free memory behind your back. Closing other applications until about 18.1 GB is free would let the existing check admit it, and the first real load would record its true footprint.
 * Limitation of the harness: the process working-set column (82 MB) is not meaningful (model weights are memory-mapped, so it undercounts); the figures to trust are /api/ps sizes and system free memory.
 
-## 4. Real-world learning verification: NOT done
-Live retrieval, live change detection, a scheduled run and a kill-and-restart need the internet approval and a source approval, which only a human can give in the native dialog. `scripts/sale/live-sources.js` is ready (three pages of the official Python docs, robots.txt allows them, PSF licence, 20 s apart, at most two collections) and covers: live retrieval and provenance, validation on real pages, offline search after revoking internet, unchanged-page detection, a cron slot that fires by itself, and a kill during collection then restart with no duplicates. It is **not** a claim until it has run. What a public site cannot give: a page that changes on demand, a hostile page, two sources that conflict; those remain verified only against local test servers (mock) and the seeded hostile pages in the packaged check.
+## 4. Real-world learning verification: RUN (real network, real app, human approvals)
+`scripts/sale/live-sources.js` ran against three pages of the official Python docs (robots.txt allows them, PSF licence, 20 s apart). Three native dialogs were answered by a human (internet access, the source, internet access again). **16 / 16** checks passed on the final run (evidence `docs/sale/evidence/sale4-live.json`):
+* live retrieval: HTTP 200, quarantined, licence recorded;
+* provenance: URL, retrieval time, content hash, revision (the server ETag), training not allowed;
+* validation on real pages: 3 examined, 3 accepted, 0 errors; publish;
+* **offline search** with internet revoked: 5 hits with numbered citations; a collection is refused while revoked;
+* unchanged pages stored nothing new;
+* a **scheduled** collection started by itself (trigger "scheduled") and finished;
+* the app killed mid-collection: the job shows failed (APP_RESTART), data survived, a rerun created no duplicates.
+
+Problems the live runs found, now fixed:
+1. Search needed every word in one passage, so "type parameter syntax generics" found nothing. Now there is an any-word fallback ranked by relevance, never used when the question touches a disputed subject (test added).
+2. The learning approval dialog was titled "Approve training job permissions" / "ONE job". It is now "Approve learning permission?" (test added).
+3. The provenance revision is the server ETag when one exists, not always a sha256 (script expectation corrected).
+
+Earlier attempts declined with `no_checkbox` (Approve pressed before the box registered) or `window_unavailable` (the script asked before the window was visible). No approval was bypassed, and the audit record now stores response, checkbox and elapsed time for declined dialogs.
+
+Still NOT verified live: a page that changes (a public page cannot be forced to), a hostile page, two real sources in conflict. Those are covered only by local test servers (mock). Fetch volume: about 15 requests to docs.python.org in total.
 
 ## 5. Security findings
 * The screens add no privilege: same bridges, request and response schemas unchanged, no control that loads/downloads/forces/trains/deploys (asserted by source scan), source "train" cannot be set from the page, approvals only ever requested.
@@ -47,10 +63,13 @@ Live retrieval, live change detection, a scheduled run and a kill-and-restart ne
 * Still true: application-level controls only. **No OS-level process isolation** (release blocker 1), unattended internet retrieval should stay off until it exists, the stack is not merged or CI-verified on `main` (blocker 2), the installer is unsigned.
 
 ## 6. Remaining release blockers
-1. No OS sandbox (unresolved). 2. Stack not integrated/CI-verified on `main`. 3. Live learning verification not run. 4. gpt-oss:20b never run. 5. A changed-page-with-unchanged-feed is still missed (SALE-1 limitation). 6. Rules-based validation limits (paraphrased attacks, single-source false facts). 7. Unsigned installer, Windows only.
+1. No OS sandbox (unresolved). 2. Stack not integrated/CI-verified on `main`. 3. Live verification covers retrieval, offline search, schedule and restart, not a changed or hostile page. 4. gpt-oss:20b never run. 5. A changed-page-with-unchanged-feed is still missed (SALE-1 limitation). 6. Rules-based validation limits (paraphrased attacks, single-source false facts). 7. Unsigned installer, Windows only.
 
 ## 7. Final test results
 * Full repository suite: **6956 passed, 0 failed** (6890 before + 66 new).
 * Packaged app (unpacked build of this branch): real-UI check **38/38** (`docs/ui-packaged/`), SALE packaged check and Dual-Brain packaged check re-run on it (evidence `docs/sale/evidence/sale4-packaged.json`, `docs/dual-brain/evidence/db4-packaged.json`).
 
 **Packaged Dual-Brain check: 16/17 (SALE: 19/19).** The one non-pass, in two runs, is "approval dialog left untouched ends in a timeout": the dialog was declined with outcome `no_checkbox` instead of `timeout`. That outcome needs the Approve button to have been pressed without the confirmation box ticked, so a person pressed Approve while the dialog was open. It is the fail-closed path working (nothing was approved, the run stayed awaiting approval), but the check's expectation (timeout) was not met, so it is reported as a non-pass, not as a pass. (The same check passed 17/17 on the previous build when nobody touched the dialog.)
+
+## 8. After the live fixes
+* Full suite: **6958 passed, 0 failed**. The packaged-app checks in section 7 ran on the build before these two fixes (search fallback, dialog title); the live run used the source tree.

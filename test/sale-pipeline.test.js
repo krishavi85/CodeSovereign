@@ -43,6 +43,7 @@ module.exports = async function (t) {
       t.ok('search finds the page; every hit points to a numbered citation', r.results.length === 1 && r.results[0].citation_id === 1 && r.citations.length === 1);
       const c = r.citations[0];
       t.ok('the citation carries title, URL, publisher, both dates, license, source revision and a content hash', c.title === 'Doc A' && c.url === s.base + '/docs/a' && c.publisher === new URL(s.base).host && c.published_at === '2026-04-02T08:00:00.000Z' && c.retrieved_at && c.license === 'CC-BY-4.0' && c.source_revision && /^[0-9a-f]{16}$/.test(c.content_sha256));
+      t.ok('a question whose words are spread over passages still finds the page (any-word fallback), while a question with no matching word finds nothing', h.L.search({ query: 'zebra caching elephants' }).results.length === 1 && h.L.search({ query: 'elephants unicorns' }).results.length === 0);
       const two = h.L.search({ query: 'routing middleware' });
       t.ok('a question that matches both pages cites each once, numbered in order of relevance', two.citations.length === 2 && new Set(two.results.map((x) => x.citation_id)).size === 2 && two.results.every((x) => two.citations.some((cc) => cc.id === x.citation_id)));
       t.ok('results are still reference data with no authority', r.results.every((x) => x.usage === 'reference_data_only' && x.instruction_authority === 'none'));
@@ -79,6 +80,13 @@ module.exports = async function (t) {
       const job = await sync(h);
       t.ok('a publication that fails after a sync is reported on the job (pipeline_error), the job itself is not failed, and the previous snapshot keeps serving', job.status === 'completed' && /publication failed/.test(job.stats.pipeline_error || '') && h.L.knowledge().knowledge.activeSnapshot.version === 1 && h.L.search({ query: 'zebra caching' }).results.length === 1);
       hold.a = page('Doc A', '<p>Widget 2.0.0 was released on 2026-04-01. Zebra caching keeps hot keys in memory.</p>', '2026-04-02T08:00:00Z');
+    }
+    /* ============ the approval dialog says what is being approved ============ */
+    {
+      const seen = []; const dir = path.join(base, 'hdlg'); require('fs').mkdirSync(dir, { recursive: true });
+      const h = makeLearning(dir, { confirm: async (o) => { seen.push(o); return true; } }); open.push(h);
+      await h.L.setEgress('granted');
+      t.ok('a learning approval dialog is titled for learning, not for a training job', seen.length === 1 && /learning/i.test(seen[0].title) && !/training/i.test(seen[0].title + seen[0].message) && /internet|websites/i.test(seen[0].detail));
     }
     /* ============ schema ============ */
     {

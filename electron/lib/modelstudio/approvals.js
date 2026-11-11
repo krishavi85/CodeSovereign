@@ -72,14 +72,16 @@ function createApprovals({ db, audit, confirm, ttlMs }) {
     inflight.add(paramsHash);
     const detail = pending.map((r) => '• ' + r.action.replace(/_/g, ' ') + ': ' + summarize(r.action, params)).join('\n');
     let answer;
-    try { answer = await confirm({ title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?', detail: detail + '\n\nEach approval works once, for these exact settings, for 30 minutes.' }); }
+    const learning = pending.every((r) => /^learning_/.test(r.action));      // the wording must match what is being approved
+    const copy = learning ? { title: 'Approve learning permission?', message: 'Approve this for ONE use with exactly these settings?' } : { title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?' };
+    try { answer = await confirm({ title: copy.title, message: copy.message, detail: detail + '\n\nEach approval works once, for these exact settings, for 30 minutes.' }); }
     catch (_) { answer = { granted: false, evidence: { source: 'native_dialog', outcome: 'error' } }; }
     finally { inflight.delete(paramsHash); }
     // a bare boolean can only come from a test double injected into create(); the native dialog returns { granted, evidence }
     const granted = typeof answer === 'boolean' ? answer === true : !!answer && answer.granted === true;
     const ev = typeof answer === 'boolean' ? { source: 'injected_confirm', outcome: answer ? 'approved' : 'denied_button' } : (answer && answer.evidence) || {};
     const source = ev.source === 'native_dialog' ? 'native_dialog' : 'injected_confirm';
-    if (!granted) { record(paramsHash, 'declined', source, ev, pending); audit.append('user', 'approval.declined', 'approval', paramsHash.slice(0, 16), { outcome: ev.outcome || 'declined', dialog: ev.dialogId || null }); return { decided: 'declined', scopes: pending.map((r) => r.action), outcome: ev.outcome || 'declined' }; }
+    if (!granted) { record(paramsHash, 'declined', source, ev, pending); audit.append('user', 'approval.declined', 'approval', paramsHash.slice(0, 16), { outcome: ev.outcome || 'declined', dialog: ev.dialogId || null, response: ev.response === undefined ? null : ev.response, checkbox: ev.checkbox === undefined ? null : ev.checkbox, elapsedMs: ev.elapsedMs === undefined ? null : ev.elapsedMs }); return { decided: 'declined', scopes: pending.map((r) => r.action), outcome: ev.outcome || 'declined' }; }
     const expires = new Date(Date.parse(nowIso()) + ttl).toISOString();
     db.tx(() => { for (const r of pending) db.run("UPDATE approvals SET state = 'granted', decided_by = 'user', decided_at = ?, expires_at = ? WHERE approval_id = ? AND state = 'pending'", nowIso(), expires, r.approval_id); record(paramsHash, 'granted', source, ev, pending); audit.append('user', 'approval.granted', 'approval', paramsHash.slice(0, 16), { scopes: pending.map((r) => r.action), expires, source, dialog: ev.dialogId || null, elapsedMs: ev.elapsedMs == null ? null : ev.elapsedMs }); });
     return { decided: 'granted', scopes: pending.map((r) => r.action), expires, outcome: ev.outcome || 'approved', source };

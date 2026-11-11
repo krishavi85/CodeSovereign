@@ -230,10 +230,14 @@ function createKnowledge({ db, audit, store, clock, hooks }) {
     const tk = tokens(query); if (!tk.length) return { snapshot: null, results: [] };
     const snap = db.get("SELECT snapshot_id, version FROM knowledge_snapshots WHERE scope = 'public' AND status = 'active'");
     if (!snap) return { snapshot: null, results: [] };
-    const rows = db.all(
-      "SELECT c.chunk_id, c.document_id, c.ord, c.text FROM knowledge_fts f JOIN knowledge_chunks c ON c.chunk_id = f.rowid JOIN documents d ON d.document_id = c.document_id JOIN document_trust t ON t.document_id = c.document_id " +
-      "WHERE knowledge_fts MATCH ? AND c.snapshot_id = ? AND d.status IN ('ACCEPTED','SUPERSEDED') AND t.trust_state IN ('ACCEPTED','INDEXED','SUPERSEDED') ORDER BY bm25(knowledge_fts) LIMIT ?",
-      tk.map((w) => '"' + w + '"').join(' '), snap.snapshot_id, Math.max(1, Math.min(20, limit || 5)));
+    const sql = "SELECT c.chunk_id, c.document_id, c.ord, c.text FROM knowledge_fts f JOIN knowledge_chunks c ON c.chunk_id = f.rowid JOIN documents d ON d.document_id = c.document_id JOIN document_trust t ON t.document_id = c.document_id " +
+      "WHERE knowledge_fts MATCH ? AND c.snapshot_id = ? AND d.status IN ('ACCEPTED','SUPERSEDED') AND t.trust_state IN ('ACCEPTED','INDEXED','SUPERSEDED') ORDER BY bm25(knowledge_fts) LIMIT ?";
+    const lim = Math.max(1, Math.min(20, limit || 5)); const q = tk.map((w) => '"' + w + '"');
+    // every word first; a natural-language question whose words are spread over several passages falls back to ANY word, still ranked by relevance
+    let rows = db.all(sql, q.join(' '), snap.snapshot_id, lim);
+    // never when the question touches a disputed subject: then the answer is the dispute notice, not loosely related passages
+    const touchesDispute = tk.some((w) => !!db.get("SELECT 1 x FROM knowledge_claims WHERE scope = 'public' AND status = 'disputed' AND subject LIKE ?", '%' + w + '%'));
+    if (!rows.length && q.length > 1 && !touchesDispute) rows = db.all(sql, q.join(' OR '), snap.snapshot_id, lim);
     // citations: one numbered entry per source document, so an answer can say where each statement came from
     const order = [...new Set(rows.map((r) => r.document_id))]; const num = new Map(order.map((d, i) => [d, i + 1]));
     const citations = order.map((d) => {
