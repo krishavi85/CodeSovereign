@@ -212,7 +212,16 @@ contextBridge.exposeInMainWorld('desktop', {
     cancelSync: (req) => invoke('learning:cancelSync', req),
     jobs: () => invoke('learning:jobs', {}),
     job: (req) => invoke('learning:job', req),
-    documents: (req) => invoke('learning:documents', req == null ? {} : req)
+    documents: (req) => invoke('learning:documents', req == null ? {} : req),
+    validate: (req) => invoke('learning:validate', req == null ? {} : req),
+    reviewDocument: (req) => invoke('learning:reviewDocument', req),
+    setSourceAuthority: (req) => invoke('learning:setSourceAuthority', req),
+    publish: () => invoke('learning:publish', {}),
+    rollback: () => invoke('learning:rollback', {}),
+    knowledge: () => invoke('learning:knowledge', {}),
+    search: (req) => invoke('learning:search', req),
+    claims: (req) => invoke('learning:claims', req == null ? {} : req),
+    document: (req) => invoke('learning:document', req)
   },
 
   hermes: {

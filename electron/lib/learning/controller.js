@@ -1,7 +1,7 @@
 'use strict';
 /* Sovereign Autonomous Learning Engine, SALE-1 controller (main process): source registry, approvals, egress consent, the collector,
  * the persistent weekly schedule. It shares Model Studio's registry, audit chain, artifact store and fail-closed approval dialog.
- * It COLLECTS ONLY: documents stay QUARANTINED; nothing is indexed, embedded, summarised or given to any agent in this build.
+ * SALE-2 adds provenance validation (knowledge.js): documents leave QUARANTINE only through the deterministic pipeline; nothing is embedded, summarised or given to any agent.
  * Nothing runs while the flag is off, and no network request is ever made until the user has approved BOTH the egress switch and a
  * specific source. */
 const crypto = require('crypto');
@@ -9,6 +9,7 @@ const sources = require('./sources');
 const schedule = require('./schedule');
 const { createFetcher } = require('./fetcher');
 const { createCollector } = require('./collector');
+const { createKnowledge } = require('./knowledge');
 
 const FLAG_ENV = 'CODESOVEREIGN_LEARNING';
 const rid = (p) => p + '_' + crypto.randomBytes(8).toString('hex');
@@ -33,6 +34,7 @@ function createLearning(deps) {
     const base = deps.modelStudio.internal.ensure();
     const fetcher = createFetcher({ resolver: deps.resolver, testMode, allowLoopback: testMode, tls: deps.tls, now: clock });
     ctx = { db: base.db, audit: base.audit, store: base.store, approvals: base.approvals, fetcher };
+    ctx.knowledge = createKnowledge({ db: ctx.db, audit: ctx.audit, store: ctx.store, clock, hooks: deps.knowledgeHooks });
     ctx.collector = createCollector({ db: ctx.db, audit: ctx.audit, store: ctx.store, fetcher, clock, testMode });
     // jobs that were running when the application last stopped did not finish: keep their results, mark them, never resume them silently
     for (const j of ctx.db.all("SELECT job_id, stats_json FROM fetch_jobs WHERE status IN ('queued','running')")) {
@@ -156,6 +158,36 @@ function createLearning(deps) {
   function startTimer(ms) { if (timer) return; timer = setInterval(() => { try { tick(); } catch (_) { /* logged by the audit trail where relevant */ } }, ms || 60000); if (timer.unref) timer.unref(); }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 
+  /* ---------- SALE-2: provenance, validation, claims, publication (no network, no model) ---------- */
+  const validate = (req) => ({ result: need() && ctx.knowledge.validatePending(req && req.limit) });
+  async function reviewDocument(documentId, decision) {
+    const c = need(); const sum = c.knowledge.reviewSummary(documentId);
+    const params = { purpose: 'learning_review', documentId, summaries: { learning_review: 'A downloaded page was held back because it contains text that tries to instruct an AI (' + sum.findings.join(', ') + '). Page: ' + sum.url + '. Accepting lets its text become reference material; it still never gives any instruction authority. Declining rejects it.' } };
+    const p = c.approvals.prepare(params, ['learning_review']);
+    const d = await c.approvals.decide(p.paramsHash, decision === 'denied' ? 'denied' : 'granted');
+    if (d.decided === 'denied') { const r = c.knowledge.decideReview(documentId, false); return { decided: 'denied', status: r.status }; }
+    if (d.decided !== 'granted') return { decided: d.decided, status: 'PENDING', outcome: d.outcome || null };
+    c.approvals.consume(p.paramsHash, ['learning_review'], documentId);
+    const r = c.knowledge.decideReview(documentId, true);
+    return { decided: 'granted', status: r.status, outcome: d.outcome || 'approved' };
+  }
+  async function setSourceAuthority(sourceId, rank) {
+    const c = need(); const s = c.db.get('SELECT name, host, status FROM learning_sources WHERE source_id = ?', sourceId); if (!s) throw err('NO_SUCH_SOURCE', 'unknown source');
+    if (rank === 'secondary') { c.knowledge.setAuthority(sourceId, 'secondary'); c.audit.append('user', 'learning.authority.secondary', 'source', sourceId, {}); return { decided: 'granted', rank }; }
+    const params = { purpose: 'learning_authority', sourceId, rank, summaries: { learning_authority: 'Treat ' + s.host + ' (' + s.name + ') as a PRIMARY source (for example the project that publishes the software itself). When it disagrees with a secondary source, it wins. Only choose this for the official publisher.' } };
+    const p = c.approvals.prepare(params, ['learning_authority']);
+    const d = await c.approvals.decide(p.paramsHash, 'granted');
+    if (d.decided !== 'granted') return { decided: d.decided, rank: 'secondary', outcome: d.outcome || null };
+    c.approvals.consume(p.paramsHash, ['learning_authority'], sourceId); c.knowledge.setAuthority(sourceId, 'primary'); c.audit.append('user', 'learning.authority.primary', 'source', sourceId, {});
+    return { decided: 'granted', rank: 'primary', outcome: d.outcome || 'approved' };
+  }
+  const publish = () => need() && ctx.knowledge.publish();
+  const rollback = () => need() && ctx.knowledge.rollback();
+  const knowledge = () => ({ knowledge: need() && ctx.knowledge.overview() });
+  const search = (req) => need() && ctx.knowledge.search(req.query, req.limit);
+  const claims = (req) => need() && ctx.knowledge.listClaims(req);
+  const document = (id) => need() && ctx.knowledge.documentDetail(id);
+
   /* ---------- reading ---------- */
   const jobView = (j) => ({ job_id: j.job_id, trigger: j.trigger_kind, scheduled_for: j.scheduled_for, status: j.status, refusal_code: j.refusal_code, started_at: j.started_at, ended_at: j.ended_at, stats: JSON.parse(j.stats_json || '{}') });
   const listJobs = () => ({ jobs: need().db.all('SELECT * FROM fetch_jobs ORDER BY created_at DESC LIMIT 100').map(jobView) });
@@ -164,12 +196,13 @@ function createLearning(deps) {
     return { job: Object.assign(jobView(j), { results: c.db.all('SELECT url, outcome, code, http_status, content_type, bytes, content_sha256, document_id, fetched_at FROM fetch_results WHERE job_id = ? ORDER BY result_id LIMIT 300', jobId), events: c.db.all('SELECT ts, kind, detail_json FROM learning_events WHERE job_id = ? ORDER BY event_id LIMIT 100', jobId).map((e) => ({ ts: e.ts, kind: e.kind, detail: JSON.parse(e.detail_json) })) }) };
   }
   const listDocuments = (req) => ({ documents: need().db.all('SELECT document_id, source_id, topic, canonical_url, content_sha256, content_type, bytes, retrieved_at, license_id, status FROM documents ' + (req && req.sourceId ? 'WHERE source_id = ? ' : '') + 'ORDER BY retrieved_at DESC LIMIT ' + Math.max(1, Math.min(500, (req && req.limit) | 0 || 100)), ...(req && req.sourceId ? [req.sourceId] : [])) });
-  const status = () => { const on = enabled(); return { enabled: on, phase: 'SALE-1: source registry + collector (collects only: nothing is indexed, embedded, summarised or shown to any agent)', egress: on && ctx ? egressState() : { granted: false, at: null }, activeJob: active ? active.jobId : null, documentsQuarantined: on && ctx ? ctx.db.get("SELECT COUNT(*) n FROM documents WHERE status = 'QUARANTINED'").n : 0 }; };
+  const status = () => { const on = enabled(); return { enabled: on, phase: 'SALE-2: collection + provenance validation (quarantine, claims, versioned snapshots); nothing is embedded, summarised or given to any agent', egress: on && ctx ? egressState() : { granted: false, at: null }, activeJob: active ? active.jobId : null, documentsQuarantined: on && ctx ? ctx.db.get("SELECT COUNT(*) n FROM documents WHERE status = 'QUARANTINED'").n : 0 }; };
   function setEnabled(on) { flag.set(on === true); if (on === true) { ensure().audit.append('user', 'learning.flag.set', 'flag', 'learning', { enabled: true }); if (deps.timers) startTimer(); } else { stopTimer(); if (ctx) ctx.audit.append('user', 'learning.flag.set', 'flag', 'learning', { enabled: false }); } return { enabled: enabled() }; }
 
   return {
     enabled, status, setEnabled, schedule: () => { need(); return { schedule: scheduleView() }; }, setSchedule: (p) => ({ schedule: setSchedule(p) }),
     sources: listSources, proposeSource, approveSource, setSourceState, setEgress, startSync, retrySource, cancelSync, jobs: listJobs, job: getJob, documents: listDocuments,
+    validate, reviewDocument, setSourceAuthority, publish, rollback, knowledge, search, claims, document,
     internal: { ensure, tick, startTimer, stopTimer, awaitJob: (id) => (active && active.jobId === id ? active.promise : Promise.resolve(null)), active: () => (active ? active.jobId : null), abandon: () => { stopTimer(); if (active) { active.cancel.value = true; } }, DEFAULT_SCHEDULE }
   };
 }

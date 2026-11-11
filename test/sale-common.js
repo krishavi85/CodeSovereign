@@ -40,7 +40,7 @@ function makeLearning(dir, over) {
   const ms = makeStudio(dir, { confirm: o.confirm });
   ms.internal.ensure();
   let on = true;
-  const L = require('../electron/lib/learning').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v === true; } }, testMode: true, clock: o.clock, resolver: o.resolver, tls: o.tls, env: {} });
+  const L = require('../electron/lib/learning').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v === true; } }, testMode: true, clock: o.clock, resolver: o.resolver, tls: o.tls, knowledgeHooks: o.knowledgeHooks, env: {} });
   return { ms, L, setFlag: (v) => { on = v; } };
 }
 const proposal = (base, over) => Object.assign({ name: 'Local docs', topic: 'software_engineering', kind: 'feed', urls: [base + '/feed.xml'], urlPrefix: base + '/docs/', license: { id: 'CC-BY-4.0', termsUrl: base + '/terms' }, permissions: { discover: true, fetch: true, index: true, summarize: true, cite: true }, limits: { minIntervalMs: 0 } }, over || {});

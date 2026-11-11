@@ -11,6 +11,7 @@ const S = { type: 'string' };
 const OBJ = (properties, required) => ({ type: 'object', additionalProperties: false, properties, required: required || [] });
 const SRC = { type: 'string', pattern: '^lsrc_[0-9a-f]{16}$' };
 const JOB = { type: 'string', pattern: '^fjob_[0-9a-f]{16}$' };
+const DOCID = { type: 'string', pattern: '^doc_[0-9a-f]{24}$' };
 const URLS = { type: 'string', maxLength: 2048, pattern: '^https?://' };
 
 const REQ = {
@@ -38,7 +39,14 @@ const REQ = {
   cancelSync: OBJ({ jobId: JOB }, ['jobId']),
   jobs: OBJ({}),
   job: OBJ({ jobId: JOB }, ['jobId']),
-  documents: OBJ({ sourceId: SRC, limit: { type: 'integer', minimum: 1, maximum: 500 } })
+  documents: OBJ({ sourceId: SRC, limit: { type: 'integer', minimum: 1, maximum: 500 } }),
+  validate: OBJ({ limit: { type: 'integer', minimum: 1, maximum: 500 } }),
+  reviewDocument: OBJ({ documentId: DOCID, decision: { enum: ['granted', 'denied'] } }, ['documentId', 'decision']),
+  setSourceAuthority: OBJ({ sourceId: SRC, rank: { enum: ['primary', 'secondary'] } }, ['sourceId', 'rank']),
+  publish: OBJ({}), rollback: OBJ({}), knowledge: OBJ({}),
+  search: OBJ({ query: { type: 'string', minLength: 1, maxLength: 200 }, limit: { type: 'integer', minimum: 1, maximum: 20 } }, ['query']),
+  claims: OBJ({ status: { enum: ['pending', 'accepted', 'disputed', 'superseded'] }, subject: { type: 'string', maxLength: 80 }, limit: { type: 'integer', minimum: 1, maximum: 200 } }),
+  document: OBJ({ documentId: DOCID }, ['documentId'])
 };
 const OK = (required, properties) => ({ type: 'object', required: ['ok'].concat(required || []), properties: Object.assign({ ok: { const: true } }, properties || {}) });
 const RES = {
@@ -48,13 +56,20 @@ const RES = {
   approveSource: OK(['decided', 'status'], { decided: { enum: ['granted', 'denied', 'declined'] }, status: S }), setSourceState: OK(['status'], { status: S }),
   setEgress: OK(['decided'], { decided: { enum: ['granted', 'denied', 'declined', 'revoked'] } }),
   startSync: OK(['status'], { status: S }), retrySource: OK(['status'], { status: S }), cancelSync: OK(['jobId'], { jobId: S }),
-  jobs: OK(['jobs'], { jobs: { type: 'array' } }), job: OK(['job'], { job: { type: 'object' } }), documents: OK(['documents'], { documents: { type: 'array' } })
+  jobs: OK(['jobs'], { jobs: { type: 'array' } }), job: OK(['job'], { job: { type: 'object' } }), documents: OK(['documents'], { documents: { type: 'array' } }),
+  validate: OK(['result'], { result: { type: 'object' } }),
+  reviewDocument: OK(['decided', 'status'], { decided: { enum: ['granted', 'denied', 'declined'] }, status: S }),
+  setSourceAuthority: OK(['decided'], { decided: { enum: ['granted', 'denied', 'declined'] } }),
+  publish: OK(['status'], { status: S }), rollback: OK(['version'], { version: { type: 'integer' } }), knowledge: OK(['knowledge'], { knowledge: { type: 'object' } }),
+  search: OK(['results'], { results: { type: 'array' } }), claims: OK(['claims'], { claims: { type: 'array' } }), document: OK(['provenance'], { provenance: { type: 'object' } })
 };
 const TABLE = [['learning:status', 'status', true], ['learning:setEnabled', 'setEnabled', true], ['learning:schedule', 'schedule'], ['learning:setSchedule', 'setSchedule'], ['learning:sources', 'sources'], ['learning:proposeSource', 'proposeSource'],
   ['learning:approveSource', 'approveSource'], ['learning:setSourceState', 'setSourceState'], ['learning:setEgress', 'setEgress'], ['learning:startSync', 'startSync'], ['learning:retrySource', 'retrySource'], ['learning:cancelSync', 'cancelSync'],
-  ['learning:jobs', 'jobs'], ['learning:job', 'job'], ['learning:documents', 'documents']];
+  ['learning:jobs', 'jobs'], ['learning:job', 'job'], ['learning:documents', 'documents'],
+  ['learning:validate', 'validate'], ['learning:reviewDocument', 'reviewDocument'], ['learning:setSourceAuthority', 'setSourceAuthority'], ['learning:publish', 'publish'], ['learning:rollback', 'rollback'], ['learning:knowledge', 'knowledge'], ['learning:search', 'search'], ['learning:claims', 'claims'], ['learning:document', 'document']];
 const CHANNELS = TABLE.map((t) => t[0]);
-const ARGS = { status: () => [], setEnabled: (p) => [p.enabled], schedule: () => [], setSchedule: (p) => [p], sources: () => [], proposeSource: (p) => [p], approveSource: (p) => [p.sourceId, p.decision], setSourceState: (p) => [p.sourceId, p.action], setEgress: (p) => [p.decision], startSync: (p) => [p], retrySource: (p) => [p.sourceId], cancelSync: (p) => [p.jobId], jobs: () => [], job: (p) => [p.jobId], documents: (p) => [p] };
+const ARGS = { status: () => [], setEnabled: (p) => [p.enabled], schedule: () => [], setSchedule: (p) => [p], sources: () => [], proposeSource: (p) => [p], approveSource: (p) => [p.sourceId, p.decision], setSourceState: (p) => [p.sourceId, p.action], setEgress: (p) => [p.decision], startSync: (p) => [p], retrySource: (p) => [p.sourceId], cancelSync: (p) => [p.jobId], jobs: () => [], job: (p) => [p.jobId], documents: (p) => [p],
+  validate: (p) => [p], reviewDocument: (p) => [p.documentId, p.decision], setSourceAuthority: (p) => [p.sourceId, p.rank], publish: () => [], rollback: () => [], knowledge: () => [], search: (p) => [p], claims: (p) => [p], document: (p) => [p.documentId] };
 const PATHY = /^(path|artifact_rel|rel_path|dir|folder|file|cwd)$/i;
 const leaks = (v, d) => (d > 6 || v === null || typeof v !== 'object' ? false : Array.isArray(v) ? v.some((x) => leaks(x, d + 1)) : Object.keys(v).some((k) => PATHY.test(k) || leaks(v[k], d + 1)));
 

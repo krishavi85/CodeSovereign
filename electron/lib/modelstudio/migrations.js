@@ -417,12 +417,146 @@ CREATE TRIGGER sources_no_execute_ins BEFORE INSERT ON learning_sources WHEN jso
 CREATE TRIGGER sources_params_fixed BEFORE UPDATE OF host, urls_json, url_prefix, license_id, license_terms_url, permissions_json, limits_json, params_hash, topic, kind ON learning_sources BEGIN SELECT RAISE(ABORT, 'a source is approved for exact parameters; propose a new one to change them'); END;
 `;
 
+// SALE-2: provenance and anti-poisoning. A document becomes ACCEPTED only through a recorded, deterministic (or user-authorized) validation;
+// nothing a model says (a score, a label) is an input to any of these tables or triggers. NOTE: numbered 6 on this branch (see M5 note).
+const M6_SALE_PROVENANCE = `
+CREATE TABLE document_inspection (
+  document_id TEXT PRIMARY KEY REFERENCES documents(document_id),
+  content_sha256 TEXT NOT NULL,
+  normalized_sha256 TEXT,
+  norm_rel TEXT,
+  kind TEXT NOT NULL,
+  title TEXT,
+  published_at TEXT,
+  text_chars INTEGER NOT NULL DEFAULT 0,
+  findings_json TEXT NOT NULL DEFAULT '[]',
+  blocking INTEGER NOT NULL DEFAULT 0,
+  review_needed INTEGER NOT NULL DEFAULT 0,
+  rules_version TEXT NOT NULL,
+  inspected_at TEXT NOT NULL
+);
+CREATE TABLE document_validations (
+  validation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id TEXT NOT NULL REFERENCES documents(document_id),
+  content_sha256 TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('accept','reject','review')),
+  authority TEXT NOT NULL CHECK (authority IN ('rules','user')),
+  rules_version TEXT NOT NULL,
+  reasons_json TEXT NOT NULL DEFAULT '[]',
+  blocking INTEGER NOT NULL DEFAULT 0,
+  decided_at TEXT NOT NULL
+);
+CREATE INDEX idx_validations_doc ON document_validations(document_id, validation_id);
+CREATE TRIGGER validations_accept_clean BEFORE INSERT ON document_validations WHEN NEW.verdict = 'accept' AND NEW.blocking != 0 BEGIN SELECT RAISE(ABORT, 'a validation with blocking findings cannot accept'); END;
+CREATE TRIGGER validations_no_update BEFORE UPDATE ON document_validations BEGIN SELECT RAISE(ABORT, 'validations are append-only'); END;
+CREATE TRIGGER validations_no_delete BEFORE DELETE ON document_validations BEGIN SELECT RAISE(ABORT, 'validations are append-only'); END;
+CREATE TABLE document_trust (
+  document_id TEXT PRIMARY KEY REFERENCES documents(document_id),
+  trust_state TEXT NOT NULL CHECK (trust_state IN ('DISCOVERED','QUARANTINED','VALIDATED','ACCEPTED','INDEXED','REJECTED','CONFLICTED','STALE','SUPERSEDED')),
+  reason TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE TRIGGER trust_needs_accept BEFORE UPDATE OF trust_state ON document_trust WHEN NEW.trust_state IN ('ACCEPTED','INDEXED') AND (SELECT status FROM documents WHERE document_id = NEW.document_id) != 'ACCEPTED' BEGIN SELECT RAISE(ABORT, 'only an ACCEPTED document can be ACCEPTED or INDEXED'); END;
+CREATE TRIGGER trust_needs_accept_ins BEFORE INSERT ON document_trust WHEN NEW.trust_state IN ('ACCEPTED','INDEXED') AND (SELECT status FROM documents WHERE document_id = NEW.document_id) != 'ACCEPTED' BEGIN SELECT RAISE(ABORT, 'only an ACCEPTED document can be ACCEPTED or INDEXED'); END;
+
+DROP TRIGGER documents_not_accepted_yet;
+CREATE TRIGGER documents_accept_requires_validation BEFORE UPDATE OF status ON documents WHEN NEW.status = 'ACCEPTED' AND OLD.status != 'ACCEPTED' AND (
+  OLD.status NOT IN ('QUARANTINED','PENDING')
+  OR NOT EXISTS (SELECT 1 FROM document_validations v WHERE v.document_id = NEW.document_id AND v.content_sha256 = NEW.content_sha256 AND v.verdict = 'accept' AND v.blocking = 0
+                   AND v.validation_id = (SELECT MAX(validation_id) FROM document_validations WHERE document_id = NEW.document_id))
+  OR NOT EXISTS (SELECT 1 FROM learning_sources s WHERE s.source_id = NEW.source_id AND s.status IN ('approved','paused') AND json_extract(s.permissions_json, '$.index') IN (1, 'true'))
+) BEGIN SELECT RAISE(ABORT, 'acceptance needs a passing validation pipeline result for this exact content, from a source that permits indexing'); END;
+CREATE TRIGGER documents_status_flow BEFORE UPDATE OF status ON documents WHEN NEW.status != OLD.status AND (
+  OLD.status IN ('REJECTED','SUPERSEDED') OR (OLD.status = 'ACCEPTED' AND NEW.status NOT IN ('SUPERSEDED','REJECTED')) OR NEW.status = 'QUARANTINED'
+) BEGIN SELECT RAISE(ABORT, 'illegal document status change'); END;
+
+CREATE TABLE source_authority (source_id TEXT PRIMARY KEY REFERENCES learning_sources(source_id), rank TEXT NOT NULL CHECK (rank IN ('primary','secondary')), set_at TEXT NOT NULL);
+
+CREATE TABLE knowledge_claims (
+  claim_id TEXT PRIMARY KEY,
+  scope TEXT NOT NULL DEFAULT 'public' CHECK (scope IN ('public','private')),
+  kind TEXT NOT NULL CHECK (kind IN ('release','requirement','deprecation','vulnerability_fix')),
+  subject TEXT NOT NULL,
+  qualifier TEXT NOT NULL DEFAULT '',
+  value TEXT NOT NULL,
+  as_of TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','accepted','disputed','superseded')),
+  extractor TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (scope, kind, subject, qualifier, value)
+);
+CREATE INDEX idx_claims_key ON knowledge_claims(scope, kind, subject, qualifier);
+CREATE TRIGGER claims_identity_fixed BEFORE UPDATE OF scope, kind, subject, qualifier, value, extractor ON knowledge_claims BEGIN SELECT RAISE(ABORT, 'a claim is immutable; only its status changes'); END;
+CREATE TRIGGER claims_no_delete BEFORE DELETE ON knowledge_claims BEGIN SELECT RAISE(ABORT, 'claims are kept for audit'); END;
+CREATE TABLE claim_evidence (
+  evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_id TEXT NOT NULL REFERENCES knowledge_claims(claim_id),
+  document_id TEXT NOT NULL REFERENCES documents(document_id),
+  source_id TEXT NOT NULL,
+  evidence_class TEXT NOT NULL CHECK (evidence_class IN ('primary','secondary')),
+  excerpt TEXT NOT NULL,
+  excerpt_sha256 TEXT NOT NULL,
+  published_at TEXT,
+  retrieved_at TEXT NOT NULL,
+  UNIQUE (claim_id, document_id)
+);
+CREATE TRIGGER evidence_no_update BEFORE UPDATE ON claim_evidence BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TRIGGER evidence_no_delete BEFORE DELETE ON claim_evidence BEGIN SELECT RAISE(ABORT, 'evidence is append-only'); END;
+CREATE TABLE claim_conflicts (
+  conflict_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_a TEXT NOT NULL REFERENCES knowledge_claims(claim_id),
+  claim_b TEXT NOT NULL REFERENCES knowledge_claims(claim_id),
+  rule TEXT NOT NULL,
+  resolution TEXT NOT NULL CHECK (resolution IN ('unresolved','a_wins','b_wins')),
+  detected_at TEXT NOT NULL,
+  UNIQUE (claim_a, claim_b)
+);
+
+CREATE TABLE knowledge_snapshots (
+  snapshot_id TEXT PRIMARY KEY,
+  scope TEXT NOT NULL CHECK (scope IN ('public','private')),
+  version INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('building','active','retired','failed')),
+  parent_snapshot_id TEXT,
+  manifest_rel TEXT,
+  manifest_sha256 TEXT,
+  document_count INTEGER NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  claim_count INTEGER NOT NULL DEFAULT 0,
+  failure TEXT,
+  created_at TEXT NOT NULL,
+  activated_at TEXT,
+  UNIQUE (scope, version)
+);
+CREATE UNIQUE INDEX idx_one_active_snapshot ON knowledge_snapshots(scope) WHERE status = 'active';
+CREATE TRIGGER snapshots_identity_fixed BEFORE UPDATE OF snapshot_id, scope, version, parent_snapshot_id ON knowledge_snapshots BEGIN SELECT RAISE(ABORT, 'a snapshot identity is immutable'); END;
+CREATE TRIGGER snapshots_manifest_fixed BEFORE UPDATE OF manifest_sha256, manifest_rel ON knowledge_snapshots WHEN OLD.status IN ('active','retired') BEGIN SELECT RAISE(ABORT, 'a published snapshot is immutable'); END;
+CREATE TRIGGER snapshots_flow BEFORE UPDATE OF status ON knowledge_snapshots WHEN NOT (
+  (OLD.status = 'building' AND NEW.status IN ('active','failed')) OR (OLD.status = 'active' AND NEW.status = 'retired') OR (OLD.status = 'retired' AND NEW.status = 'active') OR OLD.status = NEW.status
+) BEGIN SELECT RAISE(ABORT, 'illegal snapshot status change'); END;
+CREATE TRIGGER snapshots_no_delete BEFORE DELETE ON knowledge_snapshots BEGIN SELECT RAISE(ABORT, 'snapshots are kept'); END;
+CREATE TABLE knowledge_chunks (
+  chunk_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snapshot_id TEXT NOT NULL REFERENCES knowledge_snapshots(snapshot_id),
+  document_id TEXT NOT NULL REFERENCES documents(document_id),
+  ord INTEGER NOT NULL,
+  text TEXT NOT NULL
+);
+CREATE INDEX idx_chunks_snapshot ON knowledge_chunks(snapshot_id, document_id);
+CREATE TRIGGER chunks_only_accepted BEFORE INSERT ON knowledge_chunks WHEN (SELECT status FROM documents WHERE document_id = NEW.document_id) IS NOT 'ACCEPTED' BEGIN SELECT RAISE(ABORT, 'only an ACCEPTED document can be indexed'); END;
+CREATE TRIGGER chunks_no_update BEFORE UPDATE ON knowledge_chunks BEGIN SELECT RAISE(ABORT, 'indexed chunks are immutable'); END;
+CREATE TRIGGER chunks_no_delete BEFORE DELETE ON knowledge_chunks BEGIN SELECT RAISE(ABORT, 'indexed chunks are immutable'); END;
+CREATE VIRTUAL TABLE knowledge_fts USING fts5(text, content='knowledge_chunks', content_rowid='chunk_id');
+CREATE TRIGGER chunks_fts_ai AFTER INSERT ON knowledge_chunks BEGIN INSERT INTO knowledge_fts(rowid, text) VALUES (NEW.chunk_id, NEW.text); END;
+`;
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
   { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
   { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL },
   { version: 4, name: 'authorization_evidence', sql: M4_AUTHORIZATION_EVIDENCE },
-  { version: 5, name: 'sale_collector', sql: M5_SALE_COLLECTOR }
+  { version: 5, name: 'sale_collector', sql: M5_SALE_COLLECTOR },
+  { version: 6, name: 'sale_provenance', sql: M6_SALE_PROVENANCE }
 ];
 
 module.exports = { MIGRATIONS };

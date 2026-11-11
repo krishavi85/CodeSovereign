@@ -21,7 +21,7 @@ module.exports = async function (t) {
     const h = makeLearning(dir); open.push(h);
     const channels = ipc.register((c, fn) => ipcMain.handle(c, fn), h.L);
     t.deepEqual('all learning channels were registered through the guarded handle', Object.keys(handlers).sort(), channels.slice().sort());
-    t.ok('15 channels, all namespaced learning:', channels.length === 15 && channels.every((c) => /^learning:[A-Za-z]+$/.test(c)));
+    t.ok('24 channels, all namespaced learning:', channels.length === 24 && channels.every((c) => /^learning:[A-Za-z]+$/.test(c)));
     const good = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: null } };
     const evil = { senderFrame: { url: 'https://evil.example/x.html', parent: null } }; const sub = { senderFrame: { url: pathToFileURL(RENDERER).href, parent: {} } };
     for (const ch of channels) { let n = 0; for (const ev of [evil, sub, {}]) { try { await handlers[ch](ev, {}); } catch (_) { n++; } } t.equal(ch + ' refuses a foreign page, a sub-frame and a frameless sender', n, 3); }
@@ -51,7 +51,7 @@ module.exports = async function (t) {
     t.equal('setEgress over IPC (native confirmation stubbed)', (await call('setEgress', { decision: 'granted' })).decided, 'granted');
     const everything = JSON.stringify([await call('status', {}), await call('sources', {}), await call('schedule', {}), await call('jobs', {}), await call('documents', {}), pr, ap]);
     t.equal('no response carries a path', /[A-Za-z]:\\\\/.test(everything) || everything.includes(dir.replace(/\\/g, '\\\\')) || /artifact_rel|learning\/raw/.test(everything), false);
-    t.equal('status says collection only', /collects only/.test(JSON.parse(JSON.stringify((await call('status', {})))).phase), true);
+    t.equal('status names the SALE-2 phase', /provenance validation/.test(JSON.parse(JSON.stringify((await call('status', {})))).phase), true);
     const bad = ipc.makeHandler('sources', { enabled: () => true, sources: async () => ({ sources: [{ name: 'x', path: 'C:/secret' }] }) }, false);
     t.equal('a response carrying a path-like field is blocked as BAD_RESPONSE', (await bad(good, {})).code, 'BAD_RESPONSE');
     const errH = ipc.makeHandler('job', { enabled: () => true, job: async () => { throw new Error('failed reading C:\\Users\\victim\\x.txt'); } }, false);
