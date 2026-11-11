@@ -14,7 +14,7 @@ const FORMATS = {
 // per-model request tuning. Entries are NOT assumed to work: a field here is used only after it was observed against that model (see the probe notes).
 const PROFILES = {
   'gpt-oss:20b': { think: 'low', verified: false },
-  'qwen3.5:9b': { verified: true }   // observed 2026-11-11: structured output honoured; emits a separate thinking stream (discarded),
+  'qwen3.5:9b': { verified: true },   // observed 2026-11-11: structured output honoured; separate thinking stream (discarded)
   'qwen2.5:7b-instruct': { verified: true },
   'qwen2.5-coder:7b': { verified: true }
 };
