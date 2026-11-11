@@ -33,7 +33,7 @@
    "name": "resources: 4 GiB floor, the two mock models (plus registered, never-downloaded Ollama entries), three fixed capability policies without apply/command/network",
    "pass": true,
    "detail": {
-    "freeMemoryMb": 17496,
+    "freeMemoryMb": 17581,
     "floorMb": 4096,
     "activeLease": null,
     "models": [
@@ -165,7 +165,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "runId": "drun_abb771bb4d2958c9",
+    "runId": "drun_cd8fa008b3d36877",
     "status": "awaiting_approval"
    }
   },

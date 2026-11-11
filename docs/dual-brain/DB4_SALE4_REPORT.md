@@ -52,3 +52,5 @@ Live retrieval, live change detection, a scheduled run and a kill-and-restart ne
 ## 7. Final test results
 * Full repository suite: **6956 passed, 0 failed** (6890 before + 66 new).
 * Packaged app (unpacked build of this branch): real-UI check **38/38** (`docs/ui-packaged/`), SALE packaged check and Dual-Brain packaged check re-run on it (evidence `docs/sale/evidence/sale4-packaged.json`, `docs/dual-brain/evidence/db4-packaged.json`).
+
+**Packaged Dual-Brain check: 16/17 (SALE: 19/19).** The one non-pass, in two runs, is "approval dialog left untouched ends in a timeout": the dialog was declined with outcome `no_checkbox` instead of `timeout`. That outcome needs the Approve button to have been pressed without the confirmation box ticked, so a person pressed Approve while the dialog was open. It is the fail-closed path working (nothing was approved, the run stayed awaiting approval), but the check's expectation (timeout) was not met, so it is reported as a non-pass, not as a pass. (The same check passed 17/17 on the previous build when nobody touched the dialog.)
