@@ -1,0 +1,145 @@
+{
+ "startedAt": "2026-11-11T09:46:46.314Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "floorMb": 4096,
+ "models": [
+  {
+   "model": "qwen2.5:7b-instruct",
+   "role": "planner",
+   "freeBeforeMb": 17371,
+   "coldLoadAndFirstTokenMs": 10985,
+   "loaded": {
+    "sizeMb": 4835,
+    "vramMb": 0
+   },
+   "freeWhileLoadedMb": 12632,
+   "warm": {
+    "ms": 9464,
+    "evalTokens": 70,
+    "tokensPerSecond": 7.4,
+    "thinkingChars": 0,
+    "answerChars": 211
+   },
+   "unloadConfirmed": true,
+   "usage": {
+    "minFreeMb": 12605,
+    "maxCpuPct": 71,
+    "avgCpuPct": 43,
+    "maxOllamaRssMb": 82
+   },
+   "freeAfterUnloadMb": 17393
+  },
+  {
+   "model": "qwen2.5-coder:7b",
+   "role": "coder",
+   "freeBeforeMb": 17393,
+   "coldLoadAndFirstTokenMs": 9719,
+   "loaded": {
+    "sizeMb": 4835,
+    "vramMb": 0
+   },
+   "freeWhileLoadedMb": 12795,
+   "warm": {
+    "ms": 12514,
+    "evalTokens": 89,
+    "tokensPerSecond": 7.1,
+    "thinkingChars": 0,
+    "answerChars": 277
+   },
+   "unloadConfirmed": true,
+   "usage": {
+    "minFreeMb": 12752,
+    "maxCpuPct": 86,
+    "avgCpuPct": 45,
+    "maxOllamaRssMb": 82
+   },
+   "freeAfterUnloadMb": 17583
+  },
+  {
+   "model": "qwen3.5:9b",
+   "role": "coder",
+   "freeBeforeMb": 17583,
+   "coldLoadAndFirstTokenMs": 11377,
+   "loaded": {
+    "sizeMb": 5901,
+    "vramMb": 0
+   },
+   "freeWhileLoadedMb": 11331,
+   "warm": {
+    "ms": 15186,
+    "evalTokens": 80,
+    "tokensPerSecond": 5.3,
+    "thinkingChars": 0,
+    "answerChars": 224
+   },
+   "unloadConfirmed": true,
+   "usage": {
+    "minFreeMb": 11206,
+    "maxCpuPct": 83,
+    "avgCpuPct": 42,
+    "maxOllamaRssMb": 82
+   },
+   "freeAfterUnloadMb": 17897
+  }
+ ],
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 17368,
+ "installed": [
+  "qwen3.5:9b",
+  "gpt-oss:20b",
+  "nomic-embed-text:latest",
+  "qwen2.5:7b-instruct",
+  "qwen2.5-coder:7b"
+ ],
+ "sequential": {
+  "order": [
+   "qwen2.5:7b-instruct",
+   "qwen3.5:9b"
+  ],
+  "steps": [
+   {
+    "model": "qwen2.5:7b-instruct",
+    "ms": 19039,
+    "loadedAtTheSameTime": [
+     "qwen2.5:7b-instruct"
+    ],
+    "unloadConfirmed": true,
+    "freeAfterMb": 17857
+   },
+   {
+    "model": "qwen3.5:9b",
+    "ms": 22069,
+    "loadedAtTheSameTime": [
+     "qwen3.5:9b"
+    ],
+    "unloadConfirmed": true,
+    "freeAfterMb": 17944
+   }
+  ],
+  "totalMs": 41108,
+  "usage": {
+   "minFreeMb": 11341,
+   "maxCpuPct": 93,
+   "avgCpuPct": 47,
+   "maxOllamaRssMb": 83
+  }
+ },
+ "gptOss20b": {
+  "loaded": false,
+  "registeredEstimateMb": 14000,
+  "neededFreeMb": 18096,
+  "freeNowMb": 17945,
+  "verdict": "refused by the memory check (short by 151 MB); sequential operation does not change this because the model alone does not fit",
+  "realFootprintMeasured": false
+ },
+ "loadedAfter": [],
+ "freeMbAfter": 17942,
+ "endedAt": "2026-11-11T09:48:43.580Z"
+}

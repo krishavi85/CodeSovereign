@@ -3097,6 +3097,8 @@ function renderAll(){
   else if (screen === 'settings') html = renderSettings();
   else if (screen === 'sovereign' && window.renderSovereign) html = window.renderSovereign();
   else if (screen === 'modelstudio' && window.renderModelStudio) html = window.renderModelStudio();
+  else if (screen === 'dualbrain' && window.renderDualBrain) html = window.renderDualBrain();
+  else if (screen === 'learning' && window.renderLearning) html = window.renderLearning();
   else { screen = S.screen = 'welcome'; html = renderWelcome(); }
 
   // Replace topnav, rail, and main via outerHTML

@@ -300,7 +300,7 @@ function createDualBrain(deps) {
     const c = need(); const lease = c.leases.active(); const free = await (deps.measureFreeMb || (async () => Math.floor(require('os').freemem() / 1048576)))();
     return { resources: { freeMemoryMb: free, floorMb: c.leases.FLOOR_MB, activeLease: lease ? { kind: lease.kind, owner: lease.owner_id, model: lease.model_key } : null, models: modelsView(), policies: c.db.all('SELECT agent, capabilities_json FROM agent_capability_policies ORDER BY agent').map((p) => ({ agent: p.agent, capabilities: parse(p.capabilities_json, []) })) } };
   }
-  const status = () => { const on = enabled(); return { enabled: on, phase: 'DB-2: control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
+  const status = () => { const on = enabled(); return { enabled: on, phase: 'DB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
   function setEnabled(on) { flag.set(on === true); if (on === true) ensure().audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: true }); else if (ctx) ctx.audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: false }); return { enabled: enabled() }; }
 
   // acceptance criteria are part of the approved parameters: record them once, in the journal, so execution reads exactly what was approved

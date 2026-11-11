@@ -1,0 +1,148 @@
+/* =====================================================================
+   dualbrain/view.js - pure HTML rendering for the (experimental, off-by-default) Dual-Brain workspace.
+   No DOM access and no IPC: every function takes plain data and returns a string, so it is unit-tested in Node. Everything that came from the
+   main process is escaped. The screen DISPLAYS what the main process reports; it cannot approve a run (a native dialog does), cannot choose a
+   verdict (only the independent verifier can), cannot load a model directly, and never shows or sends a file path.
+   ===================================================================== */
+(function (root) {
+  'use strict';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  var BANNER = 'Dual-Brain: Brain A plans and reviews, Brain B proposes patches, an independent verifier decides. Everything is a PROPOSAL: nothing is written to any project. ' +
+    'Models are never downloaded here, and a model is loaded only when a run you approved needs it and the memory check passes. These are application-level controls, not operating-system isolation.';
+
+  var ACTIVE = ['planning', 'executing', 'repairing', 'verifying', 'running'];
+  function isActive(s) { return ACTIVE.indexOf(s) >= 0; }
+
+  function settingsCardHtml(st) {
+    return '<div class="card" id="dbSettingsCard"><h3>Dual-Brain <span class="db-chip">experimental</span></h3>' +
+      '<p class="db-muted">Two local models working on a goal with an independent checker. Off by default; runs only produce proposals.</p>' +
+      '<label class="db-row"><input type="checkbox" data-db="toggle"' + (st && st.enabled ? ' checked' : '') + '> Turn on Dual-Brain</label></div>';
+  }
+
+  /* what the shared memory lease will ask for: the measured size (+15%) when the model was ever measured, else the registered estimate; plus the floor */
+  function need(m, floorMb) {
+    var base = m.measured_mb ? Math.max(256, Math.ceil(m.measured_mb * 1.15)) : m.est_memory_mb;
+    return { base: base, total: base + floorMb, measured: !!m.measured_mb };
+  }
+  function admission(m, res, loadedKeys) {
+    if (m.runtime === 'mock') return { cls: 'ok', text: 'always available (no model is loaded)' };
+    if (!m.installed) return { cls: 'warn', text: 'not installed (never downloaded automatically)' };
+    if (loadedKeys.indexOf(m.model_key) >= 0) return { cls: 'ok', text: 'loaded now' };
+    var n = need(m, res.floorMb);
+    var ok = res.freeMemoryMb >= n.total;
+    return { cls: ok ? 'ok' : 'bad', text: (ok ? 'would be admitted' : 'would be refused (BLOCKED_RESOURCE)') + ': needs ' + n.total + ' MB free (' + n.base + ' ' + (n.measured ? 'measured +15%' : 'estimated') + ' + ' + res.floorMb + ' floor), ' + res.freeMemoryMb + ' MB free now' };
+  }
+
+  function resourcesHtml(st) {
+    var r = st.resources; if (!r) return '<div class="db-box"><div class="db-h">Resources</div><p class="db-muted">Reading this computer…</p></div>';
+    var pr = st.probe, loaded = (pr && pr.models ? pr.models.filter(function (x) { return x.loaded; }).map(function (x) { return x.name; }) : []);
+    var lease = r.activeLease
+      ? '<span class="db-state db-st-running">held</span> ' + esc(r.activeLease.kind) + ' · ' + esc(r.activeLease.model || 'training job') + ' · owner ' + esc(r.activeLease.owner)
+      : '<span class="db-state">free</span> nothing is using the shared compute lease';
+    var rows = (r.models || []).map(function (m) {
+      var a = admission(m, r, loaded);
+      return '<tr><td>' + esc(m.display_name) + '<div class="db-muted">' + esc(m.model_key) + '</div></td><td>' + esc(m.role) + '</td><td>' + esc(m.runtime) + '</td>' +
+        '<td>' + esc(m.est_memory_mb) + ' MB</td><td>' + (m.measured_mb ? esc(m.measured_mb) + ' MB' : '<span class="db-muted">not measured</span>') + '</td>' +
+        '<td><span class="db-state db-adm-' + a.cls + '">' + esc(a.text) + '</span></td></tr>';
+    }).join('');
+    var server = pr ? (pr.server && pr.server.running ? 'running, version ' + esc(pr.server.version) + (loaded.length ? ', loaded: ' + esc(loaded.join(', ')) : ', no model loaded') : 'not reachable on this computer') : 'not checked yet';
+    return '<div class="db-box"><div class="db-h">Resources</div>' +
+      '<div class="db-row"><b>' + esc(r.freeMemoryMb) + ' MB</b> free memory · floor ' + esc(r.floorMb) + ' MB kept for the system</div>' +
+      '<div class="db-row">Shared compute lease: ' + lease + '</div>' +
+      '<div class="db-row">Local model server: ' + server + ' <button class="cs-btn" data-db="probe"' + (st.busy ? ' disabled' : '') + '>Check model server</button></div>' +
+      '<table class="db-table"><thead><tr><th>Model</th><th>Role</th><th>Runtime</th><th>Registered</th><th>Measured</th><th>Memory check now</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="db-muted">The check is an estimate shown here; the shared lease makes the real decision when a run starts. A model that does not fit is blocked, not forced.</p></div>';
+  }
+
+  function brainsHtml(st) {
+    var r = st.resources; if (!r) return '';
+    var planners = (r.models || []).filter(function (m) { return m.role === 'planner' && m.installed; });
+    var coders = (r.models || []).filter(function (m) { return m.role === 'coder' && m.installed; });
+    function opts(list, sel) { return list.map(function (m) { return '<option value="' + esc(m.model_key) + '"' + (m.model_key === sel ? ' selected' : '') + '>' + esc(m.display_name) + (m.runtime === 'mock' ? '' : ' - ' + esc(m.model_key)) + '</option>'; }).join(''); }
+    var f = st.form || {};
+    var pol = (r.policies || []).map(function (p) { return '<li><b>' + esc(p.agent) + '</b>: ' + esc((p.capabilities || []).join(', ')) + '</li>'; }).join('');
+    return '<div class="db-box"><div class="db-h">New run</div>' +
+      '<label class="db-row">Title <input id="dbTitle" maxlength="120" value="' + esc(f.title || '') + '" style="min-width:320px"></label>' +
+      '<label class="db-col">Goal<textarea id="dbGoal" rows="3" maxlength="4000">' + esc(f.goal || '') + '</textarea></label>' +
+      '<div class="db-row"><label>Brain A (plans, reviews) <select id="dbBrainA">' + opts(planners, f.brainA) + '</select></label>' +
+      '<label>Brain B (proposes patches) <select id="dbBrainB">' + opts(coders, f.brainB) + '</select></label>' +
+      '<label>Repairs allowed <input id="dbRepair" type="number" min="0" max="3" value="' + esc(f.repairLimit == null ? 1 : f.repairLimit) + '" style="width:60px"></label></div>' +
+      '<div class="db-row"><button class="cs-btn cs-btn-primary" data-db="create"' + (st.busy || !planners.length || !coders.length ? ' disabled' : '') + '>Create run</button>' +
+      '<span class="db-muted">Creating a run loads nothing. Starting needs your approval in a native dialog.</span></div>' +
+      '<details><summary class="db-muted">What each agent is allowed to do (fixed, not editable here)</summary><ul class="db-list">' + pol + '</ul></details></div>';
+  }
+
+  function chip(status) {
+    var cls = status === 'verified' || status === 'completed' ? 'db-st-ok' : status === 'failed' || status === 'cancelled' ? 'db-st-bad' : status === 'blocked' || status === 'awaiting_approval' ? 'db-st-warn' : isActive(status) ? 'db-st-running' : '';
+    return '<span class="db-state ' + cls + '">' + esc(String(status || '').replace(/_/g, ' ')) + '</span>';
+  }
+
+  function runRow(r, sel) {
+    return '<tr' + (sel === r.run_id ? ' class="db-sel"' : '') + '><td><button class="db-link" data-db="open" data-id="' + esc(r.run_id) + '">' + esc(r.title) + '</button></td><td>' + chip(r.status) + '</td>' +
+      '<td>' + esc(r.brain_a_model) + ' / ' + esc(r.brain_b_model) + '</td><td>' + esc(r.repairs_used) + '/' + esc(r.repair_limit) + '</td><td>' + esc(String(r.created_at || '').slice(0, 16).replace('T', ' ')) + '</td></tr>';
+  }
+
+  function summarize(d) {
+    if (!d || typeof d !== 'object') return '';
+    var parts = [];
+    Object.keys(d).slice(0, 6).forEach(function (k) {
+      var v = d[k]; if (v == null || typeof v === 'object') return;
+      parts.push(k + ': ' + String(v).slice(0, 80));
+    });
+    return parts.join(' · ');
+  }
+  function actorCls(a) { return a === 'brain_a' ? 'db-a' : a === 'brain_b' ? 'db-b' : a === 'verifier' ? 'db-v' : a === 'user' ? 'db-u' : 'db-o'; }
+  function actorName(a) { return a === 'brain_a' ? 'Brain A' : a === 'brain_b' ? 'Brain B' : a === 'verifier' ? 'Verifier' : a === 'user' ? 'You' : 'Orchestrator'; }
+
+  function verifierHtml(run) {
+    var vs = run.verifications || [];
+    if (!vs.length) return '<p class="db-muted">No verification yet. A run becomes <b>verified</b> only when the independent verifier passes the latest patch.</p>';
+    return vs.map(function (v) {
+      var checks = (v.checks || []).map(function (c) { return '<li><span class="db-state ' + (c.pass ? 'db-st-ok' : 'db-st-bad') + '">' + (c.pass ? 'pass' : 'fail') + '</span> ' + esc(c.name || c.check || '') + (c.detail ? ' <span class="db-muted">' + esc(String(c.detail).slice(0, 160)) + '</span>' : '') + '</li>'; }).join('');
+      return '<div class="db-vbox"><div class="db-row"><b>' + esc(v.verifier) + '</b> ' + chip(v.verdict === 'pass' ? 'verified' : 'failed') + ' <span class="db-muted">' + esc(String(v.decided_at || '').slice(0, 19).replace('T', ' ')) + '</span></div><ul class="db-list">' + checks + '</ul></div>';
+    }).join('');
+  }
+
+  function detailHtml(st) {
+    var d = st.detail; if (!d) return '<div class="db-box"><div class="db-h">Run</div><p class="db-muted">Select a run to see its conversation, patch and verification.</p></div>';
+    var ev = st.events || [];
+    var live = isActive(d.status);
+    var chat = '<div class="db-chat" id="dbChat"><div class="db-msg db-u"><div class="db-who">You</div>' + esc(d.goal) + '</div>' +
+      ev.map(function (e) {
+        var s = summarize(e.detail);
+        return '<div class="db-msg ' + actorCls(e.actor) + '"><div class="db-who">' + esc(actorName(e.actor)) + ' <span class="db-muted">' + esc(e.kind) + ' · ' + esc(String(e.ts || '').slice(11, 19)) + '</span></div>' + (s ? '<div class="db-muted">' + esc(s) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+    var arts = (d.artifacts || []).map(function (a) { return '<tr><td>' + esc(a.kind) + '</td><td>' + esc(a.producer) + '</td><td>' + esc(a.bytes) + ' B</td><td><code>' + esc(String(a.sha256 || '').slice(0, 12)) + '</code></td><td><button class="cs-btn" data-db="artifact" data-id="' + esc(a.artifact_id) + '">View</button></td></tr>'; }).join('');
+    var tasks = (d.tasks || []).map(function (t) { return '<li>' + esc(t.owner) + ' · ' + esc(t.kind) + ' ' + chip(t.status) + '</li>'; }).join('');
+    var recovery = d.failure_code ? '<div class="db-warn" role="alert"><b>' + esc(d.failure_code) + '</b> ' + esc(d.failure_detail || '') + '<br>' + (d.status === 'blocked' ? 'Blocked, not failed: nothing was forced. Free memory or wait for the other job, then start the run again.' : 'Repairs used ' + esc(d.repairs_used) + ' of ' + esc(d.repair_limit) + '.') + '</div>' : '';
+    var buttons = '';
+    if (d.status === 'awaiting_approval') buttons += '<button class="cs-btn cs-btn-primary" data-db="approve" data-id="' + esc(d.run_id) + '">Review and approve…</button>';
+    if (d.status === 'approved' || d.status === 'blocked') buttons += '<button class="cs-btn cs-btn-primary" data-db="start" data-id="' + esc(d.run_id) + '">Start</button>';
+    if (live || d.status === 'awaiting_approval' || d.status === 'approved' || d.status === 'blocked') buttons += '<button class="cs-btn" data-db="cancel" data-id="' + esc(d.run_id) + '">Cancel</button>';
+    var art = st.artifact ? '<div class="db-box"><div class="db-h">Proposal (display only)</div><pre class="db-pre">' + esc(typeof st.artifact === 'string' ? st.artifact : JSON.stringify(st.artifact, null, 2)).slice(0, 6000) + '</pre></div>' : '';
+    return '<div class="db-box" id="dbDetail"><div class="db-row"><div class="db-h">' + esc(d.title) + '</div>' + chip(d.status) + '<span class="db-muted">Brain A ' + esc(d.brain_a_model) + ' · Brain B ' + esc(d.brain_b_model) + '</span></div>' +
+      recovery + '<div class="db-row">' + buttons + '</div>' +
+      '<div class="db-cols"><div><div class="db-h">Conversation and events</div>' + chat + '</div>' +
+      '<div><div class="db-h">Independent verification</div>' + verifierHtml(d) +
+      '<div class="db-h">Tasks</div><ul class="db-list">' + (tasks || '<li class="db-muted">none yet</li>') + '</ul>' +
+      '<div class="db-h">Artifacts</div>' + (arts ? '<table class="db-table"><tbody>' + arts + '</tbody></table>' : '<p class="db-muted">none yet</p>') + '</div></div>' + art + '</div>';
+  }
+
+  function screenHtml(st) {
+    st = st || {};
+    if (!st.enabled) return '<div class="db-wrap"><h2>Dual-Brain</h2><p class="db-muted">Dual-Brain is turned off. Turn it on in Settings.</p></div>';
+    var runs = st.runs || [];
+    var table = runs.length ? '<table class="db-table"><thead><tr><th>Run</th><th>State</th><th>Brain A / Brain B</th><th>Repairs</th><th>Created</th></tr></thead><tbody>' + runs.map(function (r) { return runRow(r, st.detail && st.detail.run_id); }).join('') + '</tbody></table>' : '<p class="db-muted">No runs yet.</p>';
+    return '<div class="db-wrap"><div class="db-head"><h2>Dual-Brain workspace</h2><span class="db-chip">experimental</span><span class="db-muted">' + esc(st.phase || '') + '</span></div>' +
+      '<div class="db-banner" role="note">' + esc(BANNER) + '</div>' +
+      (st.notice ? '<div class="db-note" role="status">' + esc(st.notice) + '</div>' : '') +
+      (st.error ? '<div class="db-warn" role="alert">' + esc(st.error) + '</div>' : '') +
+      resourcesHtml(st) + brainsHtml(st) +
+      '<div class="db-box"><div class="db-h">Runs (history)</div>' + table + '</div>' + detailHtml(st) + '</div>';
+  }
+
+  var api = { esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CSDualBrainView = api;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

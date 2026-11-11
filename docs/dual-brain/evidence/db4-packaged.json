@@ -1,0 +1,246 @@
+{
+ "checks": [
+  {
+   "name": "the bridge has exactly 13 methods, none that spawns, writes, downloads or takes a path / verdict",
+   "pass": true,
+   "detail": [
+    "approveRun",
+    "artifact",
+    "cancelRun",
+    "createRun",
+    "events",
+    "models",
+    "probe",
+    "resources",
+    "run",
+    "runs",
+    "setEnabled",
+    "startRun",
+    "status"
+   ]
+  },
+  {
+   "name": "default: OFF, and every operation except status/setEnabled refuses",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "turned on: the phase names DB-2: mock brains and local models, proposals only, no download",
+   "pass": true,
+   "detail": "DB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)"
+  },
+  {
+   "name": "resources: 4 GiB floor, the two mock models (plus registered, never-downloaded Ollama entries), three fixed capability policies without apply/command/network",
+   "pass": true,
+   "detail": {
+    "freeMemoryMb": 17496,
+    "floorMb": 4096,
+    "activeLease": null,
+    "models": [
+     {
+      "model_key": "mock-coder",
+      "display_name": "Mock Brain B (deterministic)",
+      "role": "coder",
+      "runtime": "mock",
+      "est_memory_mb": 512,
+      "measured_mb": null,
+      "installed": true,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": null
+     },
+     {
+      "model_key": "mock-planner",
+      "display_name": "Mock Brain A (deterministic)",
+      "role": "planner",
+      "runtime": "mock",
+      "est_memory_mb": 512,
+      "measured_mb": null,
+      "installed": true,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": null
+     },
+     {
+      "model_key": "qwen2.5-coder:7b",
+      "display_name": "Qwen2.5 Coder 7B (coder, stand-in)",
+      "role": "coder",
+      "runtime": "ollama",
+      "est_memory_mb": 5500,
+      "measured_mb": null,
+      "installed": false,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": "not installed: it is never downloaded automatically"
+     },
+     {
+      "model_key": "qwen3.5:9b",
+      "display_name": "Qwen3.5 9B (coder, target)",
+      "role": "coder",
+      "runtime": "ollama",
+      "est_memory_mb": 7000,
+      "measured_mb": null,
+      "installed": false,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": "not installed: it is never downloaded automatically"
+     },
+     {
+      "model_key": "gpt-oss:20b",
+      "display_name": "gpt-oss 20B (planner, target)",
+      "role": "planner",
+      "runtime": "ollama",
+      "est_memory_mb": 14000,
+      "measured_mb": null,
+      "installed": false,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": "not installed: it is never downloaded automatically"
+     },
+     {
+      "model_key": "qwen2.5:7b-instruct",
+      "display_name": "Qwen2.5 7B Instruct (planner, stand-in)",
+      "role": "planner",
+      "runtime": "ollama",
+      "est_memory_mb": 5500,
+      "measured_mb": null,
+      "installed": false,
+      "probed_at": null,
+      "size_bytes": null,
+      "note": "not installed: it is never downloaded automatically"
+     }
+    ],
+    "policies": [
+     {
+      "agent": "brain_a",
+      "capabilities": [
+       "plan.propose",
+       "review.propose"
+      ]
+     },
+     {
+      "agent": "brain_b",
+      "capabilities": [
+       "patch.propose"
+      ]
+     },
+     {
+      "agent": "verifier",
+      "capabilities": [
+       "verify.run"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "probe (read-only: version / tags / ps on 127.0.0.1) answers; all four registered Ollama models are installed (the two targets were downloaded with the owner approval on 2026-11-11), none is loaded",
+   "pass": true,
+   "detail": {
+    "running": true,
+    "version": "0.40.16",
+    "loaded": []
+   }
+  },
+  {
+   "name": "an installed target can be selected for a run (the run only waits for approval; nothing is loaded by selecting it)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "unsafe run requests are refused in the packaged app",
+   "pass": true,
+   "detail": {
+    "verdict field": "BAD_REQUEST",
+    "permissions field": "BAD_REQUEST",
+    "output path": "BAD_REQUEST",
+    "unknown model": "BAD_REQUEST",
+    "absurd repair limit": "BAD_REQUEST",
+    ".env acceptance path": "BAD_REQUEST",
+    "traversal acceptance path": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "a valid run is created and waits for approval",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "runId": "drun_abb771bb4d2958c9",
+    "status": "awaiting_approval"
+   }
+  },
+  {
+   "name": "starting it without approval is refused (NOT_APPROVED)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the approval dialog, left untouched, ends in a denial by timeout: the run stays awaiting approval",
+   "pass": false,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "status": "awaiting_approval",
+    "outcome": "no_checkbox"
+   }
+  },
+  {
+   "name": "after the restart the flag and the run persist",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the run executes with the mock brains and ends VERIFIED by the independent verifier",
+   "pass": true,
+   "detail": {
+    "status": "verified",
+    "failure": null
+   }
+  },
+  {
+   "name": "two tasks (planner, coder), a plan and a patch proposal, hashes recorded",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the patch is shown for review only (target names, no field called path/file) and nothing was written to any project",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the journal shows one lease per brain call, strictly alternating",
+   "pass": true,
+   "detail": [
+    "run.created",
+    "run.awaiting_approval",
+    "run.params",
+    "run.planning",
+    "task.started",
+    "lease.acquired",
+    "lease.released",
+    "artifact.created",
+    "run.executing",
+    "task.started",
+    "lease.acquired",
+    "lease.released",
+    "artifact.created",
+    "run.verifying",
+    "verification.pass",
+    "run.verified"
+   ]
+  },
+  {
+   "name": "no lease is left active",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "migration 9 applied; the audit chain verifies and holds the run, the lease and the verification",
+   "pass": true,
+   "detail": {
+    "checked": 14
+   }
+  }
+ ],
+ "pass": false
+}

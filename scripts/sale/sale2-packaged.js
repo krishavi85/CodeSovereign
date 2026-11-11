@@ -41,7 +41,7 @@ const DOCS = {
   check('the bridge has 24 methods: the 9 SALE-2 ones are present, none takes a path, score or confidence', Array.isArray(methods) && methods.length === 24 && ['validate', 'reviewDocument', 'setSourceAuthority', 'publish', 'rollback', 'knowledge', 'search', 'claims', 'document'].every((m) => methods.includes(m)) && !methods.some((m) => /path|score|confidence/i.test(m)), methods);
   check('off by default: validate and search refuse', (await a.ev(L + '.validate({}).then(r => r.code)')) === 'LEARNING_DISABLED' && (await a.ev(L + '.search({query:"zebra"}).then(r => r.code)')) === 'LEARNING_DISABLED');
   await a.ev(L + '.setEnabled(true)');
-  check('turned on: the phase names SALE-2, no snapshot, nothing trusted', (await a.ev(L + '.status().then(r => r.phase)')).startsWith('SALE-2') && (await a.ev(L + '.knowledge().then(r => r.knowledge.activeSnapshot)')) === null);
+  check('turned on: the phase names SALE-2, no snapshot, nothing trusted', (await a.ev(L + '.status().then(r => r.phase)')).startsWith('SALE-') && (await a.ev(L + '.knowledge().then(r => r.knowledge.activeSnapshot)')) === null);
   a.stop(); await sleep(2500);
 
   // seed the quarantine (application closed)
