@@ -1,0 +1,172 @@
+{
+ "checks": [
+  {
+   "name": "the bridge has exactly 11 methods, none that spawns, writes, downloads or takes a path / verdict",
+   "pass": true,
+   "detail": [
+    "approveRun",
+    "artifact",
+    "cancelRun",
+    "createRun",
+    "events",
+    "resources",
+    "run",
+    "runs",
+    "setEnabled",
+    "startRun",
+    "status"
+   ]
+  },
+  {
+   "name": "default: OFF, and every operation except status/setEnabled refuses",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "turned on: the phase says mock brains, proposals only",
+   "pass": true,
+   "detail": "DB-1: control plane with deterministic mock brains (no model is run; proposals only, nothing is written to any project)"
+  },
+  {
+   "name": "resources: 4 GiB floor, exactly the two mock models, three fixed capability policies without apply/command/network",
+   "pass": true,
+   "detail": {
+    "freeMemoryMb": 14634,
+    "floorMb": 4096,
+    "activeLease": null,
+    "models": [
+     {
+      "model_key": "mock-coder",
+      "display_name": "Mock Brain B (deterministic)",
+      "role": "coder",
+      "runtime": "mock",
+      "est_memory_mb": 512
+     },
+     {
+      "model_key": "mock-planner",
+      "display_name": "Mock Brain A (deterministic)",
+      "role": "planner",
+      "runtime": "mock",
+      "est_memory_mb": 512
+     }
+    ],
+    "policies": [
+     {
+      "agent": "brain_a",
+      "capabilities": [
+       "plan.propose",
+       "review.propose"
+      ]
+     },
+     {
+      "agent": "brain_b",
+      "capabilities": [
+       "patch.propose"
+      ]
+     },
+     {
+      "agent": "verifier",
+      "capabilities": [
+       "verify.run"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "unsafe run requests are refused in the packaged app",
+   "pass": true,
+   "detail": {
+    "verdict field": "BAD_REQUEST",
+    "permissions field": "BAD_REQUEST",
+    "output path": "BAD_REQUEST",
+    "unknown model": "BAD_REQUEST",
+    "absurd repair limit": "BAD_REQUEST",
+    ".env acceptance path": "BAD_REQUEST",
+    "traversal acceptance path": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "a valid run is created and waits for approval",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "runId": "drun_da295770d8687ee6",
+    "status": "awaiting_approval"
+   }
+  },
+  {
+   "name": "starting it without approval is refused (NOT_APPROVED)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the approval dialog, left untouched, ends in a denial by timeout: the run stays awaiting approval",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "status": "awaiting_approval",
+    "outcome": "timeout"
+   }
+  },
+  {
+   "name": "after the restart the flag and the run persist",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the run executes with the mock brains and ends VERIFIED by the independent verifier",
+   "pass": true,
+   "detail": {
+    "status": "verified",
+    "failure": null
+   }
+  },
+  {
+   "name": "two tasks (planner, coder), a plan and a patch proposal, hashes recorded",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the patch is shown for review only (target names, no field called path/file) and nothing was written to any project",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the journal shows one lease per brain call, strictly alternating",
+   "pass": true,
+   "detail": [
+    "run.created",
+    "run.awaiting_approval",
+    "run.params",
+    "run.planning",
+    "task.started",
+    "lease.acquired",
+    "lease.released",
+    "artifact.created",
+    "run.executing",
+    "task.started",
+    "lease.acquired",
+    "lease.released",
+    "artifact.created",
+    "run.verifying",
+    "verification.pass",
+    "run.verified"
+   ]
+  },
+  {
+   "name": "no lease is left active",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "migration 7 applied; the audit chain verifies and holds the run, the lease and the verification",
+   "pass": true,
+   "detail": {
+    "checked": 11
+   }
+  }
+ ],
+ "pass": true
+}

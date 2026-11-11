@@ -638,6 +638,14 @@ function registerIpc() {
   require('./lib/learning').ipc.register((channel, fn) => ipcMain.handle(channel, fn), learning);
   app.on('before-quit', () => { try { learning.internal.abandon(); } catch (_) { /* nothing running */ } });
   if (learning.enabled()) { try { learning.internal.startTimer(); learning.internal.tick(); } catch (e) { console.warn('[learning] start failed: ' + (e && e.message)); } }
+  /* ---- Dual-Brain mode, DB-1 (experimental, OFF by default): orchestrator control plane with deterministic MOCK brains. No model is run, nothing is written to
+     any project; shares Model Studio's registry, approvals and compute lease. Registered through the sender guard like every other channel. ---- */
+  const dualBrain = require('./lib/dual-brain').create({
+    modelStudio,
+    flag: { get: () => store.get('dualBrainEnabled') === true, set: (on) => store.set('dualBrainEnabled', on === true) }
+  });
+  require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);
+  app.on('before-quit', () => { try { dualBrain.internal.abandon(); } catch (_) { /* nothing running */ } });
   require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }

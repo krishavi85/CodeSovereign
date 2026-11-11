@@ -170,6 +170,20 @@ contextBridge.exposeInMainWorld('desktop', {
 
   /* Sovereign Model Studio (experimental, off by default). Plain requests only: the main process validates every request and response against a schema,
      the page never passes a path (folders are chosen in a native dialog and come back as an opaque id), and there is no method that starts a process. */
+  dualBrain: {
+    status: () => invoke('dualbrain:status', {}),
+    setEnabled: (enabled) => invoke('dualbrain:setEnabled', { enabled: enabled === true }),
+    createRun: (req) => invoke('dualbrain:createRun', req),
+    approveRun: (req) => invoke('dualbrain:approveRun', req),
+    startRun: (req) => invoke('dualbrain:startRun', req),
+    cancelRun: (req) => invoke('dualbrain:cancelRun', req),
+    runs: () => invoke('dualbrain:runs', {}),
+    run: (req) => invoke('dualbrain:run', req),
+    events: (req) => invoke('dualbrain:events', req),
+    artifact: (req) => invoke('dualbrain:artifact', req),
+    resources: () => invoke('dualbrain:resources', {})
+  },
+
   modelStudio: {
     status: () => invoke('modelstudio:status', {}),
     setEnabled: (enabled) => invoke('modelstudio:setEnabled', { enabled: enabled === true }),

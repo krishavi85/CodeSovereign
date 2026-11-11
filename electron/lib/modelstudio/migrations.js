@@ -550,13 +550,16 @@ CREATE VIRTUAL TABLE knowledge_fts USING fts5(text, content='knowledge_chunks', 
 CREATE TRIGGER chunks_fts_ai AFTER INSERT ON knowledge_chunks BEGIN INSERT INTO knowledge_fts(rowid, text) VALUES (NEW.chunk_id, NEW.text); END;
 `;
 
+const M7_DUAL_BRAIN = require('./migration-dual-brain');   // DB-1 (numbered 7 on this branch, after the SALE migrations)
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
   { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
   { version: 3, name: 'job_control_plane', sql: M3_JOB_CONTROL },
   { version: 4, name: 'authorization_evidence', sql: M4_AUTHORIZATION_EVIDENCE },
   { version: 5, name: 'sale_collector', sql: M5_SALE_COLLECTOR },
-  { version: 6, name: 'sale_provenance', sql: M6_SALE_PROVENANCE }
+  { version: 6, name: 'sale_provenance', sql: M6_SALE_PROVENANCE },
+  { version: 7, name: 'dual_brain_control_plane', sql: M7_DUAL_BRAIN }
 ];
 
 module.exports = { MIGRATIONS };

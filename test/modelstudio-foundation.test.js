@@ -13,7 +13,7 @@ const K = require('../electron/lib/modelstudio/constants');
 const { validate } = require('../electron/lib/modelstudio/schema');
 
 const TABLES = ['base_models', 'datasets', 'dataset_sources', 'dataset_examples_index', 'experiments', 'training_jobs', 'job_attempts', 'checkpoints', 'metrics', 'evaluations', 'evaluation_cases', 'model_versions', 'deployments', 'approvals', 'audit_events'];
-const PR3_TABLES = ['job_logs', 'approval_decisions', 'documents', 'fetch_jobs', 'fetch_results', 'learning_events', 'learning_settings', 'learning_sources', 'source_url_state', 'document_inspection', 'document_validations', 'document_trust', 'source_authority', 'knowledge_claims', 'claim_evidence', 'claim_conflicts', 'knowledge_snapshots', 'knowledge_chunks', 'knowledge_fts', 'knowledge_fts_config', 'knowledge_fts_data', 'knowledge_fts_docsize', 'knowledge_fts_idx'];   // migration 3 + SALE tables (job control plane)
+const PR3_TABLES = ['job_logs', 'approval_decisions', 'documents', 'fetch_jobs', 'fetch_results', 'learning_events', 'learning_settings', 'learning_sources', 'source_url_state', 'document_inspection', 'document_validations', 'document_trust', 'source_authority', 'knowledge_claims', 'claim_evidence', 'claim_conflicts', 'knowledge_snapshots', 'knowledge_chunks', 'knowledge_fts', 'knowledge_fts_config', 'knowledge_fts_data', 'knowledge_fts_docsize', 'knowledge_fts_idx', 'runtime_models', 'agent_capability_policies', 'dual_runs', 'dual_events', 'dual_tasks', 'dual_artifacts', 'dual_verifications', 'dual_checkpoints', 'compute_leases'];   // migration 3 + SALE tables (job control plane)
 
 module.exports = async function (t) {
   // ---------------- node:sqlite ----------------
