@@ -220,7 +220,7 @@ function createDualBrain(deps) {
             const a = storeArtifact(runId, task, 'patch_proposal', 'brain_b', p); endTask(task, 'done'); return { patch: p, art: a };
           } catch (e) {
             const cur = run();
-            if (e && e.code === 'CONTRACT_VIOLATION' && /output rejected/.test(String(e.message)) && malformedOnly(e.reasons) && !cancel.value && cur.repairs_used < cur.repair_limit) {
+            if (e && e.code === 'CONTRACT_VIOLATION' && /output rejected/.test(String(e.message)) && malformedOnly(e.reasons) && deps.formatRepair !== false && !cancel.value && cur.repairs_used < cur.repair_limit) {
               const reason = String(e.message).replace(/^.*output rejected:\s*/, '').slice(0, 150);
               endTask(task, 'failed'); c.db.run('UPDATE dual_runs SET repairs_used = repairs_used + 1 WHERE run_id = ?', runId);
               event(runId, 'orchestrator', 'brain.repair', { after: 'OUTPUT_REJECTED', reason, repairsUsed: cur.repairs_used + 1, repairLimit: cur.repair_limit });

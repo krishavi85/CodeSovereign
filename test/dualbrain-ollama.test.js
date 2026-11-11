@@ -87,7 +87,7 @@ module.exports = async function (t) {
       const fk = await fakeOllama(); fakes.push(fk); fk.st.mode = o.mode; if (o.installed) fk.st.installed = o.installed;
       const dir = path.join(base, 'h' + (++n)); fs.mkdirSync(dir, { recursive: true });
       const ms = makeStudio(dir, { confirm: async () => true }); ms.internal.ensure(); let on = true;
-      const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v; } }, ollama: createOllama({ port: fk.port }), measureFreeMb: async () => o.free, generationTimeoutMs: o.timeoutMs || 20000, unloadWaitMs: 800, env: {} });
+      const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v; } }, ollama: createOllama({ port: fk.port }), measureFreeMb: async () => o.free, generationTimeoutMs: o.timeoutMs || 20000, unloadWaitMs: 800, formatRepair: o.formatRepair, env: {} });
       const h = { ms, D, fk, st: fk.st, db: ms.internal.ensure().db }; open.push(h); return h;
     }
     const ACC = [{ path: 'src/hello.txt', mustContain: 'hello world' }];
@@ -107,6 +107,10 @@ module.exports = async function (t) {
       t.ok('a coder answer missing a required field is rejected, the reason is recorded, one repair is spent, and the run still ends VERIFIED', d.status === 'verified' && d.repairs_used === 1 && ev.some((e) => e[0] === 'output.rejected' && /files: required/.test(e[1].reason)) && ev.some((e) => e[0] === 'brain.repair' && e[1].after === 'OUTPUT_REJECTED' && /files: required/.test(e[1].reason) && e[1].repairsUsed === 1));
       t.ok('the rejected attempt is a failed task, the retry is a repair task given the reason, and nothing was stored for the rejected answer', d.tasks.map((x) => x.kind + ':' + x.status).join() === 'plan:done,implement:failed,repair:done' && d.artifacts.filter((a) => a.kind === 'patch_proposal').length === 1 && h.st.seen.filter((s) => s.url === '/api/chat' && s.body && s.body.messages.length && /your previous answer was rejected/.test(JSON.stringify(s.body.messages))).length === 1);
       t.ok('the retry still passes the same contract and the independent verifier, and no model or lease is left behind', d.verifications.length === 1 && d.verifications[0].verdict === 'pass' && h.st.loaded.length === 0 && h.db.get("SELECT COUNT(*) n FROM compute_leases WHERE state = 'active'").n === 0);
+    }
+    {
+      const h = await make({ mode: { malformedFirst: true }, formatRepair: false }); const r = await go(h, 'Create a hello file'); const d = detail(h, r);
+      t.ok('with format repair switched OFF (evaluation arm only; not reachable from the page) the same malformed answer ends the run at once, no retry', d.status === 'failed' && d.failure_code === 'CONTRACT_VIOLATION' && d.repairs_used === 0 && h.st.chats === 2 && !kinds(h, r).includes('brain.repair'));
     }
     {
       const h = await make({ mode: { malformedAlways: true } }); const r = await go(h, 'Create a hello file'); const d = detail(h, r);
