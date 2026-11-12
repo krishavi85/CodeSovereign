@@ -173,6 +173,10 @@ function createDualBrain(deps) {
     }
     catch (e) {
       if (cancel.value || (e && e.code === 'CANCELLED')) throw err('CANCELLED', 'cancelled');
+      if (e && e.code === 'BAD_MODEL_OUTPUT' && typeof e.raw === 'string') {          // not JSON: is it ALSO an attempt at something? then it is a security rejection, never a formatting one
+        const labels = contracts.policyRaw(e.raw);
+        if (labels.length) { event(run.run_id, agent, 'output.rejected', { schema: schemaName, reason: 'policy: ' + labels.join(', '), rawSha256: sha(e.raw), rawChars: e.raw.length }); const ex = err('CONTRACT_VIOLATION', agent + ' output rejected: policy: ' + labels.join(', ')); ex.reasons = ['policy: ' + labels.join(', ')]; throw ex; }
+      }
       throw err(e && PASS_CODES.includes(e.code) ? e.code : 'BRAIN_ERROR', agent + ' failed: ' + String(e && e.message).slice(0, 120));
     } finally {
       if (m.runtime === 'ollama') { let gone = false; try { gone = await deps.ollama.unload(modelKey, deps.unloadWaitMs); } catch (_) { /* reported below */ } event(run.run_id, 'orchestrator', 'model.unload', { model: modelKey, confirmed: gone }); unloadFailed = !gone; }
@@ -180,7 +184,8 @@ function createDualBrain(deps) {
     }
     if (unloadFailed) throw err('UNLOAD_UNCONFIRMED', modelKey + ' is still loaded after the unload request; the run was stopped so the next step does not start on a full memory');
     if (cancel.value) throw err('CANCELLED', 'cancelled');
-    const errs = contracts.check(schemaName, out);
+    // the policy scan runs on EVERY parsed answer, also on one that fails the schema: an unsafe path or a forbidden field must not hide behind a missing field
+    const errs = contracts.check(schemaName, out).concat(contracts.policyScan(out).map((p) => 'policy: ' + p));
     if (errs.length) { event(run.run_id, agent, 'output.rejected', { schema: schemaName, reason: errs[0] }); const ex = err('CONTRACT_VIOLATION', agent + ' output rejected: ' + errs[0]); ex.reasons = errs; throw ex; }
     return out;
   }

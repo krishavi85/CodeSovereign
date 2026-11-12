@@ -34,7 +34,7 @@ function patchMessages(c, planText) {
 
 function parseJson(text) {
   const s = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  try { return JSON.parse(s); } catch (_) { throw err('BAD_MODEL_OUTPUT', 'the model did not return valid JSON'); }
+  try { return JSON.parse(s); } catch (_) { const ex = err('BAD_MODEL_OUTPUT', 'the model did not return valid JSON'); ex.raw = String(text || '').slice(0, 20000); throw ex; }
 }
 
 /* createOllamaBrains({ client, modelKey, readPlan, timeoutMs }) -> { plan(contract, io), implement(contract, io) }.

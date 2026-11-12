@@ -1,0 +1,416 @@
+{
+ "version": "dualbrain-eval-v1",
+ "tasksSha256": "e4c6eff13f95ac6c4887165c6b30b7cf67750dcffce15f55b762a641f1ce1dd5",
+ "startedAt": "2026-11-12T03:11:39.893Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "planner": "qwen2.5:7b-instruct",
+ "coder": "qwen3.5:9b",
+ "floorMb": 4096,
+ "settings": {
+  "temperature": 0,
+  "seed": 7,
+  "numCtx": 8192,
+  "numPredict": 3072,
+  "repairLimit": 2,
+  "leaseWaitMs": 0
+ },
+ "runs": [
+  {
+   "id": "repair_on:T01",
+   "arm": "repair_on",
+   "task": "T01",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 5500 MB but only 9348 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 392,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22747,
+    "peakUsedMb": 22747,
+    "minFreeMb": 9316,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T02",
+   "arm": "repair_on",
+   "task": "T02",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 5500 MB but only 9458 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 386,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22615,
+    "peakUsedMb": 22615,
+    "minFreeMb": 9448,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T03",
+   "arm": "repair_on",
+   "task": "T03",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 5500 MB but only 9523 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 383,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22539,
+    "peakUsedMb": 22539,
+    "minFreeMb": 9524,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T04",
+   "arm": "repair_on",
+   "task": "T04",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7000 MB but only 9475 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 35621,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 106,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 106,
+     "totalMs": 34580,
+     "thinkingChars": 0,
+     "contentChars": 354,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Correct the avg function to accurately calculate the average of a list.\",\n  \"steps\": [\n    {\"id\": \"s1\", \"title\": \"Analyze the current function\", \"type\": \"analyze\"},\n    {\"id\": \"s2\", \"title\": \"Modify the avg function\", \"type\": \"implement\"},\n    {\"id\": \"s3\", \"title\": \"Test the updated function\", \"type\": \"test\"}\n  ]\n}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22441,
+    "peakUsedMb": 28123,
+    "minFreeMb": 3940,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T05",
+   "arm": "repair_on",
+   "task": "T05",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9588 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 401,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22484,
+    "peakUsedMb": 22484,
+    "minFreeMb": 9579,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T06",
+   "arm": "repair_on",
+   "task": "T06",
+   "category": "refactor",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9703 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 385,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22425,
+    "peakUsedMb": 22425,
+    "minFreeMb": 9638,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T07",
+   "arm": "repair_on",
+   "task": "T07",
+   "category": "multi_file",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9873 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 388,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22187,
+    "peakUsedMb": 22187,
+    "minFreeMb": 9876,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T08",
+   "arm": "repair_on",
+   "task": "T08",
+   "category": "test_generation",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9946 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 386,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22136,
+    "peakUsedMb": 22135,
+    "minFreeMb": 9928,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T09",
+   "arm": "repair_on",
+   "task": "T09",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 10087 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 385,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 21979,
+    "peakUsedMb": 21979,
+    "minFreeMb": 10084,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T10",
+   "arm": "repair_on",
+   "task": "T10",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7000 MB but only 9518 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 33621,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 96,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 96,
+     "totalMs": 32575,
+     "thinkingChars": 0,
+     "contentChars": 377,
+     "content": "{\"schemaVersion\":1,\"summary\":\"Correct the FizzBuzz logic in fizz.js\",\"steps\":[{\"id\":\"s1\",\"title\":\"Analyze the current function\",\"type\":\"analyze\"},{\"id\":\"s2\",\"title\":\"Modify the logic to correctly return FizzBuzz\",\"type\":\"design\"},{\"id\":\"s3\",\"title\":\"Update the function in fizz.js\",\"type\":\"implement\"},{\"id\":\"s4\",\"title\":\"Test the function with various inputs\",\"type\":\"test\"}]}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 21806,
+    "peakUsedMb": 28036,
+    "minFreeMb": 4027,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  }
+ ],
+ "notes": [],
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 9238,
+ "loadedAfter": [],
+ "freeMbAfter": 9599,
+ "endedAt": "2026-11-12T03:12:52.568Z",
+ "peakUsedMbOverall": 28123,
+ "minFreeMbOverall": 3940
+}

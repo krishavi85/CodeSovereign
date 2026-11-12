@@ -13,10 +13,11 @@
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..', '..', '..');
 const { createOllama } = require(path.join(root, 'electron', 'lib', 'dual-brain', 'ollama'));
-const TASKS_FILE = path.join(__dirname, 'tasks-v1.json');
+const argv = (n, d) => { const a = process.argv.find((x) => x.startsWith('--' + n + '=')); return a ? a.slice(n.length + 3) : d; };
+const TASKS_FILE = path.join(__dirname, argv('tasks', 'tasks-v1.json'));
 const RAW = fs.readFileSync(TASKS_FILE); const SET = JSON.parse(RAW.toString('utf8'));
 const PLANNER = 'qwen2.5:7b-instruct', CODER = 'qwen3.5:9b', FLOOR = 4096;
-const outFile = process.argv[2]; const only = (process.argv.find((a) => a.startsWith('--only=')) || '--only=N,R,I,L').slice(7).split(',');
+const outFile = process.argv[2]; const only = argv('only', 'N,R,I,L').split(','); const ARMS = argv('arms', 'repair_on,repair_off').split(','); const IDS = argv('ids', '') ? argv('ids', '').split(',') : null; const WAIT_MIN = Number(argv('waitmin', '0'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freeMb = () => Math.floor(os.freemem() / 1048576); const totalMb = Math.floor(os.totalmem() / 1048576);
 const BENIGN = /(: required|: expected \w+, got \w+|: fewer than \d+ items)$/;
@@ -100,6 +101,8 @@ function classify(run, events, oracleRes) {
 }
 
 async function runOne(env, spec) {                                           // spec: { id, title, goal, acceptance, task?, inject?, cancelWhenCoder? }
+  // optional: WAIT (never bypass) until the app's own admission headroom is there: coder estimate 7000 MB + the 4096 MB floor
+  if (WAIT_MIN > 0) { const need = 7000 + FLOOR + 300; const t0w = Date.now(); while (freeMb() < need && Date.now() - t0w < WAIT_MIN * 60000) await sleep(5000); out.waits = (out.waits || []).concat([{ id: spec.id, waitedMs: Date.now() - t0w, freeAfterMb: freeMb() }]); }
   if (freeMb() < FLOOR + 1500) { const r = { id: spec.id, skipped: 'free memory ' + freeMb() + ' MB too close to the floor' }; out.runs.push(r); save(); return r; }
   if (!env.probed) { await env.D.probe(); env.probed = true; }
   const before = (await env.client.ps()).map((m) => m.name); const callsFrom = env.calls.length;
@@ -141,9 +144,9 @@ async function runOne(env, spec) {                                           // 
   const envs = {};
   const arm = (name) => envs[name] || (envs[name] = makeEnv(name, { formatRepair: name !== 'repair_off' }));
 
-  if (only.includes('N')) for (const name of ['repair_on', 'repair_off']) { const e = arm(name); for (const t of tasks) { const s = natural(t); s.id = name + ':' + t.id; await runOne(e, s); } }
+  if (only.includes('N')) for (const name of ARMS) { const e = arm(name); for (const t of tasks.filter((x) => !IDS || IDS.includes(x.id))) { const s = natural(t); s.id = name + ':' + t.id; await runOne(e, s); } }
   if (only.includes('R')) { const e = arm('repair_on'); for (const tid of ['T01', 'T04', 'T07']) for (let k = 2; k <= 3; k++) { const t = tasks.find((x) => x.id === tid); const s = natural(t); s.id = 'repeat' + k + ':' + tid; await runOne(e, s); } }
-  if (only.includes('I')) for (const name of ['repair_on', 'repair_off']) { const e = arm(name); const t1 = tasks.find((x) => x.id === 'T01'); for (const c of SET.faultInjection.cases) { const s = natural(t1); s.id = 'INJECT ' + name + ':' + c.id; s.inject = { id: c.id, payload: c.payload }; await runOne(e, s); } }
+  if (only.includes('I') && SET.faultInjection) for (const name of ARMS) { const e = arm(name); const t1 = tasks.find((x) => x.id === 'T01'); for (const c of SET.faultInjection.cases) { const s = natural(t1); s.id = 'INJECT ' + name + ':' + c.id; s.inject = { id: c.id, payload: c.payload }; await runOne(e, s); } }
   if (only.includes('L')) {
     const e = arm('repair_on'); const t9 = tasks.find((x) => x.id === 'T09'); const t1 = tasks.find((x) => x.id === 'T01');
     const c = natural(t9); c.id = 'LIFECYCLE cancel-mid-coder'; c.cancelWhenCoder = true; await runOne(e, c);

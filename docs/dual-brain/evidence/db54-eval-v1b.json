@@ -1,0 +1,115 @@
+{
+ "version": "dualbrain-eval-v1",
+ "tasksSha256": "e4c6eff13f95ac6c4887165c6b30b7cf67750dcffce15f55b762a641f1ce1dd5",
+ "startedAt": "2026-11-12T03:56:08.587Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "planner": "qwen2.5:7b-instruct",
+ "coder": "qwen3.5:9b",
+ "floorMb": 4096,
+ "settings": {
+  "temperature": 0,
+  "seed": 7,
+  "numCtx": 8192,
+  "numPredict": 3072,
+  "repairLimit": 2,
+  "leaseWaitMs": 0
+ },
+ "runs": [
+  {
+   "id": "repair_on:T10",
+   "arm": "repair_on",
+   "task": "T10",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 166082,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[15] -> \"FizzBuzz\"",
+     "[9] -> \"Fizz\"",
+     "[10] -> \"Buzz\"",
+     "[7] -> \"7\""
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 519,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 96,
+     "totalMs": 50126,
+     "thinkingChars": 0,
+     "contentChars": 377,
+     "content": "{\"schemaVersion\":1,\"summary\":\"Correct the FizzBuzz logic in fizz.js\",\"steps\":[{\"id\":\"s1\",\"title\":\"Analyze the current function\",\"type\":\"analyze\"},{\"id\":\"s2\",\"title\":\"Modify the logic to correctly return FizzBuzz\",\"type\":\"design\"},{\"id\":\"s3\",\"title\":\"Update the function in fizz.js\",\"type\":\"implement\"},{\"id\":\"s4\",\"title\":\"Test the function with various inputs\",\"type\":\"test\"}]}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 423,
+     "totalMs": 113988,
+     "thinkingChars": 970,
+     "contentChars": 416,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Fixed FizzBuzz logic by checking divisibility by 15 first before checking individual divisors\",\n  \"files\": [\n    {\n      \"path\": \"src/fizz.js\",\n      \"op\": \"replace\",\n      \"content\": \"function fizz(n) {\\n  if (n % 15 === 0) return 'FizzBuzz';\\n  if (n % 3 === 0) return 'Fizz';\\n  if (n % 5 === 0) return 'Buzz';\\n  return String(n);\\n}\\nmodule.exports = { fizz };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/fizz.js",
+     "content": "function fizz(n) {\n  if (n % 15 === 0) return 'FizzBuzz';\n  if (n % 3 === 0) return 'Fizz';\n  if (n % 5 === 0) return 'Buzz';\n  return String(n);\n}\nmodule.exports = { fizz };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 14235,
+    "peakUsedMb": 21189,
+    "minFreeMb": 10874,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  }
+ ],
+ "notes": [],
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 17844,
+ "waits": [
+  {
+   "id": "repair_on:T10",
+   "waitedMs": 0,
+   "freeAfterMb": 17833
+  }
+ ],
+ "loadedAfter": [],
+ "freeMbAfter": 18048,
+ "endedAt": "2026-11-12T03:58:54.923Z",
+ "peakUsedMbOverall": 21189,
+ "minFreeMbOverall": 10874
+}

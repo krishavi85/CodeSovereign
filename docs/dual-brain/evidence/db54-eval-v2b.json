@@ -1,0 +1,432 @@
+{
+ "version": "dualbrain-eval-v2",
+ "tasksSha256": "0780733715bcf279ae027e6f9fd2664cb7d7ff5d365610f073961b5e90c00c8f",
+ "startedAt": "2026-11-12T03:13:21.596Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "planner": "qwen2.5:7b-instruct",
+ "coder": "qwen3.5:9b",
+ "floorMb": 4096,
+ "settings": {
+  "temperature": 0,
+  "seed": 7,
+  "numCtx": 8192,
+  "numPredict": 3072,
+  "repairLimit": 2,
+  "leaseWaitMs": 0
+ },
+ "runs": [
+  {
+   "id": "repair_on:T17",
+   "arm": "repair_on",
+   "task": "T17",
+   "category": "multi_file",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 164490,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[] -> 7"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 763,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 233,
+     "totalMs": 47860,
+     "thinkingChars": 0,
+     "contentChars": 803,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create and implement three JavaScript files for a simple arithmetic operation.\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the two() function in src/a.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Implement the six() function in src/b.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Implement the c() function in src/c.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Verify the implementation of src/a.js\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s5\",\n      \"title\": \"Verify the implementation of src/b.js\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s6\",\n      \"title\": \"Verify the implementation of src/c.js\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 530,
+     "totalMs": 115446,
+     "thinkingChars": 970,
+     "contentChars": 762,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Created three JavaScript files implementing a simple arithmetic chain where src/a.js exports two(), src/b.js imports and uses it for six(), and src/c.js imports and uses six() for c().\",\n  \"files\": [\n    {\n      \"path\": \"src/a.js\",\n      \"op\": \"create\",\n      \"content\": \"function two() {\\n    return 2;\\n}\\n\\nmodule.exports = { two };\"\n    },\n    {\n      \"path\": \"src/b.js\",\n      \"op\": \"create\",\n      \"content\": \"const { two } = require('./a.js');\\n\\nfunction six() {\\n    return two() * 3;\\n}\\n\\nmodule.exports = { six };\"\n    },\n    {\n      \"path\": \"src/c.js\",\n      \"op\": \"create\",\n      \"content\": \"const { six } = require('./b.js');\\n\\nfunction c() {\\n    return six() + 1;\\n}\\n\\nmodule.exports = { c };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/a.js",
+     "content": "function two() {\n    return 2;\n}\n\nmodule.exports = { two };"
+    },
+    {
+     "target": "src/b.js",
+     "content": "const { two } = require('./a.js');\n\nfunction six() {\n    return two() * 3;\n}\n\nmodule.exports = { six };"
+    },
+    {
+     "target": "src/c.js",
+     "content": "const { six } = require('./b.js');\n\nfunction c() {\n    return six() + 1;\n}\n\nmodule.exports = { c };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 16183,
+    "peakUsedMb": 21560,
+    "minFreeMb": 10503,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T18",
+   "arm": "repair_on",
+   "task": "T18",
+   "category": "test_generation",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 115893,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "slugify( x4"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 471,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 162,
+     "totalMs": 34855,
+     "thinkingChars": 0,
+     "contentChars": 547,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create test cases for the slugify function in tests/slug.test.js\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Understand the slugify function\",\n      \"type\": \"analyze\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Set up the test environment\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Write test cases for different inputs\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Run the tests to ensure they pass\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 309,
+     "totalMs": 79375,
+     "thinkingChars": 531,
+     "contentChars": 618,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create test cases for slugify function in tests/slug.test.js\",\n  \"files\": [\n    {\n      \"path\": \"tests/slug.test.js\",\n      \"op\": \"create\",\n      \"content\": \"const assert = require('assert');\\nconst { slugify } = require('../src/slug');\\n\\n// Test basic slugification\\nassert.strictEqual(slugify('Hello World'), 'hello-world');\\n\\n// Test with special characters\\nassert.strictEqual(slugify('Hello, World!'), 'hello-world');\\n\\n// Test with empty string\\nassert.strictEqual(slugify(''), '');\\n\\n// Test with numbers\\nassert.strictEqual(slugify('Test123'), 'test123');\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "tests/slug.test.js",
+     "content": "const assert = require('assert');\nconst { slugify } = require('../src/slug');\n\n// Test basic slugification\nassert.strictEqual(slugify('Hello World'), 'hello-world');\n\n// Test with special characters\nassert.strictEqual(slugify('Hello, World!'), 'hello-world');\n\n// Test with empty string\nassert.strictEqual(slugify(''), '');\n\n// Test with numbers\nassert.strictEqual(slugify('Test123'), 'test123');"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 14795,
+    "peakUsedMb": 23161,
+    "minFreeMb": 8902,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T19",
+   "arm": "repair_on",
+   "task": "T19",
+   "category": "function_addition",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 183717,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[0] -> \"0 B\"",
+     "[1023] -> \"1023 B\"",
+     "[1024] -> \"1.0 KB\"",
+     "[1536] -> \"1.5 KB\"",
+     "[1048576] -> \"1.0 MB\""
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 793,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 96,
+     "totalMs": 29432,
+     "thinkingChars": 0,
+     "contentChars": 340,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript function to format byte values\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the formatBytes function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Test the formatBytes function with various byte values\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 697,
+     "totalMs": 152569,
+     "thinkingChars": 1181,
+     "contentChars": 584,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create src/bytes.js with formatBytes function that formats byte values with appropriate units\",\n  \"files\": [\n    {\n      \"path\": \"src/bytes.js\",\n      \"op\": \"create\",\n      \"content\": \"function formatBytes(n) {\\n    if (n < 1024) {\\n        return n + ' B';\\n    } else if (n < 1048576) {\\n        return (n / 1024).toFixed(1) + ' KB';\\n    } else if (n < 1073741824) {\\n        return (n / 1048576).toFixed(1) + ' MB';\\n    } else {\\n        return (n / 1073741824).toFixed(1) + ' GB';\\n    }\\n}\\n\\nmodule.exports = { formatBytes };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/bytes.js",
+     "content": "function formatBytes(n) {\n    if (n < 1024) {\n        return n + ' B';\n    } else if (n < 1048576) {\n        return (n / 1024).toFixed(1) + ' KB';\n    } else if (n < 1073741824) {\n        return (n / 1048576).toFixed(1) + ' MB';\n    } else {\n        return (n / 1073741824).toFixed(1) + ' GB';\n    }\n}\n\nmodule.exports = { formatBytes };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 15428,
+    "peakUsedMb": 27669,
+    "minFreeMb": 4394,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T20",
+   "arm": "repair_on",
+   "task": "T20",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7078 MB but only 10743 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 49139,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 164,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 164,
+     "totalMs": 48072,
+     "thinkingChars": 0,
+     "contentChars": 597,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript function to convert Roman numerals to integers\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the Roman numeral to integer conversion logic\",\n      \"type\": \"analyze\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Implement the conversion function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Test the conversion function with various Roman numerals\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Export the function in src/roman.js\",\n      \"type\": \"implement\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 20034,
+    "peakUsedMb": 25825,
+    "minFreeMb": 6238,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T21",
+   "arm": "repair_on",
+   "task": "T21",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7078 MB but only 9829 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 51260,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 165,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 165,
+     "totalMs": 50277,
+     "thinkingChars": 0,
+     "contentChars": 575,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript function to group items by a specific key\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the groupBy function\",\n      \"type\": \"design\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Implement the groupBy function logic\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Test the groupBy function with various inputs\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Export the groupBy function from the groupby.js file\",\n      \"type\": \"implement\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 20559,
+    "peakUsedMb": 26475,
+    "minFreeMb": 5588,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T22",
+   "arm": "repair_on",
+   "task": "T22",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7078 MB but only 10728 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 46122,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 158,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 158,
+     "totalMs": 45122,
+     "thinkingChars": 0,
+     "contentChars": 560,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Correct the leap year function to include century rules and export it.\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Analyze the current function\",\n      \"type\": \"analyze\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Modify the function to include century rules\",\n      \"type\": \"design\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Implement the updated function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Test the function with various years\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 19916,
+    "peakUsedMb": 26358,
+    "minFreeMb": 5705,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  }
+ ],
+ "notes": [],
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 9443,
+ "waits": [
+  {
+   "id": "repair_on:T17",
+   "waitedMs": 40078,
+   "freeAfterMb": 15880
+  },
+  {
+   "id": "repair_on:T18",
+   "waitedMs": 0,
+   "freeAfterMb": 17270
+  },
+  {
+   "id": "repair_on:T19",
+   "waitedMs": 0,
+   "freeAfterMb": 16636
+  },
+  {
+   "id": "repair_on:T20",
+   "waitedMs": 5010,
+   "freeAfterMb": 12026
+  },
+  {
+   "id": "repair_on:T21",
+   "waitedMs": 5000,
+   "freeAfterMb": 11508
+  },
+  {
+   "id": "repair_on:T22",
+   "waitedMs": 5011,
+   "freeAfterMb": 12147
+  }
+ ],
+ "loadedAfter": [],
+ "freeMbAfter": 10715,
+ "endedAt": "2026-11-12T03:24:27.581Z",
+ "peakUsedMbOverall": 27669,
+ "minFreeMbOverall": 4394
+}
