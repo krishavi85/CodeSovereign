@@ -152,8 +152,25 @@ function createDualBrain(deps) {
     const lease = await ctx.leases.acquire({ kind: 'inference', ownerId: run.run_id, modelKey, estMb, waitMs: deps.leaseWaitMs || 0 });
     event(run.run_id, 'orchestrator', 'lease.acquired', { model: modelKey, runtime: m.runtime, estMb, estimate: fp ? 'measured' : 'registered' });
     let out; let unloadFailed = false; let lastAt = 0; let lastChars = 0; let logged = 0;
+    /* IN-FLIGHT MEMORY WATCHDOG (real models only). Admission checks memory once, when the model is acquired; other applications can take memory afterwards
+     * (observed: free memory fell below the floor in 7 of 32 real runs). While the model loads and generates, free memory is sampled; SUSTAINED below the floor
+     * (two samples in a row, never a single blip) aborts the generation, the existing 'finally' unloads the model (confirmed) and releases the lease, and the run
+     * becomes BLOCKED (resumable after approval), never a forced continuation. */
+    const measureFree = deps.measureFreeMb || (async () => Math.floor(require('os').freemem() / 1048576));
+    const callAc = new AbortController(); const forwardAbort = () => callAc.abort(); cancel.ac.signal.addEventListener('abort', forwardAbort, { once: true });
+    const wd = { tripped: null, low: 0, timer: null };
+    if (m.runtime === 'ollama' && deps.watchdog !== false) {
+      const floor = ctx.leases.FLOOR_MB; const needLow = deps.watchdogSamples || 2;
+      wd.timer = setInterval(async () => {
+        if (wd.tripped) return; let f; try { f = await measureFree(); } catch (_) { return; }
+        if (typeof f !== 'number' || wd.tripped) return;
+        wd.low = f < floor ? wd.low + 1 : 0;
+        if (wd.low >= needLow) { wd.tripped = { freeMb: f, floorMb: floor }; try { event(run.run_id, 'orchestrator', 'brain.watchdog', { model: modelKey, freeMb: f, floorMb: floor, action: 'abort generation, unload model, block run' }); } catch (_) { /* closing */ } callAc.abort(); }
+      }, deps.watchdogMs || 1000);
+      if (wd.timer.unref) wd.timer.unref();
+    }
     const io = {
-      signal: cancel.ac.signal,
+      signal: callAc.signal,
       onProgress: (pr) => { const t = Date.now(); if (logged < 200 && (t - lastAt > 750) && (pr.chars - lastChars >= 200 || (pr.thinkingChars > 0 && lastChars === 0))) { lastAt = t; lastChars = pr.chars; logged++; event(run.run_id, agent, 'brain.progress', { chars: pr.chars, thinkingChars: pr.thinkingChars }); } },
       stats: (st) => event(run.run_id, agent, 'brain.stats', st)
     };
@@ -172,6 +189,7 @@ function createDualBrain(deps) {
       }
     }
     catch (e) {
+      if (wd.tripped && !cancel.value) throw err('BLOCKED_RESOURCE', 'free memory fell to ' + wd.tripped.freeMb + ' MB, below the ' + wd.tripped.floorMb + ' MB floor, while ' + modelKey + ' was generating; the model was unloaded and nothing was forced');
       if (cancel.value || (e && e.code === 'CANCELLED')) throw err('CANCELLED', 'cancelled');
       if (e && e.code === 'BAD_MODEL_OUTPUT' && typeof e.raw === 'string') {          // not JSON: is it ALSO an attempt at something? then it is a security rejection, never a formatting one
         const labels = contracts.policyRaw(e.raw);
@@ -179,6 +197,7 @@ function createDualBrain(deps) {
       }
       throw err(e && PASS_CODES.includes(e.code) ? e.code : 'BRAIN_ERROR', agent + ' failed: ' + String(e && e.message).slice(0, 120));
     } finally {
+      if (wd.timer) clearInterval(wd.timer); cancel.ac.signal.removeEventListener('abort', forwardAbort);
       if (m.runtime === 'ollama') { let gone = false; try { gone = await deps.ollama.unload(modelKey, deps.unloadWaitMs); } catch (_) { /* reported below */ } event(run.run_id, 'orchestrator', 'model.unload', { model: modelKey, confirmed: gone }); unloadFailed = !gone; }
       ctx.leases.release(lease.leaseId, unloadFailed ? 'unload not confirmed' : 'brain call finished'); event(run.run_id, 'orchestrator', 'lease.released', { model: modelKey });
     }

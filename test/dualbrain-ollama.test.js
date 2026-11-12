@@ -89,7 +89,7 @@ module.exports = async function (t) {
       const fk = await fakeOllama(); fakes.push(fk); fk.st.mode = o.mode; if (o.installed) fk.st.installed = o.installed;
       const dir = path.join(base, 'h' + (++n)); fs.mkdirSync(dir, { recursive: true });
       const ms = makeStudio(dir, { confirm: async () => true }); ms.internal.ensure(); let on = true;
-      const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v; } }, ollama: createOllama({ port: fk.port }), measureFreeMb: async () => o.free, generationTimeoutMs: o.timeoutMs || 20000, unloadWaitMs: 800, formatRepair: o.formatRepair, env: {} });
+      const D = require('../electron/lib/dual-brain').create({ modelStudio: ms, flag: { get: () => on, set: (v) => { on = v; } }, ollama: createOllama({ port: fk.port }), measureFreeMb: o.freeFn || (async () => o.free), watchdogMs: o.watchdogMs, watchdogSamples: o.watchdogSamples, generationTimeoutMs: o.timeoutMs || 20000, unloadWaitMs: 800, formatRepair: o.formatRepair, env: {} });
       const h = { ms, D, fk, st: fk.st, db: ms.internal.ensure().db }; open.push(h); return h;
     }
     const ACC = [{ path: 'src/hello.txt', mustContain: 'hello world' }];
@@ -109,6 +109,41 @@ module.exports = async function (t) {
       t.ok('a coder answer missing a required field is rejected, the reason is recorded, one repair is spent, and the run still ends VERIFIED', d.status === 'verified' && d.repairs_used === 1 && ev.some((e) => e[0] === 'output.rejected' && /files: required/.test(e[1].reason)) && ev.some((e) => e[0] === 'brain.repair' && e[1].after === 'OUTPUT_REJECTED' && /files: required/.test(e[1].reason) && e[1].repairsUsed === 1));
       t.ok('the rejected attempt is a failed task, the retry is a repair task given the reason, and nothing was stored for the rejected answer', d.tasks.map((x) => x.kind + ':' + x.status).join() === 'plan:done,implement:failed,repair:done' && d.artifacts.filter((a) => a.kind === 'patch_proposal').length === 1 && h.st.seen.filter((s) => s.url === '/api/chat' && s.body && s.body.messages.length && /your previous answer was rejected/.test(JSON.stringify(s.body.messages))).length === 1);
       t.ok('the retry still passes the same contract and the independent verifier, and no model or lease is left behind', d.verifications.length === 1 && d.verifications[0].verdict === 'pass' && h.st.loaded.length === 0 && h.db.get("SELECT COUNT(*) n FROM compute_leases WHERE state = 'active'").n === 0);
+    }
+    /* DB-5.5: the in-flight memory watchdog (condition C1) */
+    {
+      let drop = false; const h = await make({ mode: { slowMs: 25 }, freeFn: async () => (drop ? 3000 : 16000), watchdogMs: 20 });
+      await h.D.probe(); const r = h.D.createRun(Object.assign({ title: 'T', goal: 'Create a hello file', acceptance: ACC }, REAL));
+      await h.D.approveRun(r.runId, 'granted'); h.D.startRun(r.runId);
+      for (let i = 0; i < 200 && h.st.chats < 1; i++) await new Promise((x) => setTimeout(x, 10));
+      drop = true; await h.D.internal.awaitRun(r.runId); const d = detail(h, r);
+      const wdEv = h.db.all("SELECT detail_json FROM dual_events WHERE run_id = ? AND kind = 'brain.watchdog'", r.runId).map((e) => JSON.parse(e.detail_json));
+      t.ok('free memory sustained below the floor DURING generation aborts it: the run is BLOCKED (not failed) with BLOCKED_RESOURCE and the reason', d.status === 'blocked' && d.failure_code === 'BLOCKED_RESOURCE' && /fell to 3000 MB, below the 4096 MB floor/.test(d.failure_detail) && wdEv.length === 1 && wdEv[0].freeMb === 3000 && wdEv[0].floorMb === 4096);
+      await new Promise((x) => setTimeout(x, 250));
+      t.ok('...the model server request was aborted, the model is unloaded (confirmed), the lease is released, nothing was stored, no verdict exists', h.st.aborted >= 1 && h.st.loaded.length === 0 && h.db.get("SELECT COUNT(*) n FROM compute_leases WHERE state = 'active'").n === 0 && kinds(h, r).includes('model.unload') && d.verifications.length === 0 && d.artifacts.filter((a) => a.kind === 'patch_proposal').length === 0);
+      drop = false; await h.D.approveRun(r.runId, 'granted'); h.D.startRun(r.runId); await h.D.internal.awaitRun(r.runId);
+      t.ok('once memory is back the same run is approved again and ends VERIFIED (a blocked run is resumable, nothing was lost)', detail(h, r).status === 'verified' && h.st.loaded.length === 0);
+    }
+    {
+      // exactly two low samples in a row while generating, with three required: a blip must not stop a run
+      let armed = false; let k = 0; const h = await make({ mode: { slowMs: 25 }, freeFn: async () => (armed && ++k <= 2 ? 3000 : 16000), watchdogMs: 20, watchdogSamples: 3 });
+      await h.D.probe(); const r = h.D.createRun(Object.assign({ title: 'T', goal: 'Create a hello file', acceptance: ACC }, REAL));
+      await h.D.approveRun(r.runId, 'granted'); h.D.startRun(r.runId);
+      for (let i = 0; i < 400 && h.st.chats < 1; i++) await new Promise((x) => setTimeout(x, 10));
+      armed = true; await h.D.internal.awaitRun(r.runId); const d = detail(h, r);
+      t.ok('fewer consecutive low samples than required (a blip) do NOT trip the watchdog: the run completes VERIFIED', k >= 2 && d.status === 'verified' && !kinds(h, r).includes('brain.watchdog'));
+    }
+    {
+      const h = await make({ mode: { slowMs: 10 }, freeFn: async () => 16000, watchdogMs: 15 }); const r = await go(h, 'Create a hello file');
+      t.ok('with healthy memory the watchdog never fires and leaves no timer behind', detail(h, r).status === 'verified' && !kinds(h, r).includes('brain.watchdog'));
+    }
+    {
+      let drop = false; const h = await make({ mode: { slowMs: 30 }, freeFn: async () => (drop ? 3000 : 16000), watchdogMs: 20 });
+      await h.D.probe(); const r = h.D.createRun(Object.assign({ title: 'T', goal: 'Create a hello file', acceptance: ACC }, REAL));
+      await h.D.approveRun(r.runId, 'granted'); h.D.startRun(r.runId);
+      for (let i = 0; i < 400 && h.st.chats < 1; i++) await new Promise((x) => setTimeout(x, 10));
+      h.D.cancelRun(r.runId); drop = true; await h.D.internal.awaitRun(r.runId);
+      t.ok('a USER cancel stays a cancel even if memory is low at the same moment (the watchdog never relabels it)', detail(h, r).status === 'cancelled' && h.st.loaded.length === 0);
     }
     /* DB-5.4: the classification matrix. A security signal must never be filed under "formatting mistake", whatever else is wrong with the answer. */
     {

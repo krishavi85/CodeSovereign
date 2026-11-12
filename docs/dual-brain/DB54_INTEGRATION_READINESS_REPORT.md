@@ -106,3 +106,6 @@ Principle: Dual-Brain stays a **proposal generator**. Every effect goes through 
 
 ## 9. Limits of this review
 Single machine, small tasks, fixed sampling, one human-free harness (the run approval was a stand-in; the native dialog was verified separately in DB-4). The memory findings come from a machine that was shared with other applications, which is also how the app will really be used.
+
+## Update (DB-5.5)
+Condition **C1 is closed for Dual-Brain's own generations**: an in-flight memory watchdog now aborts a generation, unloads the model and blocks the run when free memory stays below the floor for two samples; verified with tests and live with a real model (see `DB55_WATCHDOG_REPORT.md`). C2-C9 remain open; the recommendation is unchanged (CONDITIONAL PASS) and the release gate stays BLOCKED.
