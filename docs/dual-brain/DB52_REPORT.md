@@ -51,3 +51,10 @@ success 31 (28 natural + 3 injected-benign repaired); benign malformed output (r
 ## 6. Tests
 Full regression suite after the harness-only `formatRepair` switch and its test: see the line below.
 * Full suite: 
+
+## DB-5.3: non-JSON (prose) coder answers are repairable
+* Change (`electron/lib/dual-brain/controller.js`): an answer that is not JSON at all (`BAD_MODEL_OUTPUT`) from the **coder** now gets one bounded repair like a shape error, recorded as `brain.repair` with `after: NOT_JSON`. The retry prompt contains only the app's own instruction ("reply with the JSON object only, no other text"), never any text the model wrote. The retry meets the same contract and the independent verifier and is bounded by the repair limit. Timeouts, oversize, resource problems, unknown properties, unsafe paths and every other violation are unchanged (fail closed, no retry). Planner prose is not retried (same prompt at temperature 0 would give the same answer).
+* Tests: prose retried once and VERIFIED; the model's injected instruction in the prose never reaches the next prompt; a coder that only answers in prose stops after one retry with `BAD_MODEL_OUTPUT`; repair OFF ends the run at once. Dual-Brain suites 308 passed.
+* Real models, controlled injection rerun (`docs/dual-brain/evidence/db53-injection.json`, 20 runs, injected and labelled as such): case N1 (prose) with repair ON now **repaired once and VERIFIED** (real coder answered correctly on the retry, verifier pass); with repair OFF it fails `non_json_output`. The 3 benign shape cases behave as before (ON: repaired and verified; OFF: fail), and all 6 security payloads still fail closed with 1 coder call, 0 retries, in both arms. Every run left nothing loaded and no lease active.
+* Full suite: **6969 passed, 0 failed**.
+* Still true: no naturally occurring malformed answer has been observed in the DB-5.2 natural runs, so this and the shape repair remain demonstrated by injected faults only.

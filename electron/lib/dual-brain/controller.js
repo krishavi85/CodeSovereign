@@ -220,11 +220,16 @@ function createDualBrain(deps) {
             const a = storeArtifact(runId, task, 'patch_proposal', 'brain_b', p); endTask(task, 'done'); return { patch: p, art: a };
           } catch (e) {
             const cur = run();
-            if (e && e.code === 'CONTRACT_VIOLATION' && /output rejected/.test(String(e.message)) && malformedOnly(e.reasons) && deps.formatRepair !== false && !cancel.value && cur.repairs_used < cur.repair_limit) {
-              const reason = String(e.message).replace(/^.*output rejected:\s*/, '').slice(0, 150);
+            // two repairable kinds, both format mistakes: (1) valid JSON with a plain shape error, (2) an answer that is not JSON at all (prose, truncated text).
+            // Neither is a security event: nothing in the answer is executed or fed back (the feedback is OUR text, never the model's), and the retry meets the same
+            // contract and verifier. Timeouts, oversize, resource and every policy violation are NOT in this set.
+            const notJson = !!(e && e.code === 'BAD_MODEL_OUTPUT');
+            const shape = !!(e && e.code === 'CONTRACT_VIOLATION' && /output rejected/.test(String(e.message)) && malformedOnly(e.reasons));
+            if ((notJson || shape) && deps.formatRepair !== false && !cancel.value && cur.repairs_used < cur.repair_limit) {
+              const reason = notJson ? 'the answer was not valid JSON' : String(e.message).replace(/^.*output rejected:\s*/, '').slice(0, 150);
               endTask(task, 'failed'); c.db.run('UPDATE dual_runs SET repairs_used = repairs_used + 1 WHERE run_id = ?', runId);
-              event(runId, 'orchestrator', 'brain.repair', { after: 'OUTPUT_REJECTED', reason, repairsUsed: cur.repairs_used + 1, repairLimit: cur.repair_limit });
-              kd = 'repair'; fb = ['your previous answer was rejected by the output contract: ' + reason]; continue;
+              event(runId, 'orchestrator', 'brain.repair', { after: notJson ? 'NOT_JSON' : 'OUTPUT_REJECTED', reason, repairsUsed: cur.repairs_used + 1, repairLimit: cur.repair_limit });
+              kd = 'repair'; fb = [notJson ? 'your previous answer was not valid JSON: reply with the JSON object only, no other text' : 'your previous answer was rejected by the output contract: ' + reason]; continue;
             }
             throw e;
           }
