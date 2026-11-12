@@ -1,0 +1,302 @@
+{
+ "target": "electron from source tree",
+ "startedAt": "2026-11-12T21:43:16.785Z",
+ "checks": [
+  {
+   "name": "the hand-off is OFF by default and every hand-off call is refused",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the bridge has 8 hand-off methods and NONE that reports a result (no report, applied, tested, passed, verified, complete) or runs anything",
+   "pass": true,
+   "detail": [
+    "handoff",
+    "handoffApprove",
+    "handoffAssess",
+    "handoffCancel",
+    "handoffPrepare",
+    "handoffTake",
+    "handoffs",
+    "setHandoffEnabled"
+   ]
+  },
+  {
+   "name": "opting in is a separate, explicit act",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "prepared hand-offs: the exact files with hashes, the command derived from the project's own test script, and the isolation truth (none)",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "handoffId": "dhand_b5256737966057a5",
+    "runId": "drun_8f26d6febb135418",
+    "artifactId": "dart_abdcdbd78879a430",
+    "status": "prepared",
+    "proposalSha256": "709ba0c6ee6564af",
+    "handoffHash": "adc57e63157071bc",
+    "changes": [
+     {
+      "target": "src/live-a.txt",
+      "op": "create",
+      "bytes": 18,
+      "sha256": "3e4e12146bf68632"
+     },
+     {
+      "target": "src/live-b.txt",
+      "op": "create",
+      "bytes": 18,
+      "sha256": "b391857346648cd3"
+     }
+    ],
+    "commands": [
+     [
+      "npm",
+      "test"
+     ]
+    ],
+    "execConfigTouched": [],
+    "isolation": {
+     "verified": false,
+     "kind": "none",
+     "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence."
+    },
+    "createdAt": "2026-11-12T21:43:31.525Z",
+    "approvedAt": null,
+    "expiresAt": null,
+    "takeCount": 0,
+    "assessment": null
+   }
+  },
+  {
+   "name": "command injection is refused in the real app (shell operators, inline code, a string instead of words)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the approval dialog is native, fail-closed: with no valid human approval it is declined and the hand-off stays prepared; nothing can be taken",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "status": "prepared",
+    "outcome": "denied_or_closed"
+   }
+  },
+  {
+   "name": "screen: the hand-off panel shows the exact files, the exact test command, and in words that tests cannot run in this build (execution blocked / not tested)",
+   "pass": true,
+   "detail": "Hand off to the native coding agent\nPrepared. Nothing has been changed. Review the exact files and approve them.\nProposal 217457f5f5b41e83 · hand-off d9fca03c151882c1 · prepared\nChange\tFile\tSize\tHash\ncreate\tsrc/ui-new.txt\t18 B\t3e4e12146bf68632\nTest commands that would be approved:\nnpm test\nTests cannot run. This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence. The result will say execution blocked or not tested, never m"
+  },
+  {
+   "name": "screen: the native dialog was declined (left alone) and the page says nothing was approved",
+   "pass": true,
+   "detail": "Hand off to the native coding agent\nNothing was approved (the dialog was declined or closed).\nProposal 217457f5f5b41e83 · hand-off d9fca03c151882c1 · prepared\nChange\tFile\tSize\tHash\ncreate\tsrc/ui-new.txt\t18 B\t3e4e12146bf68632\nTest commands that would be approved:\nnpm test\nTests cannot run. This build"
+  },
+  {
+   "name": "take releases exactly the approved changes (target, op, content): relative names, no absolute path, no command",
+   "pass": true,
+   "detail": [
+    "src/live-a.txt",
+    "src/live-b.txt"
+   ]
+  },
+  {
+   "name": "NOTHING was written by Dual-Brain: after approve and take the project is exactly as before",
+   "pass": true,
+   "detail": {
+    "before": "package.json:fa9a4da4|src/|src\\keep.js:6e66e366"
+   }
+  },
+  {
+   "name": "before anything is applied: \"not applied\", not tested, never verified",
+   "pass": true,
+   "detail": "Not applied yet. Nothing has been changed in the project."
+  },
+  {
+   "name": "scenario EXACT: after the exact files are applied the result is \"Changes applied. Tests did NOT run: execution blocked.\" (no verified isolation exists in this build); verified is false",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "handoffId": "dhand_b5256737966057a5",
+    "application": "applied",
+    "changes": [
+     {
+      "target": "src/live-a.txt",
+      "state": "applied",
+      "problem": null
+     },
+     {
+      "target": "src/live-b.txt",
+      "state": "applied",
+      "problem": null
+     }
+    ],
+    "tests": {
+     "state": "blocked",
+     "code": "NO_VERIFIED_ISOLATION",
+     "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence.",
+     "commands": [
+      {
+       "argv": [
+        "npm",
+        "test"
+       ],
+       "state": "blocked"
+      }
+     ]
+    },
+    "verified": false,
+    "labelCode": "applied_blocked",
+    "label": "Changes applied. Tests did NOT run: execution blocked.",
+    "isolation": {
+     "verified": false,
+     "kind": "none",
+     "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence."
+    },
+    "proposalSha256": "709ba0c6ee6564af",
+    "handoffHash": "adc57e63157071bc",
+    "sourceRevision": "71227c0c07ecedc5",
+    "assessedAt": "2026-11-12T21:43:55.807Z"
+   }
+  },
+  {
+   "name": "the word \"verified\" is nowhere in what a person reads of that result (label, reasons, states; the machine code NO_VERIFIED_ISOLATION is not displayed)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "scenario PARTIAL: one of two files applied: \"partially applied\", not tested, never verified",
+   "pass": true,
+   "detail": "Changes only PARTIALLY applied. Not tested."
+  },
+  {
+   "name": "scenario STALE: a target file changed after the approval: the content is NOT released (STALE_APPROVAL) and nothing was handed over",
+   "pass": true,
+   "detail": {
+    "ok": false,
+    "code": "STALE_APPROVAL",
+    "error": "the project changed since the approval (src/stale.txt): prepare and approve it again"
+   }
+  },
+  {
+   "name": "scenario CHANGED FILES: a file edited after it was applied is no longer \"applied\"",
+   "pass": true,
+   "detail": "Changes only PARTIALLY applied. Not tested."
+  },
+  {
+   "name": "scenario CANCEL: a cancelled hand-off reports nothing and releases nothing",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "every step is in the hash-chained audit log by hash and count, never with file content or names",
+   "pass": true,
+   "detail": [
+    {
+     "action": "dual.handoff.assess",
+     "n": 4
+    },
+    {
+     "action": "dual.handoff.cancel",
+     "n": 1
+    },
+    {
+     "action": "dual.handoff.flag",
+     "n": 1
+    },
+    {
+     "action": "dual.handoff.prepare",
+     "n": 4
+    },
+    {
+     "action": "dual.handoff.take",
+     "n": 2
+    }
+   ]
+  }
+ ],
+ "prepared": {
+  "files": 2,
+  "commands": [
+   [
+    "npm",
+    "test"
+   ]
+  ],
+  "isolation": {
+   "verified": false,
+   "kind": "none",
+   "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence."
+  }
+ },
+ "exactAssessment": {
+  "ok": true,
+  "handoffId": "dhand_b5256737966057a5",
+  "application": "applied",
+  "changes": [
+   {
+    "target": "src/live-a.txt",
+    "state": "applied",
+    "problem": null
+   },
+   {
+    "target": "src/live-b.txt",
+    "state": "applied",
+    "problem": null
+   }
+  ],
+  "tests": {
+   "state": "blocked",
+   "code": "NO_VERIFIED_ISOLATION",
+   "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence.",
+   "commands": [
+    {
+     "argv": [
+      "npm",
+      "test"
+     ],
+     "state": "blocked"
+    }
+   ]
+  },
+  "verified": false,
+  "labelCode": "applied_blocked",
+  "label": "Changes applied. Tests did NOT run: execution blocked.",
+  "isolation": {
+   "verified": false,
+   "kind": "none",
+   "reason": "This build has no OS-level isolation: commands would run with your own user rights, so test results cannot be counted as evidence."
+  },
+  "proposalSha256": "709ba0c6ee6564af",
+  "handoffHash": "adc57e63157071bc",
+  "sourceRevision": "71227c0c07ecedc5",
+  "assessedAt": "2026-11-12T21:43:55.807Z"
+ },
+ "audit": [
+  {
+   "action": "dual.handoff.assess",
+   "n": 4
+  },
+  {
+   "action": "dual.handoff.cancel",
+   "n": 1
+  },
+  {
+   "action": "dual.handoff.flag",
+   "n": 1
+  },
+  {
+   "action": "dual.handoff.prepare",
+   "n": 4
+  },
+  {
+   "action": "dual.handoff.take",
+   "n": 2
+  }
+ ],
+ "pass": true,
+ "endedAt": "2026-11-12T21:43:58.067Z"
+}

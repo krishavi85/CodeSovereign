@@ -184,7 +184,15 @@ contextBridge.exposeInMainWorld('desktop', {
     resources: () => invoke('dualbrain:resources', {}),
     models: () => invoke('dualbrain:models', {}),
     probe: () => invoke('dualbrain:probe', {}),
-    checkProposal: (req) => invoke('dualbrain:checkProposal', req)
+    checkProposal: (req) => invoke('dualbrain:checkProposal', req),
+    setHandoffEnabled: (enabled) => invoke('dualbrain:setHandoffEnabled', { enabled: enabled === true }),
+    handoffPrepare: (req) => invoke('dualbrain:handoffPrepare', req),
+    handoffApprove: (req) => invoke('dualbrain:handoffApprove', req),
+    handoffTake: (req) => invoke('dualbrain:handoffTake', req),
+    handoffAssess: (req) => invoke('dualbrain:handoffAssess', req),
+    handoffCancel: (req) => invoke('dualbrain:handoffCancel', req),
+    handoffs: () => invoke('dualbrain:handoffs', {}),
+    handoff: (req) => invoke('dualbrain:handoff', req)
   },
 
   modelStudio: {

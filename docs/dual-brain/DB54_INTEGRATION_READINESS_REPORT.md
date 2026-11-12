@@ -118,3 +118,6 @@ Condition **C3 is closed**: patch proposals can now be re-validated against the 
 
 ## Update (DB-5.8)
 Condition **C4 is closed for the Dual-Brain screen and API**: the verifier is presented as an independent *structural* check ("structural check passed", never "verified"), with its scope, a standing "nothing was executed" notice, and `verification_scope`/`tests_run` fields from the main process (see `DB58_VERIFIER_LABELLING_REPORT.md`). Remaining: C5-C9, Phase 1 itself, and the SovereignMind/SovereignClaw boundary. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.
+
+## Update (DB-5.9)
+**Phase 1 is built** as an opt-in (off by default) controlled hand-off of a structurally checked proposal to the native agent's own Edit-mode review (see `DB59_HANDOFF_REPORT.md`). Dual-Brain acquired no execution, write, network or deployment privilege; results are read from the disk by the main process; "verified" is unreachable in this build because no verified isolation exists (tests are blocked). Remaining: independent security review, OS isolation with a real execution ledger, a human trial of the real review UI, SovereignMind/SovereignClaw model-access boundary, C7-C9. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.

@@ -73,7 +73,8 @@ function createApprovals({ db, audit, confirm, ttlMs }) {
     const detail = pending.map((r) => '• ' + r.action.replace(/_/g, ' ') + ': ' + summarize(r.action, params)).join('\n');
     let answer;
     const learning = pending.every((r) => /^learning_/.test(r.action));      // the wording must match what is being approved
-    const copy = learning ? { title: 'Approve learning permission?', message: 'Approve this for ONE use with exactly these settings?' } : { title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?' };
+    const dual = !learning && pending.every((r) => /^dual_/.test(r.action));
+    const copy = dual ? { title: 'Approve Dual-Brain request?', message: 'Approve this for ONE use with exactly these settings?' } : learning ? { title: 'Approve learning permission?', message: 'Approve this for ONE use with exactly these settings?' } : { title: 'Approve training job permissions?', message: 'Approve these permissions for ONE job with exactly these settings?' };
     try { answer = await confirm({ title: copy.title, message: copy.message, detail: detail + '\n\nEach approval works once, for these exact settings, for 30 minutes.' }); }
     catch (_) { answer = { granted: false, evidence: { source: 'native_dialog', outcome: 'error' } }; }
     finally { inflight.delete(paramsHash); }

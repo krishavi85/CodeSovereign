@@ -5,7 +5,7 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var st = { enabled: false, loaded: false, phase: '', resources: null, probe: null, runs: [], detail: null, events: [], artifact: null, form: { title: '', goal: '', brainA: 'mock-planner', brainB: 'mock-coder', repairLimit: 1 }, busy: false, error: '', notice: '' };
+  var st = { handoffEnabled: false, hand: null, enabled: false, loaded: false, phase: '', resources: null, probe: null, runs: [], detail: null, events: [], artifact: null, form: { title: '', goal: '', brainA: 'mock-planner', brainB: 'mock-coder', repairLimit: 1 }, busy: false, error: '', notice: '' };
 
   function api() { return window.desktop && window.desktop.dualBrain ? window.desktop.dualBrain : null; }
   function view() { return window.CSDualBrainView; }
@@ -16,7 +16,7 @@
   function refresh() {
     var a = api(); if (!a) return Promise.resolve();
     return a.status().then(function (r) {
-      st.enabled = !!(r && r.ok && r.enabled); st.phase = r && r.phase || '';
+      st.enabled = !!(r && r.ok && r.enabled); st.phase = r && r.phase || ''; st.handoffEnabled = !!(r && r.ok && r.handoffEnabled);
       if (!st.enabled) { st.loaded = true; return null; }
       return Promise.all([
         a.resources().then(function (x) { st.resources = x && x.ok ? x.resources : null; }, function () { /* keep */ }),
@@ -87,8 +87,59 @@
   }
   function showArtifact(id) {
     var a = api(); if (!a) return;
-    st.artifactId = id; st.check = null;
+    st.artifactId = id; st.check = null; st.hand = null;
     a.artifact({ artifactId: id }).then(function (r) { st.artifact = r && r.ok ? r.artifact.content : null; if (!r || !r.ok) st.error = fail(r); }).then(repaint, repaint);
+  }
+  /* ---- the hand-off (DB-5.9): this page only ASKS; the main process verifies, records, reads the disk and words every result ---- */
+  function hmsg(m) { st.hand = st.hand || {}; st.hand.message = m; }
+  function toggleHandoff(on) {
+    var a = api(); if (!a) return;
+    a.setHandoffEnabled(on).then(function (r) { if (!r || !r.ok) { st.error = fail(r); return; } st.handoffEnabled = !!r.enabled; if (!st.handoffEnabled) st.hand = null; }).then(refresh).then(repaint, repaint);
+  }
+  function hprepare() {
+    var a = api(); if (!a || st.busy || !st.artifactId) return;
+    st.busy = true; st.error = ''; st.hand = {}; repaint();
+    a.handoffPrepare({ artifactId: st.artifactId }).then(function (r) { st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; } st.hand = { view: r }; hmsg('Prepared. Nothing has been changed. Review the exact files and approve them.'); }).then(repaint, function () { st.busy = false; st.error = 'The hand-off could not be prepared.'; repaint(); });
+  }
+  function hreload(id) { var a = api(); return a.handoff({ handoffId: id }).then(function (v) { if (v && v.ok) st.hand = Object.assign(st.hand || {}, { view: v }); }); }
+  function happrove(id) {
+    var a = api(); if (!a || st.busy) return;
+    st.busy = true; st.error = ''; repaint();
+    a.handoffApprove({ handoffId: id, decision: 'granted' }).then(function (r) {
+      st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; }
+      hmsg(r.decided === 'granted' ? 'Approved in the native dialog. It is valid for 30 minutes and only while these files stay as they are.' : 'Nothing was approved (the dialog was declined or closed).');
+      return hreload(id);
+    }).then(repaint, function () { st.busy = false; repaint(); });
+  }
+  // the native agent is the ONLY thing that applies anything: its own Edit-mode proposals, reviewed hunk by hunk by the person (the existing review), through its own tools and checks
+  function toNativeAgent(changes) {
+    var chat = window.CSChat, x = chat && chat._x, FS = window.Engine && window.Engine.FS;
+    if (!x || typeof x.toolbox !== 'function' || typeof x.normPath !== 'function' || typeof chat.reviewAll !== 'function') return 'The native coding agent is not available in this window, so nothing was handed over.';
+    var tb = x.toolbox(); if (!tb || !tb.proposals) return 'The native coding agent is not available in this window, so nothing was handed over.';
+    changes.forEach(function (c) {
+      var p = x.normPath(c.target), exists = !!(FS && FS.isFile && FS.isFile(p));
+      tb.proposals.set(p, { path: p, before: exists ? (FS.read(p) || '') : '', after: c.content, isNew: !exists });
+    });
+    chat.reviewAll(); return '';
+  }
+  function htake(id) {
+    var a = api(); if (!a || st.busy) return;
+    st.busy = true; st.error = ''; repaint();
+    a.handoffTake({ handoffId: id }).then(function (r) {
+      st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; }
+      var problem = toNativeAgent(r.changes || []);
+      hmsg(problem || 'Handed to the native agent as proposals. Review every change there: nothing is written until you accept it. Then choose "Check what was applied".');
+      return hreload(id);
+    }).then(repaint, function () { st.busy = false; repaint(); });
+  }
+  function hassess(id) {
+    var a = api(); if (!a || st.busy) return;
+    st.busy = true; st.error = ''; repaint();
+    a.handoffAssess({ handoffId: id }).then(function (r) { st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; } st.hand = Object.assign(st.hand || {}, { assessment: r }); hmsg(''); return hreload(id); }).then(repaint, function () { st.busy = false; repaint(); });
+  }
+  function hcancel(id) {
+    var a = api(); if (!a) return;
+    a.handoffCancel({ handoffId: id }).then(function (r) { if (!r || !r.ok) { st.error = fail(r); return; } st.hand = { message: 'Hand-off cancelled. Nothing more can be taken from it.' }; }).then(repaint, repaint);
   }
   function checkArtifact(id) {
     var a = api(); if (!a || st.busy) return;
@@ -111,15 +162,20 @@
   document.addEventListener('click', function (ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest('[data-db]') : null; if (!el) return;
     var k = el.getAttribute('data-db'), id = el.getAttribute('data-id');
-    if (k === 'toggle') return;
+    if (k === 'toggle' || k === 'htoggle') return;
     if (k === 'create') create();
     else if (k === 'open') open(id).then(repaint, repaint).then(function () { var e = $('dbDetail'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start' }); });
     else if (k === 'approve' || k === 'start' || k === 'cancel') act(k, id);
     else if (k === 'probe') probe();
     else if (k === 'artifact') showArtifact(id);
     else if (k === 'check') checkArtifact(id);
+    else if (k === 'hprepare') hprepare();
+    else if (k === 'happrove') happrove(id);
+    else if (k === 'htake') htake(id);
+    else if (k === 'hassess') hassess(id);
+    else if (k === 'hcancel') hcancel(id);
   });
-  document.addEventListener('change', function (ev) { var el = ev.target; if (el && el.getAttribute && el.getAttribute('data-db') === 'toggle') toggle(!!el.checked); });
+  document.addEventListener('change', function (ev) { var el = ev.target; if (!el || !el.getAttribute) return; var k = el.getAttribute('data-db'); if (k === 'toggle') toggle(!!el.checked); else if (k === 'htoggle') toggleHandoff(!!el.checked); });
 
   function css() {
     if (document.getElementById('dbCss')) return;

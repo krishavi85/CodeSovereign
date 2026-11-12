@@ -31,6 +31,9 @@ function createDualBrain(deps) {
   let ctx = null; let active = null;
 
   const enabled = () => flag.get() === true || env[FLAG_ENV] === '1';
+  // DB-5.9: handing a checked proposal to the native agent is a SECOND opt-in, off by default; the environment cannot turn it on
+  const handoffFlag = deps.handoffFlag || { get: () => false, set() {} };
+  const handoffEnabled = () => enabled() && handoffFlag.get() === true;
   const iso = () => new Date(clock()).toISOString();
   const parse = (s, d) => { try { return JSON.parse(s); } catch (_) { return d; } };
 
@@ -361,7 +364,20 @@ function createDualBrain(deps) {
     const c = need(); const lease = c.leases.active(); const free = await (deps.measureFreeMb || (async () => Math.floor(require('os').freemem() / 1048576)))();
     return { resources: { freeMemoryMb: free, floorMb: c.leases.FLOOR_MB, activeLease: lease ? { kind: lease.kind, owner: lease.owner_id, model: lease.model_key } : null, models: modelsView(), policies: c.db.all('SELECT agent, capabilities_json FROM agent_capability_policies ORDER BY agent').map((p) => ({ agent: p.agent, capabilities: parse(p.capabilities_json, []) })) } };
   }
-  const status = () => { const on = enabled(); return { enabled: on, phase: 'DB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
+  const status = () => { const on = enabled(); return { enabled: on, handoffEnabled: handoffEnabled(), phase: 'DB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)', activeRun: active ? active.runId : null, runs: on && ctx ? ctx.db.get('SELECT COUNT(*) n FROM dual_runs').n : 0 }; };
+  function setHandoffEnabled(on) {
+    need(); handoffFlag.set(on === true); ensure().audit.append('user', 'dual.handoff.flag', 'flag', 'dualBrainHandoff', { enabled: on === true });
+    return { enabled: handoffEnabled() };
+  }
+  function handoffs() {
+    if (!ctx.handoffs) ctx.handoffs = require('./handoff').createHandoffs({
+      db: ctx.db, audit: ctx.audit, approvals: ctx.approvals, workspace: deps.workspace, enabled: handoffEnabled, clock,
+      isolation: deps.isolation || require('./isolation').createIsolation(), execLedger: deps.execLedger || null,
+      readArtifact: (id) => { const r = ctx.db.get('SELECT * FROM dual_artifacts WHERE artifact_id = ?', id); if (!r) return null; return { artifact_id: r.artifact_id, run_id: r.run_id, kind: r.kind, sha256: r.sha256, content: getArtifact(id).artifact.content }; }
+    });
+    return ctx.handoffs;
+  }
+  const hand = (fn) => { need(); ensure(); return fn(handoffs()); };
   function setEnabled(on) { flag.set(on === true); if (on === true) ensure().audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: true }); else if (ctx) ctx.audit.append('user', 'dual.flag.set', 'flag', 'dualBrain', { enabled: false }); return { enabled: enabled() }; }
 
   // acceptance criteria are part of the approved parameters: record them once, in the journal, so execution reads exactly what was approved
@@ -369,6 +385,11 @@ function createDualBrain(deps) {
 
   return {
     enabled, status, setEnabled, createRun: createRunWithParams, approveRun, startRun, cancelRun, probe, models, runs: listRuns, run: getRun, events: (req) => getEvents(req.runId, req.after, req.limit), artifact: getArtifact, checkProposal, resources,
+    handoffEnabled, setHandoffEnabled,
+    handoffPrepare: (req) => hand((h) => h.prepare(req.artifactId, req.commands)), handoffApprove: (id, decision) => hand((h) => h.approve(id, decision)), handoffTake: (id) => hand((h) => h.take(id)),
+    handoffAssess: (id) => hand((h) => h.assess(id)), handoffCancel: (id) => hand((h) => h.cancel(id)), handoffs: () => hand((h) => h.list()), handoff: (id) => hand((h) => h.get(id)),
+    // not reachable from the page (no IPC): the hook a real isolation + execution ledger will use
+    _reportTests: (id, runIds) => hand((h) => h.reportTests(id, runIds)), _revision: (id) => hand((h) => h.revision(id)),
     internal: { ensure, awaitRun: (id) => (active && active.runId === id ? active.promise : Promise.resolve(null)), active: () => (active ? active.runId : null), abandon: () => { if (active) { active.cancel.value = true; active.cancel.ac.abort(); } } }
   };
 }

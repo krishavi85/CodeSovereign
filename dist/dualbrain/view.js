@@ -23,7 +23,8 @@
   function settingsCardHtml(st) {
     return '<div class="card" id="dbSettingsCard"><h3>Dual-Brain <span class="db-chip">experimental</span></h3>' +
       '<p class="db-muted">Two local models working on a goal with an independent checker. Off by default; runs only produce proposals.</p>' +
-      '<label class="db-row"><input type="checkbox" data-db="toggle"' + (st && st.enabled ? ' checked' : '') + '> Turn on Dual-Brain</label></div>';
+      '<label class="db-row"><input type="checkbox" data-db="toggle"' + (st && st.enabled ? ' checked' : '') + '> Turn on Dual-Brain</label>' +
+      (st && st.enabled ? '<label class="db-row"><input type="checkbox" data-db="htoggle"' + (st.handoffEnabled ? ' checked' : '') + '> Allow handing a checked proposal to the native coding agent <span class="db-chip">experimental, off by default</span></label><p class="db-muted">Dual-Brain never writes to your project or runs anything. A hand-off only lets the native agent show you the exact changes for review, after you approve them.</p>' : '') + '</div>';
   }
 
   /* what the shared memory lease will ask for: the measured size (+15%) when the model was ever measured, else the registered estimate; plus the floor */
@@ -119,6 +120,37 @@
     return '<div class="db-h">Workspace guard (preflight)</div><div class="db-' + (c.clean ? 'note' : 'warn') + '" role="status">' + (c.clean ? 'All ' + esc((c.verdicts || []).length) + ' file(s) pass the application\'s own workspace guard.' : esc(bad) + ' of ' + esc((c.verdicts || []).length) + ' file(s) are refused; this proposal cannot be applied as it is.') +
       ' A pass is not a permission: the guard checks again at write time, and the structural check above is not a test run.</div><table class="db-table"><tbody>' + rows + '</tbody></table>';
   }
+  /* DB-5.9: the controlled hand-off of a checked proposal to the native coding agent. Every sentence about what happened comes from the main process (its
+     label and states are shown as received); this page never composes a result. The strongest word appears only when the main process says so. */
+  var APP_LABEL = { applied: 'changes applied', partially_applied: 'partially applied', not_applied: 'not applied', changed_since_approval: 'files differ from the approval' };
+  var TEST_LABEL = { passed: 'tests passed', failed: 'tests failed', blocked: 'execution blocked', not_tested: 'not tested' };
+  function handoffHtml(st) {
+    if (!st.handoffEnabled || !st.artifactId) return '';
+    var h = st.hand && st.hand.view, a = st.hand && st.hand.assessment, msg = st.hand && st.hand.message;
+    var out = '<div class="db-h">Hand off to the native coding agent</div>';
+    if (msg) out += '<div class="db-note" role="status">' + esc(msg) + '</div>';
+    if (!h) return out + '<div class="db-row"><button class="cs-btn" data-db="hprepare"' + (st.busy ? ' disabled' : '') + '>Prepare a hand-off…</button><span class="db-muted">Nothing is changed. You will see the exact files and test commands first.</span></div>';
+    var files = (h.changes || []).map(function (c) { return '<tr><td>' + esc(c.op) + '</td><td>' + esc(c.target) + '</td><td>' + esc(c.bytes) + ' B</td><td><code>' + esc(c.sha256) + '</code></td></tr>'; }).join('');
+    var cmds = (h.commands || []).length ? (h.commands || []).map(function (c) { return '<code>' + esc(c.join(' ')) + '</code>'; }).join(' · ') : '<span class="db-muted">none approved</span>';
+    var iso = h.isolation || {};
+    out += '<div class="db-muted">Proposal ' + esc(h.proposalSha256) + ' · hand-off ' + esc(h.handoffHash) + ' · ' + chip(h.status) + (h.expiresAt ? ' · valid until ' + esc(String(h.expiresAt).slice(11, 16)) : '') + '</div>' +
+      '<table class="db-table"><thead><tr><th>Change</th><th>File</th><th>Size</th><th>Hash</th></tr></thead><tbody>' + files + '</tbody></table>' +
+      '<div class="db-row">Test commands that would be approved: ' + cmds + '</div>' +
+      ((h.execConfigTouched || []).length ? '<div class="db-warn" role="alert">This proposal changes files that decide what tests run (' + esc(h.execConfigTouched.join(', ')) + '): tests will not run from this hand-off.</div>' : '') +
+      (iso.verified ? '<div class="db-note">Tests may run only inside the attested isolation "' + esc(iso.kind) + '".</div>' : '<div class="db-warn" role="note"><b>Tests cannot run.</b> ' + esc(iso.reason || 'No verified isolation.') + ' The result will say <b>execution blocked</b> or <b>not tested</b>, never more.</div>');
+    var btn = '';
+    if (h.status === 'prepared') btn += '<button class="cs-btn cs-btn-primary" data-db="happrove" data-id="' + esc(h.handoffId) + '"' + (st.busy ? ' disabled' : '') + '>Approve these exact changes…</button>';
+    if (h.status === 'approved' || h.status === 'handed_off') btn += '<button class="cs-btn cs-btn-primary" data-db="htake" data-id="' + esc(h.handoffId) + '"' + (st.busy ? ' disabled' : '') + '>Send to the native agent for review</button><button class="cs-btn" data-db="hassess" data-id="' + esc(h.handoffId) + '"' + (st.busy ? ' disabled' : '') + '>Check what was applied</button>';
+    if (['prepared', 'approved', 'handed_off'].indexOf(h.status) >= 0) btn += '<button class="cs-btn" data-db="hcancel" data-id="' + esc(h.handoffId) + '">Cancel hand-off</button>';
+    out += '<div class="db-row">' + btn + '</div>';
+    if (a) {
+      var rows = (a.changes || []).map(function (c) { return '<tr><td>' + esc(c.target) + '</td><td><span class="db-state ' + (c.state === 'applied' ? 'db-st-info' : c.state === 'differs' ? 'db-st-bad' : '') + '">' + esc(c.state.replace(/_/g, ' ')) + '</span></td></tr>'; }).join('');
+      out += '<div class="db-h">What the disk shows</div><div class="db-' + (a.verified ? 'note' : 'warn') + '" role="status"><b>' + esc(a.label) + '</b></div>' +
+        '<div class="db-row"><span class="db-state ' + (a.application === 'applied' ? 'db-st-info' : 'db-st-bad') + '">' + esc(APP_LABEL[a.application] || a.application) + '</span><span class="db-state ' + (a.tests && a.tests.state === 'passed' ? 'db-st-ok' : a.tests && a.tests.state === 'failed' ? 'db-st-bad' : 'db-st-warn') + '">' + esc(TEST_LABEL[a.tests && a.tests.state] || (a.tests && a.tests.state)) + '</span></div>' +
+        (a.tests && a.tests.reason ? '<div class="db-muted">' + esc(a.tests.reason) + '</div>' : '') + '<table class="db-table"><tbody>' + rows + '</tbody></table>';
+    }
+    return out;
+  }
   function detailHtml(st) {
     var d = st.detail; if (!d) return '<div class="db-box"><div class="db-h">Run</div><p class="db-muted">Select a run to see its conversation, patch and verification.</p></div>';
     var ev = st.events || [];
@@ -138,7 +170,7 @@
     var isPatch = st.artifact && typeof st.artifact === 'object' && Array.isArray(st.artifact.changes);
     var art = st.artifact ? '<div class="db-box"><div class="db-h">Proposal (display only)</div><pre class="db-pre">' + esc(typeof st.artifact === 'string' ? st.artifact : JSON.stringify(st.artifact, null, 2)).slice(0, 6000) + '</pre>' +
       (isPatch && st.artifactId ? '<div class="db-row"><button class="cs-btn" data-db="check" data-id="' + esc(st.artifactId) + '"' + (st.busy ? ' disabled' : '') + '>Check against the open project</button><span class="db-muted">Read-only: nothing is written to the project.</span></div>' : '') +
-      checkHtml(st.check) + '</div>' : '';
+      checkHtml(st.check) + handoffHtml(st) + '</div>' : '';
     return '<div class="db-box" id="dbDetail"><div class="db-row"><div class="db-h">' + esc(d.title) + '</div>' + chip(d.status) + '<span class="db-muted">Brain A ' + esc(d.brain_a_model) + ' · Brain B ' + esc(d.brain_b_model) + '</span></div>' +
       recovery + (d.status === 'verified' ? '<div class="db-warn" role="note">' + esc(NOT_RUN) + '</div>' : '') + '<div class="db-row">' + buttons + '</div>' +
       '<div class="db-cols"><div><div class="db-h">Conversation and events</div>' + chat + '</div>' +
@@ -160,7 +192,7 @@
       '<div class="db-box"><div class="db-h">Runs (history)</div>' + table + '</div>' + detailHtml(st) + '</div>';
   }
 
-  var api = { lab: lab, STATUS_LABEL: STATUS_LABEL, SCOPE: SCOPE, NOT_RUN: NOT_RUN, checkHtml: checkHtml, esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
+  var api = { handoffHtml: handoffHtml, lab: lab, STATUS_LABEL: STATUS_LABEL, SCOPE: SCOPE, NOT_RUN: NOT_RUN, checkHtml: checkHtml, esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CSDualBrainView = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

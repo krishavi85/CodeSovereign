@@ -556,6 +556,8 @@ const M8_DUAL_BRAIN_RUNTIME = require('./migration-dual-brain-2');   // DB-2
 
 const M9_DUAL_BRAIN_FOOTPRINTS = require('./migration-dual-brain-3');   // DB-3
 
+const M10_DUAL_BRAIN_HANDOFF = require('./migration-dual-brain-4');   // DB-5.9
+
 const MIGRATIONS = [
   { version: 1, name: 'core_tables', sql: M1_TABLES },
   { version: 2, name: 'indexes_and_integrity_triggers', sql: M2_INDEXES_AND_GUARDS },
@@ -565,7 +567,8 @@ const MIGRATIONS = [
   { version: 6, name: 'sale_provenance', sql: M6_SALE_PROVENANCE },
   { version: 7, name: 'dual_brain_control_plane', sql: M7_DUAL_BRAIN },
   { version: 8, name: 'dual_brain_runtime_models', sql: M8_DUAL_BRAIN_RUNTIME },
-  { version: 9, name: 'dual_brain_model_footprints', sql: M9_DUAL_BRAIN_FOOTPRINTS }
+  { version: 9, name: 'dual_brain_model_footprints', sql: M9_DUAL_BRAIN_FOOTPRINTS },
+  { version: 10, name: 'dual_brain_handoff', sql: M10_DUAL_BRAIN_HANDOFF }
 ];
 
 module.exports = { MIGRATIONS };

@@ -1,7 +1,7 @@
 {
  "checks": [
   {
-   "name": "the bridge has exactly 14 methods (13 plus the read-only proposal check), none that spawns, writes, downloads or takes a path / verdict",
+   "name": "the bridge has exactly 22 methods (13, the read-only proposal check, and 8 opt-in hand-off methods), none that spawns, writes, downloads or takes a path / verdict",
    "pass": true,
    "detail": [
     "approveRun",
@@ -10,12 +10,20 @@
     "checkProposal",
     "createRun",
     "events",
+    "handoff",
+    "handoffApprove",
+    "handoffAssess",
+    "handoffCancel",
+    "handoffPrepare",
+    "handoffTake",
+    "handoffs",
     "models",
     "probe",
     "resources",
     "run",
     "runs",
     "setEnabled",
+    "setHandoffEnabled",
     "startRun",
     "status"
    ]
@@ -34,7 +42,7 @@
    "name": "resources: 4 GiB floor, the two mock models (plus registered, never-downloaded Ollama entries), three fixed capability policies without apply/command/network",
    "pass": true,
    "detail": {
-    "freeMemoryMb": 16270,
+    "freeMemoryMb": 14313,
     "floorMb": 4096,
     "activeLease": null,
     "models": [
@@ -166,7 +174,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "runId": "drun_83652ee34b242fc4",
+    "runId": "drun_deea4bb65d53a90e",
     "status": "awaiting_approval"
    }
   },
@@ -236,7 +244,7 @@
    "detail": null
   },
   {
-   "name": "migration 9 applied; the audit chain verifies and holds the run, the lease and the verification",
+   "name": "migration 10 (the hand-off table) applied; the audit chain verifies and holds the run, the lease and the verification",
    "pass": true,
    "detail": {
     "checked": 14

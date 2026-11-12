@@ -43,7 +43,7 @@ module.exports = async function (t) {
   const pkg = JSON.parse(read('package.json'));
   t.ok('build.files ships both new directories (dist/**/* with no exclusion of them)', pkg.build.files.includes('dist/**/*') && !pkg.build.files.some((p) => /^!dist\/(dualbrain|learning|app\.(dualbrain|learning))/.test(p)));
   const preload = read('electron/preload.js');
-  t.ok('no new IPC was added for the screens: the Dual-Brain bridge has 14 methods (13 plus the read-only proposal check) and the learning bridge its 24', (preload.match(/dualbrain:[a-zA-Z]+/g) || []).length === 14 && (preload.match(/'learning:[a-zA-Z]+'/g) || []).length === 24);
+  t.ok('no new IPC was added for the screens: the Dual-Brain bridge has 22 methods (14 plus the 8 opt-in hand-off methods, none of which can report a result) and the learning bridge its 24', (preload.match(/dualbrain:[a-zA-Z]+/g) || []).length === 22 && (preload.match(/'learning:[a-zA-Z]+'/g) || []).length === 24);
   for (const f of ['dist/app.dualbrain.js', 'dist/app.learning.js', 'dist/dualbrain/view.js', 'dist/learning/view.js']) {
     const s = read(f);
     t.ok(f + ' makes no network request, spawns nothing, reads no file, and uses no eval/innerHTML of fetched text', !/\b(fetch|XMLHttpRequest|WebSocket|require|child_process|eval|new Function)\s*\(/.test(s) && !/\.innerHTML\s*=/.test(s));
@@ -113,7 +113,7 @@ module.exports = async function (t) {
     t.ok('a run that passed the check carries a standing notice: nothing was executed, treat it as a draft, review it and run its own tests', /Nothing was executed/.test(ver) && /treat it as a draft/.test(ver) && /run its own tests/.test(ver));
     t.ok('the notice is shown ONLY for such a run (not for failed, blocked or approved ones)', ['failed', 'blocked', 'approved', 'awaiting_approval', 'cancelled'].every((x) => !/Nothing was executed/.test(everything(x))));
     t.ok('the banner and the empty state never promise more: "structural checker ... does not run any code or any test"; "never means the code was run or tested"', /STRUCTURAL checker looks at each patch \(it does not run any code or any test\)/.test(DB.screenHtml(st0)) && /never means the code was run or tested/.test(DB.detailHtml({ detail: run({ status: 'executing', verifications: [] }), events: [] })));
-    t.ok('the page source offers no other user-visible "verified" text (the word only appears as a state NAME and in the label map)', (function () { const src = read('dist/dualbrain/view.js') + read('dist/app.dualbrain.js'); const lines = src.split('\n').filter((l) => /verified/i.test(l)); return lines.every((l) => /status === 'verified'|STATUS_LABEL|verified: '|v\.verdict === 'pass' \? 'verified'|\/\*|^\s*\*|\/\/|d\.status === 'verified'|function lab\(/.test(l)); })());
+    t.ok('the page source offers no other user-visible "verified" text (the word only appears as a state NAME and in the label map)', (function () { const src = read('dist/dualbrain/view.js') + read('dist/app.dualbrain.js'); const lines = src.split('\n').filter((l) => /verified/i.test(l)); return lines.every((l) => /status === 'verified'|STATUS_LABEL|verified: '|v\.verdict === 'pass' \? 'verified'|\/\*|^\s*\*|\/\/|d\.status === 'verified'|function lab\(|a\.verified|iso\.verified/.test(l)); })());
   }
   /* ---- DB-5.7: the workspace-guard preflight of a proposal ---- */
   {
@@ -130,6 +130,60 @@ module.exports = async function (t) {
     t.ok('the page asks the main process with an artifact id and nothing else (no path, no project root); it never decides the verdict itself', sent && JSON.stringify(Object.keys(sent[1])) === '["artifactId"]' && sent[1].artifactId === 'dart_0123456789abcdef');
     const rendered = pg.win.renderDualBrain();
     t.ok('the verdicts from the main process are rendered, refusals first-class, names escaped (the page cannot make a refused file pass)', /Workspace guard \(preflight\)/.test(rendered) && /2 of 3 file\(s\) are refused/.test(rendered) && /through a symlink or junction/.test(rendered) && !/<b>x<\/b>/.test(rendered) && /link\/&lt;b&gt;x&lt;\/b&gt;\.js/.test(rendered));
+  }
+
+  /* ---- DB-5.9: the hand-off panel and the glue to the native agent ---- */
+  {
+    const HV = (over) => Object.assign({ ok: true, handoffId: 'dhand_0123456789abcdef', runId: 'drun_0123456789abcdef', artifactId: 'dart_0123456789abcdef', status: 'prepared', proposalSha256: 'aaaaaaaaaaaaaaaa', handoffHash: 'bbbbbbbbbbbbbbbb',
+      changes: [{ target: 'src/<b>x</b>.js', op: 'create', bytes: 12, sha256: 'cccccccccccccccc' }], commands: [['npm', 'test']], execConfigTouched: [], isolation: { verified: false, kind: 'none', reason: 'This build has no OS-level isolation.' }, expiresAt: null, takeCount: 0 }, over || {});
+    const AS = (over) => Object.assign({ ok: true, handoffId: 'dhand_0123456789abcdef', application: 'applied', changes: [{ target: 'src/a.js', state: 'applied' }], tests: { state: 'blocked', reason: 'This build has no OS-level isolation.', commands: [] }, verified: false, labelCode: 'applied_blocked', label: 'Changes applied. Tests did NOT run: execution blocked.' }, over || {});
+    const base = Object.assign({}, st0, { runs: [run()], detail: run(), events: [], artifactId: 'dart_0123456789abcdef', artifact: { changes: [{ target: 'src/hello.txt', op: 'create', content: 'x' }] }, handoffEnabled: true });
+    const off = DB.screenHtml(Object.assign({}, base, { handoffEnabled: false }));
+    t.ok('the hand-off panel is not shown at all while the hand-off setting is off (default)', !/Hand off to the native coding agent/.test(off) && !/data-db="hprepare"/.test(off) && /Hand off to the native coding agent/.test(DB.screenHtml(base)));
+    t.ok('the Settings card offers the hand-off as a separate, off-by-default switch, only once Dual-Brain is on', /data-db="htoggle"/.test(DB.settingsCardHtml({ enabled: true, handoffEnabled: false })) && !/data-db="htoggle" checked/.test(DB.settingsCardHtml({ enabled: true, handoffEnabled: false })) && !/data-db="htoggle"/.test(DB.settingsCardHtml({ enabled: false })));
+    t.ok('first step: one button, "nothing is changed"', /data-db="hprepare"/.test(DB.screenHtml(base)) && /Nothing is changed/.test(DB.screenHtml(base)) && !/data-db="happrove"/.test(DB.screenHtml(base)));
+    const prep = DB.screenHtml(Object.assign({}, base, { hand: { view: HV() } }));
+    t.ok('prepared: the exact files (op, name, size, hash), the exact test command, and in plain words that tests cannot run in this build; names are escaped', /src\/&lt;b&gt;x&lt;\/b&gt;\.js/.test(prep) && !/<b>x<\/b>/.test(prep) && /npm test/.test(prep) && /Tests cannot run/.test(prep) && /no OS-level isolation/.test(prep) && /execution blocked<\/b> or <b>not tested/.test(prep) && /data-db="happrove" data-id="dhand_0123456789abcdef"/.test(prep) && !/data-db="htake"/.test(prep));
+    t.ok('approved: the only forward step is "Send to the native agent for review" (and Check, Cancel)', (function () { const h = DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ status: 'approved' }) } })); return /data-db="htake"/.test(h) && /data-db="hassess"/.test(h) && /data-db="hcancel"/.test(h) && !/data-db="happrove"/.test(h); })());
+    t.ok('a proposal that changes what tests run carries a visible warning', /decide what tests run \(package\.json\)/.test(DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ execConfigTouched: ['package.json'] }) } }))));
+    const blocked = DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ status: 'handed_off' }), assessment: AS() } }));
+    t.ok('result, blocked: the main process wording is shown as received; chips say "changes applied" and "execution blocked"; the word verified appears nowhere', /Changes applied\. Tests did NOT run: execution blocked\./.test(blocked) && /changes applied<\/span>/.test(blocked) && /execution blocked<\/span>/.test(blocked) && !/verified/i.test(blocked.replace(/<[^>]*>/g, ' ')));
+    const variants = [['partially_applied', 'Changes only PARTIALLY applied. Not tested.', 'partially applied'], ['not_applied', 'Not applied yet. Nothing has been changed in the project.', 'not applied'], ['changed_since_approval', 'The files differ from what was approved. Not tested.', 'files differ from the approval']];
+    t.ok('result, other states: partially applied / not applied / differs are each worded by the main process and never read as success', variants.every(([app, label, chipText]) => { const h = DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ status: 'handed_off' }), assessment: AS({ application: app, label, labelCode: app, tests: { state: 'not_tested', reason: 'nothing to test', commands: [] } }) } })); return h.includes(label) && h.includes(chipText + '</span>') && !/db-st-ok">changes applied/.test(h) && !/verified/i.test(h.replace(/<[^>]*>/g, ' ')); }));
+    const failedHtml = DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ status: 'handed_off' }), assessment: AS({ tests: { state: 'failed', reason: 'at least one approved command exited with a non-zero code', commands: [] }, labelCode: 'tests_failed', label: 'Changes applied. Tests FAILED.' }) } }));
+    t.ok('result, tests failed: shown as failed, in the failure style', /Tests FAILED/.test(failedHtml) && /db-st-bad">tests failed/.test(failedHtml));
+    const ver = DB.screenHtml(Object.assign({}, base, { hand: { view: HV({ status: 'handed_off' }), assessment: AS({ verified: true, labelCode: 'verified', label: 'Verified: the approved changes are applied exactly and the approved tests passed in a verified isolation.', tests: { state: 'passed', reason: 'ok', commands: [] } }) } }));
+    t.ok('"Verified" appears only when the main process says verified:true, and then with its full condition; the page never composes it', /Verified: the approved changes are applied exactly and the approved tests passed in a verified isolation\./.test(ver) && !/Verified:/.test(blocked) && !/Verified:/.test(failedHtml));
+
+    // the glue: it asks, the main process decides; the native agent (not this page) does the applying
+    const hb = (calls, en) => Object.assign(dbBridge(calls, en), {
+      status: async () => ({ ok: true, enabled: true, phase: 'p', handoffEnabled: true }),
+      setHandoffEnabled: async (v) => { calls.push(['setHandoffEnabled', v]); return { ok: true, enabled: v }; },
+      handoffPrepare: async (r) => { calls.push(['handoffPrepare', r]); return HV(); },
+      handoffApprove: async (r) => { calls.push(['handoffApprove', r]); return { ok: true, decided: 'granted', status: 'approved' }; },
+      handoff: async (r) => { calls.push(['handoff', r]); return HV({ status: 'approved' }); },
+      handoffTake: async (r) => { calls.push(['handoffTake', r]); return { ok: true, handoffId: r.handoffId, changes: [{ target: 'src/new.js', op: 'create', content: 'APPROVED CONTENT', sha256: 'cccccccccccccccc' }, { target: 'src/a.js', op: 'replace', content: 'REPLACED', sha256: 'dddddddddddddddd' }] }; },
+      handoffAssess: async (r) => { calls.push(['handoffAssess', r]); return AS(); },
+      handoffCancel: async (r) => { calls.push(['handoffCancel', r]); return { ok: true, handoffId: r.handoffId, status: 'cancelled' }; } });
+    const pg = fakePage('dualBrain', hb, true); await tick();
+    const reviewed = []; const props = new Map(); const FSfiles = { 'src/a.js': 'OLD A' };
+    pg.win.Engine = { FS: { isFile: (p) => Object.prototype.hasOwnProperty.call(FSfiles, p), read: (p) => FSfiles[p] } };
+    pg.win.CSChat = { _x: { toolbox: () => ({ proposals: props }), normPath: (p) => String(p).replace(/^\//, '') }, reviewAll: () => reviewed.push('review') };
+    pg.click('data-db', ['open', 'drun_0123456789abcdef']); await tick(80); pg.click('data-db', ['artifact', 'dart_0123456789abcdef']); await tick(80);
+    pg.click('data-db', ['hprepare']); await tick(80); pg.click('data-db', ['happrove', 'dhand_0123456789abcdef']); await tick(80); pg.click('data-db', ['htake', 'dhand_0123456789abcdef']); await tick(100);
+    const sent = (n) => pg.calls.filter((c) => c[0] === n);
+    t.ok('prepare sends the artifact id and NOTHING else (no commands from the page, no path); approve sends only the hand-off id and "granted"; take sends only the hand-off id', JSON.stringify(sent('handoffPrepare')[0][1]) === '{"artifactId":"dart_0123456789abcdef"}' && JSON.stringify(sent('handoffApprove')[0][1]) === '{"handoffId":"dhand_0123456789abcdef","decision":"granted"}' && JSON.stringify(sent('handoffTake')[0][1]) === '{"handoffId":"dhand_0123456789abcdef"}');
+    t.ok('the approved content reaches the native agent ONLY as its own Edit-mode proposals (path, before, after, isNew), with the exact approved text, and its existing review is opened; nothing is applied by this page', props.size === 2 && props.get('src/new.js').after === 'APPROVED CONTENT' && props.get('src/new.js').isNew === true && props.get('src/new.js').before === '' && props.get('src/a.js').after === 'REPLACED' && props.get('src/a.js').before === 'OLD A' && props.get('src/a.js').isNew === false && reviewed.length === 1);
+    pg.click('data-db', ['hassess', 'dhand_0123456789abcdef']); await tick(80);
+    t.ok('"Check what was applied" asks the main process, which reads the disk; the page shows its words', sent('handoffAssess').length === 1 && /Tests did NOT run: execution blocked/.test(pg.win.renderDualBrain()));
+    pg.click('data-db', ['hcancel', 'dhand_0123456789abcdef']); await tick(80);
+    t.ok('cancel asks the main process and the page forgets the hand-off', sent('handoffCancel').length === 1 && /Hand-off cancelled/.test(pg.win.renderDualBrain()) && !/data-db="htake"/.test(pg.win.renderDualBrain()));
+    const noAgent = fakePage('dualBrain', hb, true); await tick();
+    noAgent.click('data-db', ['open', 'drun_0123456789abcdef']); await tick(80); noAgent.click('data-db', ['artifact', 'dart_0123456789abcdef']); await tick(80); noAgent.click('data-db', ['htake', 'dhand_0123456789abcdef']); await tick(100);
+    t.ok('without the native agent in the window nothing is handed over and the page says so (it does not fall back to writing anything itself)', /native coding agent is not available in this window, so nothing was handed over/.test(noAgent.win.renderDualBrain()));
+    const src = read('dist/app.dualbrain.js') + read('dist/dualbrain/view.js');
+    t.ok('the page code has no way to write, run or fetch anything: it never touches the file, process, workspace or network bridges', !/desktop\.(fs|proc|ws|workspace|net|terminal|git)\b/.test(src) && !/\b(fetch|XMLHttpRequest|WebSocket)\s*\(/.test(src) && !/FS\.(write|remove|rename|mkdir)/.test(src));
+    t.ok('the page never builds a result word itself: labels come from the main process (the only label maps are for the changes/tests chips, which mirror its codes)', !/labelCode\s*=/.test(src) && !/verified\s*:\s*true/.test(src));
   }
 
   /* ================= Learning view ================= */

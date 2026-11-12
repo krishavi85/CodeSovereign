@@ -27,7 +27,7 @@ const B = 'window.desktop.dualBrain';
 (async () => {
   const a = await launch({ CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS: '4000' });
   const methods = await a.ev('Object.keys(' + B + ').sort()');
-  check('the bridge has exactly 14 methods (13 plus the read-only proposal check), none that spawns, writes, downloads or takes a path / verdict', Array.isArray(methods) && methods.length === 14 && !methods.some((m) => /spawn|exec|write|download|path|verdict|apply/i.test(m)), methods);
+  check('the bridge has exactly 22 methods (13, the read-only proposal check, and 8 opt-in hand-off methods), none that spawns, writes, downloads or takes a path / verdict', Array.isArray(methods) && methods.length === 22 && !methods.some((m) => /spawn|exec|write|download|path|verdict|apply/i.test(m)), methods);
   check('default: OFF, and every operation except status/setEnabled refuses', (await a.ev(B + '.status().then(r => r.enabled)')) === false && (await a.ev(B + '.runs().then(r => r.code)')) === 'DUAL_BRAIN_DISABLED' && (await a.ev(B + '.createRun({title:"x",goal:"y"}).then(r => r.code)')) === 'DUAL_BRAIN_DISABLED');
   await a.ev(B + '.setEnabled(true)');
   const st = await a.ev(B + '.status()');
@@ -71,5 +71,5 @@ const B = 'window.desktop.dualBrain';
   const wrap = { all: (sql, ...p) => d2.prepare(sql).all(...p).map((r) => Object.assign({}, r)), get: (sql, ...p) => d2.prepare(sql).get(...p) };
   const chain = require(path.join(__dirname, '..', '..', 'electron', 'lib', 'modelstudio', 'audit.js')).createAudit(wrap).verify();
   const actions = wrap.all('SELECT action FROM audit_events').map((r) => r.action); const mig = wrap.get('SELECT MAX(version) v FROM schema_migrations').v; d2.close();
-  check('migration 9 applied; the audit chain verifies and holds the run, the lease and the verification', mig === 9 && chain.ok && ['dual.run.create', 'dual.run.verified', 'compute.lease.acquired', 'compute.lease.released', 'approval.declined'].every((x) => actions.includes(x)), { checked: chain.checked });
+  check('migration 10 (the hand-off table) applied; the audit chain verifies and holds the run, the lease and the verification', mig === 10 && chain.ok && ['dual.run.create', 'dual.run.verified', 'compute.lease.acquired', 'compute.lease.released', 'approval.declined'].every((x) => actions.includes(x)), { checked: chain.checked });
 })().catch((e) => { out.error = String(e && e.stack || e); console.log('ERROR', out.error); }).finally(() => { out.pass = out.checks.every((c) => c.pass) && !out.error; fs.writeFileSync(outFile, JSON.stringify(out, null, 1)); setTimeout(() => process.exit(0), 500); });

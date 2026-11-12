@@ -41,10 +41,10 @@
    "detail": null
   },
   {
-   "name": "seeded 5 quarantined documents into a profile at migration 9",
+   "name": "seeded 5 quarantined documents into a profile at migration 10",
    "pass": true,
    "detail": {
-    "migration": 9
+    "migration": 10
    }
   },
   {
@@ -102,7 +102,7 @@
    "detail": {
     "ok": true,
     "status": "published",
-    "snapshotId": "snap_ebc5d3d76cf4ac66",
+    "snapshotId": "snap_148e85ca65775574",
     "version": 1,
     "documents": 1,
     "chunks": 3,
@@ -114,13 +114,13 @@
    "pass": true,
    "detail": {
     "schema_version": 1,
-    "document_id": "doc_96a2f617243093ef5052b74d",
-    "source_id": "lsrc_3950cd48f5594f82",
+    "document_id": "doc_092cb896f540c33668d529b4",
+    "source_id": "lsrc_8c1891577e9f8b84",
     "topic": "software_engineering",
     "canonical_url": "https://docs.example-site.org/docs/zebra",
     "source_revision": "sha256:e171082973fc953f",
     "published_at": null,
-    "retrieved_at": "2026-11-12T21:07:07.880Z",
+    "retrieved_at": "2026-11-12T22:00:23.485Z",
     "content_sha256": "e171082973fc953f3a8f5269faac2cfeb5e1294fe891a0f316b3587762b926eb",
     "license": {
      "identifier": "CC-BY-4.0",
@@ -133,7 +133,7 @@
     },
     "validation": {
      "status": "INDEXED",
-     "reviewed_at": "2026-11-12T21:07:12.503Z"
+     "reviewed_at": "2026-11-12T22:00:28.116Z"
     }
    }
   },
