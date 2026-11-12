@@ -34,7 +34,7 @@
    "name": "resources: 4 GiB floor, the two mock models (plus registered, never-downloaded Ollama entries), three fixed capability policies without apply/command/network",
    "pass": true,
    "detail": {
-    "freeMemoryMb": 9736,
+    "freeMemoryMb": 15306,
     "floorMb": 4096,
     "activeLease": null,
     "models": [
@@ -166,7 +166,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "runId": "drun_362fabc39c97a7bf",
+    "runId": "drun_d79d2eb87baed931",
     "status": "awaiting_approval"
    }
   },
@@ -176,13 +176,13 @@
    "detail": null
   },
   {
-   "name": "the approval dialog, left untouched, ends in a denial by timeout: the run stays awaiting approval",
-   "pass": false,
+   "name": "with no valid human approval the approval dialog is declined (timeout when left alone, no_checkbox if Approve is pressed unticked) and the run stays awaiting approval",
+   "pass": true,
    "detail": {
     "ok": true,
     "decided": "declined",
     "status": "awaiting_approval",
-    "outcome": "no_checkbox"
+    "outcome": "timeout"
    }
   },
   {
@@ -243,5 +243,5 @@
    }
   }
  ],
- "pass": false
+ "pass": true
 }
