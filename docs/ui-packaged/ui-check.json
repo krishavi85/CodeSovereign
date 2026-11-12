@@ -149,14 +149,19 @@
    "detail": null
   },
   {
-   "name": "the run is driven to VERIFIED and the page shows the independent verifier's checks",
+   "name": "the run is driven to \"structural check passed\" and the page shows the independent checker's checks",
    "pass": true,
    "detail": null
   },
   {
-   "name": "conversation shows You / Brain A / Brain B / Verifier entries and the lease events",
+   "name": "conversation shows You / Brain A / Brain B / Structural checker entries and the lease events",
    "pass": true,
    "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Br"
+  },
+  {
+   "name": "C4: the screen never calls anything \"verified\", says what the check is and is not, and says nothing was executed",
+   "pass": true,
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only"
   },
   {
    "name": "artifacts are listed with hashes and the proposal can be viewed (display only, no path)",

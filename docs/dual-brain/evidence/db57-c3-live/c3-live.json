@@ -1,5 +1,5 @@
 {
- "startedAt": "2026-11-12T20:08:52.201Z",
+ "startedAt": "2026-11-12T21:07:49.141Z",
  "checks": [
   {
    "name": "two runs were created and wait for approval",
@@ -7,12 +7,12 @@
    "detail": [
     {
      "ok": true,
-     "runId": "drun_e24455a1d68f2e5b",
+     "runId": "drun_4f89f99796c4d905",
      "status": "awaiting_approval"
     },
     {
      "ok": true,
-     "runId": "drun_eb6e9eafd832d4aa",
+     "runId": "drun_a75b486b912ef1e8",
      "status": "awaiting_approval"
     }
    ]
@@ -39,7 +39,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "artifactId": "dart_28585f603d46d852",
+    "artifactId": "dart_b31b8392425b4347",
     "workspaceOpen": true,
     "clean": false,
     "verdicts": [
@@ -57,7 +57,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "artifactId": "dart_af9d5e24b0e7be4c",
+    "artifactId": "dart_4b79249e576426f0",
     "workspaceOpen": true,
     "clean": true,
     "verdicts": [
@@ -83,7 +83,7 @@
   {
    "name": "screen: the verifier checks of a verified run read pass (regression guard: they once all read fail because the page read the wrong field)",
    "pass": true,
-   "detail": "Independent verification\nindependent-verifier-1\nverified\n2026-11-12 20:09:03\npass parses\npass contract\npass paths_safe\npass size_bounds\npass no_secrets\npass no_embedded_instructions\npass acceptance:li"
+   "detail": "Independent structural check\n\nThe structural check looks at the shape of the patch: it parses, matches the contract, uses safe file names, stays within size limits, contains no secrets or embedded ins"
   },
   {
    "name": "screen: the clean proposal shows \"pass the application's own workspace guard\"",
@@ -101,7 +101,7 @@
  ],
  "checkLink": {
   "ok": true,
-  "artifactId": "dart_28585f603d46d852",
+  "artifactId": "dart_b31b8392425b4347",
   "workspaceOpen": true,
   "clean": false,
   "verdicts": [
@@ -115,7 +115,7 @@
  },
  "checkClean": {
   "ok": true,
-  "artifactId": "dart_af9d5e24b0e7be4c",
+  "artifactId": "dart_4b79249e576426f0",
   "workspaceOpen": true,
   "clean": true,
   "verdicts": [
@@ -128,5 +128,5 @@
   ]
  },
  "pass": true,
- "endedAt": "2026-11-12T20:09:18.604Z"
+ "endedAt": "2026-11-12T21:08:16.034Z"
 }

@@ -115,3 +115,6 @@ Condition **C2 is closed for the native coding agent**: its model requests (`ai:
 
 ## Update (DB-5.7)
 Condition **C3 is closed**: patch proposals can now be re-validated against the open project by the application's own workspace guard (read-only preflight, new `checkProposal` bridge method, button on the Dual-Brain screen); verified with 33 + 5 tests and live with a real junction (see `DB57_WORKSPACE_GUARD_REPORT.md`). A DB-4 display bug was also fixed (verifier checks read "fail" on a verified run). Remaining: C4-C9 and the SovereignMind/SovereignClaw boundary. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.
+
+## Update (DB-5.8)
+Condition **C4 is closed for the Dual-Brain screen and API**: the verifier is presented as an independent *structural* check ("structural check passed", never "verified"), with its scope, a standing "nothing was executed" notice, and `verification_scope`/`tests_run` fields from the main process (see `DB58_VERIFIER_LABELLING_REPORT.md`). Remaining: C5-C9, Phase 1 itself, and the SovereignMind/SovereignClaw boundary. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.

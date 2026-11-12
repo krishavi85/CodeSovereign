@@ -307,7 +307,7 @@ function createDualBrain(deps) {
   }
 
   /* ---------- reading ---------- */
-  const runView = (r) => ({ run_id: r.run_id, title: r.title, status: r.status, brain_a_model: r.brain_a_model, brain_b_model: r.brain_b_model, repair_limit: r.repair_limit, repairs_used: r.repairs_used, failure_code: r.failure_code, failure_detail: r.failure_detail, created_at: r.created_at, ended_at: r.ended_at });
+  const runView = (r) => ({ run_id: r.run_id, title: r.title, status: r.status, brain_a_model: r.brain_a_model, brain_b_model: r.brain_b_model, repair_limit: r.repair_limit, repairs_used: r.repairs_used, failure_code: r.failure_code, failure_detail: r.failure_detail, created_at: r.created_at, ended_at: r.ended_at, verification_scope: 'structural', tests_run: false });
   const listRuns = () => ({ runs: need().db.all('SELECT * FROM dual_runs ORDER BY created_at DESC LIMIT 100').map(runView) });
   function getRun(runId) {
     const c = need(); const r = c.db.get('SELECT * FROM dual_runs WHERE run_id = ?', runId); if (!r) throw err('NO_SUCH_RUN', 'unknown run');

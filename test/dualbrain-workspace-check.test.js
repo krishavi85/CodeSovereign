@@ -74,6 +74,7 @@ module.exports = async function (t) {
     await D.approveRun(r.runId, 'granted'); D.startRun(r.runId); await D.internal.awaitRun(r.runId);
     const run = D.run(r.runId).run; const patch = run.artifacts.filter((a) => a.kind === 'patch_proposal').pop(); const plan = run.artifacts.find((a) => a.kind === 'plan');
     const c1 = D.checkProposal(patch.artifact_id);
+    t.ok('DB-5.8 (C4): the main process itself labels what "verified" means, for every consumer: the run state `verified` carries verification_scope "structural" and tests_run false, in the run and in the run list', D.run(r.runId).run.verification_scope === 'structural' && D.run(r.runId).run.tests_run === false && D.runs().runs.every((x) => x.verification_scope === 'structural' && x.tests_run === false));
     t.ok('a stored proposal is checked against the open project through the controller (mock run, real workspace): clean', run.status === 'verified' && c1.workspaceOpen && c1.clean === true && c1.verdicts.length >= 1 && c1.verdicts.every((f) => f.status === 'ok'));
     fs.writeFileSync(path.join(ws, 'src', 'hello-c3.txt'), 'already here');
     const c2 = D.checkProposal(patch.artifact_id);

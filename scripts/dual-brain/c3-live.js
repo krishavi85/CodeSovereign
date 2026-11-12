@@ -67,7 +67,7 @@ const snapshotTree = (d) => { const o = []; (function w(p) { for (const e of fs.
   const t1 = await a.ev(text);
   check('screen: the Dual-Brain proposal box shows "Workspace guard (preflight)", the refusal with its reason, and that a pass is not a permission', /Workspace guard \(preflight\)/.test(t1) && /refused/.test(t1) && /through a symlink or junction/.test(t1) && /A pass is not a permission/.test(t1), t1.slice(t1.indexOf('Proposal (display only)'), t1.indexOf('Proposal (display only)') + 400));
   await a.ev('(()=>{let e=document.getElementById("dbDetail");while(e){if(e.scrollHeight>e.clientHeight+20){e.scrollTop=e.scrollHeight}e=e.parentElement}return true})()'); await sleep(500);
-  const ver = t1.slice(t1.indexOf('Independent verification'), t1.indexOf('Tasks'));
+  const ver = t1.slice(t1.indexOf('Independent structural check'), t1.indexOf('Tasks'));
   check('screen: the verifier checks of a verified run read pass (regression guard: they once all read fail because the page read the wrong field)', /\bpass\b/.test(ver) && !/\bfail\b/.test(ver), ver.slice(0, 200));
   await a.tall(); await sleep(800); await a.shot('c3-link-refused');
   await a.ev('(()=>{const b=document.querySelector("[data-db=open][data-id=\\"' + r2.runId + '\\"]");if(b)b.click();return !!b})()'); await sleep(1200);

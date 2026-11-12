@@ -8,9 +8,15 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
-  var BANNER = 'Dual-Brain: Brain A plans and reviews, Brain B proposes patches, an independent verifier decides. Everything is a PROPOSAL: nothing is written to any project. ' +
+  var BANNER = 'Dual-Brain: Brain A plans and reviews, Brain B proposes patches, an independent STRUCTURAL checker looks at each patch (it does not run any code or any test). Everything is a PROPOSAL: nothing is written to any project. ' +
     'Models are never downloaded here, and a model is loaded only when a run you approved needs it and the memory check passes. These are application-level controls, not operating-system isolation.';
 
+  /* C4: what the checker is, said once and used everywhere. The app's check is structural; the run state called 'verified' in the database means ONLY this. */
+  var STATUS_LABEL = { verified: 'structural check passed' };
+  var SCOPE = 'The structural check looks at the shape of the patch: it parses, matches the contract, uses safe file names, stays within size limits, contains no secrets or embedded instructions, and contains the text the goal asked for. It does NOT run the code, build it or run any test.';
+  var NOT_RUN = 'Nothing was executed. This proposal has not been run, built or tested: treat it as a draft, apply it only through your project\'s normal review, and run its own tests.';
+  // events and details come from the main process in database vocabulary (run.verified, status: verified): shown in the honest vocabulary too
+  function lab(x) { return String(x == null ? '' : x).replace(/\bverified\b/g, 'structural check passed'); }
   var ACTIVE = ['planning', 'executing', 'repairing', 'verifying', 'running'];
   function isActive(s) { return ACTIVE.indexOf(s) >= 0; }
 
@@ -74,8 +80,8 @@
   }
 
   function chip(status) {
-    var cls = status === 'verified' || status === 'completed' ? 'db-st-ok' : status === 'failed' || status === 'cancelled' ? 'db-st-bad' : status === 'blocked' || status === 'awaiting_approval' ? 'db-st-warn' : isActive(status) ? 'db-st-running' : '';
-    return '<span class="db-state ' + cls + '">' + esc(String(status || '').replace(/_/g, ' ')) + '</span>';
+    var cls = status === 'verified' ? 'db-st-info' : status === 'completed' ? 'db-st-ok' : status === 'failed' || status === 'cancelled' ? 'db-st-bad' : status === 'blocked' || status === 'awaiting_approval' ? 'db-st-warn' : isActive(status) ? 'db-st-running' : '';
+    return '<span class="db-state ' + cls + '">' + esc(STATUS_LABEL[status] || String(status || '').replace(/_/g, ' ')) + '</span>';
   }
 
   function runRow(r, sel) {
@@ -88,16 +94,16 @@
     var parts = [];
     Object.keys(d).slice(0, 6).forEach(function (k) {
       var v = d[k]; if (v == null || typeof v === 'object') return;
-      parts.push(k + ': ' + String(v).slice(0, 80));
+      parts.push(k + ': ' + lab(String(v).slice(0, 80)));
     });
     return parts.join(' · ');
   }
   function actorCls(a) { return a === 'brain_a' ? 'db-a' : a === 'brain_b' ? 'db-b' : a === 'verifier' ? 'db-v' : a === 'user' ? 'db-u' : 'db-o'; }
-  function actorName(a) { return a === 'brain_a' ? 'Brain A' : a === 'brain_b' ? 'Brain B' : a === 'verifier' ? 'Verifier' : a === 'user' ? 'You' : 'Orchestrator'; }
+  function actorName(a) { return a === 'brain_a' ? 'Brain A' : a === 'brain_b' ? 'Brain B' : a === 'verifier' ? 'Structural checker' : a === 'user' ? 'You' : 'Orchestrator'; }
 
   function verifierHtml(run) {
     var vs = run.verifications || [];
-    if (!vs.length) return '<p class="db-muted">No verification yet. A run becomes <b>verified</b> only when the independent verifier passes the latest patch.</p>';
+    if (!vs.length) return '<p class="db-muted">No structural check yet. A run reaches "structural check passed" only when the independent checker passes the latest patch; that never means the code was run or tested.</p>';
     return vs.map(function (v) {
       var checks = (v.checks || []).map(function (c) { var good = c.ok === true || (c.ok === undefined && c.pass === true); return '<li><span class="db-state ' + (good ? 'db-st-ok' : 'db-st-bad') + '">' + (good ? 'pass' : 'fail') + '</span> ' + esc(c.name || c.check || '') + (c.detail && !good ? ' <span class="db-muted">' + esc(String(c.detail).slice(0, 160)) + '</span>' : '') + '</li>'; }).join('');
       return '<div class="db-vbox"><div class="db-row"><b>' + esc(v.verifier) + '</b> ' + chip(v.verdict === 'pass' ? 'verified' : 'failed') + ' <span class="db-muted">' + esc(String(v.decided_at || '').slice(0, 19).replace('T', ' ')) + '</span></div><ul class="db-list">' + checks + '</ul></div>';
@@ -111,7 +117,7 @@
     var rows = (c.verdicts || []).map(function (f) { return '<tr><td>' + esc(f.target) + '</td><td><span class="db-state ' + (f.status === 'ok' ? 'db-st-ok' : 'db-st-bad') + '">' + (f.status === 'ok' ? 'passes' : 'refused') + '</span></td><td class="db-muted">' + esc(f.reason) + '</td></tr>'; }).join('');
     var bad = (c.verdicts || []).filter(function (f) { return f.status !== 'ok'; }).length;
     return '<div class="db-h">Workspace guard (preflight)</div><div class="db-' + (c.clean ? 'note' : 'warn') + '" role="status">' + (c.clean ? 'All ' + esc((c.verdicts || []).length) + ' file(s) pass the application\'s own workspace guard.' : esc(bad) + ' of ' + esc((c.verdicts || []).length) + ' file(s) are refused; this proposal cannot be applied as it is.') +
-      ' A pass is not a permission: the guard checks again at write time, and the verifier\'s verdict above is a structural check, not a test run.</div><table class="db-table"><tbody>' + rows + '</tbody></table>';
+      ' A pass is not a permission: the guard checks again at write time, and the structural check above is not a test run.</div><table class="db-table"><tbody>' + rows + '</tbody></table>';
   }
   function detailHtml(st) {
     var d = st.detail; if (!d) return '<div class="db-box"><div class="db-h">Run</div><p class="db-muted">Select a run to see its conversation, patch and verification.</p></div>';
@@ -120,7 +126,7 @@
     var chat = '<div class="db-chat" id="dbChat"><div class="db-msg db-u"><div class="db-who">You</div>' + esc(d.goal) + '</div>' +
       ev.map(function (e) {
         var s = summarize(e.detail);
-        return '<div class="db-msg ' + actorCls(e.actor) + '"><div class="db-who">' + esc(actorName(e.actor)) + ' <span class="db-muted">' + esc(e.kind) + ' · ' + esc(String(e.ts || '').slice(11, 19)) + '</span></div>' + (s ? '<div class="db-muted">' + esc(s) + '</div>' : '') + '</div>';
+        return '<div class="db-msg ' + actorCls(e.actor) + '"><div class="db-who">' + esc(actorName(e.actor)) + ' <span class="db-muted">' + esc(lab(e.kind)) + ' · ' + esc(String(e.ts || '').slice(11, 19)) + '</span></div>' + (s ? '<div class="db-muted">' + esc(s) + '</div>' : '') + '</div>';
       }).join('') + '</div>';
     var arts = (d.artifacts || []).map(function (a) { return '<tr><td>' + esc(a.kind) + '</td><td>' + esc(a.producer) + '</td><td>' + esc(a.bytes) + ' B</td><td><code>' + esc(String(a.sha256 || '').slice(0, 12)) + '</code></td><td><button class="cs-btn" data-db="artifact" data-id="' + esc(a.artifact_id) + '">View</button></td></tr>'; }).join('');
     var tasks = (d.tasks || []).map(function (t) { return '<li>' + esc(t.owner) + ' · ' + esc(t.kind) + ' ' + chip(t.status) + '</li>'; }).join('');
@@ -134,9 +140,9 @@
       (isPatch && st.artifactId ? '<div class="db-row"><button class="cs-btn" data-db="check" data-id="' + esc(st.artifactId) + '"' + (st.busy ? ' disabled' : '') + '>Check against the open project</button><span class="db-muted">Read-only: nothing is written to the project.</span></div>' : '') +
       checkHtml(st.check) + '</div>' : '';
     return '<div class="db-box" id="dbDetail"><div class="db-row"><div class="db-h">' + esc(d.title) + '</div>' + chip(d.status) + '<span class="db-muted">Brain A ' + esc(d.brain_a_model) + ' · Brain B ' + esc(d.brain_b_model) + '</span></div>' +
-      recovery + '<div class="db-row">' + buttons + '</div>' +
+      recovery + (d.status === 'verified' ? '<div class="db-warn" role="note">' + esc(NOT_RUN) + '</div>' : '') + '<div class="db-row">' + buttons + '</div>' +
       '<div class="db-cols"><div><div class="db-h">Conversation and events</div>' + chat + '</div>' +
-      '<div><div class="db-h">Independent verification</div>' + verifierHtml(d) +
+      '<div><div class="db-h">Independent structural check</div><p class="db-muted">' + esc(SCOPE) + '</p>' + verifierHtml(d) +
       '<div class="db-h">Tasks</div><ul class="db-list">' + (tasks || '<li class="db-muted">none yet</li>') + '</ul>' +
       '<div class="db-h">Artifacts</div>' + (arts ? '<table class="db-table"><tbody>' + arts + '</tbody></table>' : '<p class="db-muted">none yet</p>') + '</div></div>' + art + '</div>';
   }
@@ -154,7 +160,7 @@
       '<div class="db-box"><div class="db-h">Runs (history)</div>' + table + '</div>' + detailHtml(st) + '</div>';
   }
 
-  var api = { checkHtml: checkHtml, esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
+  var api = { lab: lab, STATUS_LABEL: STATUS_LABEL, SCOPE: SCOPE, NOT_RUN: NOT_RUN, checkHtml: checkHtml, esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CSDualBrainView = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

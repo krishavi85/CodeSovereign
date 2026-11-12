@@ -135,10 +135,11 @@ const goto = (a, screen) => a.ev('(()=>{const b=document.querySelector("#rail bu
   await a.ev(click('[data-db=open]'));
   check('the approved run shows a Start button', await waitFor(a, '!!document.querySelector("[data-db=start]")'));
   await a.ev(click('[data-db=start]'));
-  check('the run is driven to VERIFIED and the page shows the independent verifier\'s checks', await waitFor(a, text + '.includes("independent-verifier-1") && /verified/i.test(' + text + ')', 40000));
+  check('the run is driven to "structural check passed" and the page shows the independent checker\'s checks', await waitFor(a, text + '.includes("independent-verifier-1") && /structural check passed/i.test(' + text + ')', 40000));
   await sleep(1200);
   const t3 = await a.ev(text);
-  check('conversation shows You / Brain A / Brain B / Verifier entries and the lease events', /You/.test(t3) && /Brain A/.test(t3) && /Brain B/.test(t3) && /Verifier/.test(t3) && /lease\.acquired/.test(t3), t3.slice(0, 200));
+  check('conversation shows You / Brain A / Brain B / Structural checker entries and the lease events', /You/.test(t3) && /Brain A/.test(t3) && /Brain B/.test(t3) && /Structural checker/.test(t3) && /lease\.acquired/.test(t3), t3.slice(0, 200));
+  check('C4: the screen never calls anything "verified", says what the check is and is not, and says nothing was executed', !/\bverified\b/i.test(t3) && /does NOT run the code, build it or run any test/.test(t3) && /Nothing was executed/.test(t3), t3.slice(0, 120));
   check('artifacts are listed with hashes and the proposal can be viewed (display only, no path)', await (async () => { await a.ev(click('[data-db=artifact]')); return waitFor(a, text + '.includes("Proposal (display only)")'); })() && !/[A-Za-z]:\\\\|"path"|"files"/.test(await a.ev(text)));
   await a.ev('(()=>{const e=document.getElementById("dbDetail");if(e)e.scrollIntoView({block:"start"});return true})()'); await sleep(400);
   await a.shot('06-dualbrain-run-verified');
