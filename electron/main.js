@@ -518,7 +518,8 @@ function registerIpc() {
           netHostsOk.add(host);
         }
       }
-      return ok(await net.fetchUrl(o));
+      const lr = await nativeLease.run({ url: o.url, method: o.method }, async () => ok(await net.fetchUrl(o)));   // a local model runtime is leased like ai:request
+      return lr;
     } catch (e) { return fail(e); }
   });
 
@@ -646,6 +647,14 @@ function registerIpc() {
   });
   require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);
   app.on('before-quit', () => { try { dualBrain.internal.abandon(); } catch (_) { /* nothing running */ } });
+  /* ---- the native agent and the shared compute lease (DB-5.6): every model request of the native agent passes through the two handlers below; one that INFERS on a
+     local model runtime takes the same exclusive lease as Dual-Brain generations and training jobs while it runs (exclusivity only: no memory admission, nothing
+     is unloaded). Active only while Dual-Brain or Model Studio is on; no new IPC. ---- */
+  const nativeLease = require('./lib/modelstudio/native-lease').createNativeLease({
+    enabled: () => store.get('dualBrainEnabled') === true || store.get('modelStudioEnabled') === true,
+    getLeases: (() => { let cache = null; return () => { const b = modelStudio.internal.ensure(); if (!cache || cache.db !== b.db) cache = { db: b.db, leases: require('./lib/modelstudio/compute-lease').createLeases({ db: b.db, audit: b.audit }) }; return cache.leases; }; })(),
+    waitMs: 60000
+  });
   require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }
@@ -1034,15 +1043,16 @@ function registerIpc() {
     const id = String(o.streamId || '');
     if (!id || typeof o.url !== 'string') return fail('streamId and url required');
     if (aiStreams.has(id)) return fail('streamId already in use');
-    let abortFn = null;
+    let abortFn = null; let stoppedEarly = false;
     const relay = streamRelay.create(event.sender, 'ai:stream-chunk', id, () => { if (abortFn) abortFn(); });
+    aiStreams.set(id, () => { stoppedEarly = true; if (abortFn) abortFn(); });          // Stop also works while the request waits for the compute lease
     try {
-      const r = await aihost.request({
+      const r = await nativeLease.run({ url: o.url, method: o.method }, () => aihost.request({
         url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs,
         partialOnTimeout: true,
         onData: (data) => { relay.push(data); },
-        onAbort: (fn) => { abortFn = fn; aiStreams.set(id, fn); if (relay.dead) fn(); }
-      });
+        onAbort: (fn) => { abortFn = fn; aiStreams.set(id, fn); if (relay.dead || stoppedEarly) fn(); }
+      }), { cancelled: () => relay.dead || stoppedEarly });
       return r;
     } catch (e) { return fail(e); }
     finally { relay.done(); aiStreams.delete(id); }
@@ -1057,7 +1067,7 @@ function registerIpc() {
     try {
       const o = opts || {};
       if (typeof o.url !== 'string') return fail('url required');
-      const r = await aihost.request({ url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs, partialOnTimeout: !!o.partialOnTimeout });
+      const r = await nativeLease.run({ url: o.url, method: o.method }, () => aihost.request({ url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs, partialOnTimeout: !!o.partialOnTimeout }));
       return r;
     } catch (e) { return fail(e); }
   });

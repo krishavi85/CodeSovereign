@@ -1,0 +1,96 @@
+{
+ "startedAt": "2026-11-12T19:42:52.344Z",
+ "checks": [
+  {
+   "name": "flags OFF: a native request to the real model server works, untouched by the lease",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "status": 200,
+    "len": 1142
+   }
+  },
+  {
+   "name": "flags OFF: no registry was created by the request (the lease machinery is not even started)",
+   "pass": true,
+   "detail": {
+    "registryExists": false
+   }
+  },
+  {
+   "name": "Dual-Brain ON, idle: the lease is free",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "while the native request is in flight the shared compute lease is HELD by the native agent (inference, owner native-agent)",
+   "pass": true,
+   "detail": {
+    "kind": "inference",
+    "owner": "native-agent",
+    "model": null
+   }
+  },
+  {
+   "name": "the request itself completed normally",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "status": 200
+   }
+  },
+  {
+   "name": "afterwards the lease is free again",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the streaming route leases it too",
+   "pass": true,
+   "detail": {
+    "kind": "inference",
+    "owner": "native-agent",
+    "model": null
+   }
+  },
+  {
+   "name": "...and releases it when the stream ends",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the generic net.fetch to a local model runtime is leased as well",
+   "pass": true,
+   "detail": {
+    "kind": "inference",
+    "owner": "native-agent",
+    "model": null
+   }
+  },
+  {
+   "name": "...and released",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "a listing/probe request (GET /api/tags) takes no lease",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "leaseDuring": {
+  "kind": "inference",
+  "owner": "native-agent",
+  "model": null
+ },
+ "freeDuringMb": 12186,
+ "nativeResult": {
+  "ok": true,
+  "status": 200
+ },
+ "loadedAfter": [
+  "qwen2.5:7b-instruct"
+ ],
+ "endedAt": "2026-11-12T19:43:24.841Z",
+ "pass": true
+}

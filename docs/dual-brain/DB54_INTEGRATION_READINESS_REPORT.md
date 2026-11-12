@@ -109,3 +109,6 @@ Single machine, small tasks, fixed sampling, one human-free harness (the run app
 
 ## Update (DB-5.5)
 Condition **C1 is closed for Dual-Brain's own generations**: an in-flight memory watchdog now aborts a generation, unloads the model and blocks the run when free memory stays below the floor for two samples; verified with tests and live with a real model (see `DB55_WATCHDOG_REPORT.md`). C2-C9 remain open; the recommendation is unchanged (CONDITIONAL PASS) and the release gate stays BLOCKED.
+
+## Update (DB-5.6)
+Condition **C2 is closed for the native coding agent**: its model requests (`ai:request`, `ai:stream` and the generic `net:fetch`) now take the shared compute lease while they infer on a local runtime; verified with 21 tests and live in the real app (see `DB56_NATIVE_LEASE_REPORT.md`). SovereignMind and SovereignClaw still reach the model server directly and are not covered. Remaining: C3-C9. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.
