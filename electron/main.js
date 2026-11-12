@@ -642,7 +642,7 @@ function registerIpc() {
   /* ---- Dual-Brain mode, DB-1 (experimental, OFF by default): orchestrator control plane with deterministic MOCK brains. No model is run, nothing is written to
      any project; shares Model Studio's registry, approvals and compute lease. Registered through the sender guard like every other channel. ---- */
   const dualBrain = require('./lib/dual-brain').create({
-    modelStudio, ollama: require('./lib/dual-brain/ollama').createOllama(), leaseWaitMs: 30000,
+    modelStudio, ollama: require('./lib/dual-brain/ollama').createOllama(), leaseWaitMs: 30000, workspace,
     flag: { get: () => store.get('dualBrainEnabled') === true, set: (on) => store.set('dualBrainEnabled', on === true) }
   });
   require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);

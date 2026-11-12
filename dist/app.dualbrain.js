@@ -87,7 +87,13 @@
   }
   function showArtifact(id) {
     var a = api(); if (!a) return;
-    a.artifact({ artifactId: id }).then(function (r) { st.artifact = r && r.ok ? r.artifact : null; if (!r || !r.ok) st.error = fail(r); }).then(repaint, repaint);
+    st.artifactId = id; st.check = null;
+    a.artifact({ artifactId: id }).then(function (r) { st.artifact = r && r.ok ? r.artifact.content : null; if (!r || !r.ok) st.error = fail(r); }).then(repaint, repaint);
+  }
+  function checkArtifact(id) {
+    var a = api(); if (!a || st.busy) return;
+    st.busy = true; st.error = ''; repaint();
+    a.checkProposal({ artifactId: id }).then(function (r) { st.busy = false; if (!r || !r.ok) { st.error = fail(r); return; } st.check = r; }).then(repaint, function () { st.busy = false; st.error = 'The check failed.'; repaint(); });
   }
 
   // while the workspace is open the real state is re-read: every second while a run is active, every third second otherwise (memory and the lease change by themselves)
@@ -111,6 +117,7 @@
     else if (k === 'approve' || k === 'start' || k === 'cancel') act(k, id);
     else if (k === 'probe') probe();
     else if (k === 'artifact') showArtifact(id);
+    else if (k === 'check') checkArtifact(id);
   });
   document.addEventListener('change', function (ev) { var el = ev.target; if (el && el.getAttribute && el.getAttribute('data-db') === 'toggle') toggle(!!el.checked); });
 

@@ -1,12 +1,13 @@
 {
  "checks": [
   {
-   "name": "the bridge has exactly 13 methods, none that spawns, writes, downloads or takes a path / verdict",
+   "name": "the bridge has exactly 14 methods (13 plus the read-only proposal check), none that spawns, writes, downloads or takes a path / verdict",
    "pass": true,
    "detail": [
     "approveRun",
     "artifact",
     "cancelRun",
+    "checkProposal",
     "createRun",
     "events",
     "models",
@@ -33,7 +34,7 @@
    "name": "resources: 4 GiB floor, the two mock models (plus registered, never-downloaded Ollama entries), three fixed capability policies without apply/command/network",
    "pass": true,
    "detail": {
-    "freeMemoryMb": 15720,
+    "freeMemoryMb": 9736,
     "floorMb": 4096,
     "activeLease": null,
     "models": [
@@ -165,7 +166,7 @@
    "pass": true,
    "detail": {
     "ok": true,
-    "runId": "drun_9dbc88af397cbd05",
+    "runId": "drun_362fabc39c97a7bf",
     "status": "awaiting_approval"
    }
   },
@@ -176,12 +177,12 @@
   },
   {
    "name": "the approval dialog, left untouched, ends in a denial by timeout: the run stays awaiting approval",
-   "pass": true,
+   "pass": false,
    "detail": {
     "ok": true,
     "decided": "declined",
     "status": "awaiting_approval",
-    "outcome": "timeout"
+    "outcome": "no_checkbox"
    }
   },
   {
@@ -242,5 +243,5 @@
    }
   }
  ],
- "pass": true
+ "pass": false
 }

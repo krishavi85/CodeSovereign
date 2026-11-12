@@ -27,7 +27,7 @@ const B = 'window.desktop.dualBrain';
 (async () => {
   const a = await launch({ CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS: '4000' });
   const methods = await a.ev('Object.keys(' + B + ').sort()');
-  check('the bridge has exactly 13 methods, none that spawns, writes, downloads or takes a path / verdict', Array.isArray(methods) && methods.length === 13 && !methods.some((m) => /spawn|exec|write|download|path|verdict|apply/i.test(m)), methods);
+  check('the bridge has exactly 14 methods (13 plus the read-only proposal check), none that spawns, writes, downloads or takes a path / verdict', Array.isArray(methods) && methods.length === 14 && !methods.some((m) => /spawn|exec|write|download|path|verdict|apply/i.test(m)), methods);
   check('default: OFF, and every operation except status/setEnabled refuses', (await a.ev(B + '.status().then(r => r.enabled)')) === false && (await a.ev(B + '.runs().then(r => r.code)')) === 'DUAL_BRAIN_DISABLED' && (await a.ev(B + '.createRun({title:"x",goal:"y"}).then(r => r.code)')) === 'DUAL_BRAIN_DISABLED');
   await a.ev(B + '.setEnabled(true)');
   const st = await a.ev(B + '.status()');

@@ -112,3 +112,6 @@ Condition **C1 is closed for Dual-Brain's own generations**: an in-flight memory
 
 ## Update (DB-5.6)
 Condition **C2 is closed for the native coding agent**: its model requests (`ai:request`, `ai:stream` and the generic `net:fetch`) now take the shared compute lease while they infer on a local runtime; verified with 21 tests and live in the real app (see `DB56_NATIVE_LEASE_REPORT.md`). SovereignMind and SovereignClaw still reach the model server directly and are not covered. Remaining: C3-C9. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.
+
+## Update (DB-5.7)
+Condition **C3 is closed**: patch proposals can now be re-validated against the open project by the application's own workspace guard (read-only preflight, new `checkProposal` bridge method, button on the Dual-Brain screen); verified with 33 + 5 tests and live with a real junction (see `DB57_WORKSPACE_GUARD_REPORT.md`). A DB-4 display bug was also fixed (verifier checks read "fail" on a verified run). Remaining: C4-C9 and the SovereignMind/SovereignClaw boundary. Recommendation unchanged (CONDITIONAL PASS); release gate BLOCKED.

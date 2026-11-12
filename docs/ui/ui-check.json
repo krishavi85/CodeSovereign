@@ -44,7 +44,7 @@
   {
    "name": "free memory is a real number and the floor is shown",
    "pass": true,
-   "detail": "Dual-Brain workspace\nexperimental\nDB-2: control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Brain A plans and reviews, Brain B proposes patches, an "
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Brain A plans and reviews, Brain B propose"
   },
   {
    "name": "all four Ollama models and both mock brains are listed, gpt-oss:20b shows its memory verdict",
@@ -116,7 +116,7 @@
   {
    "name": "a hostile source name is either refused with a message or shown as inert text; no script runs",
    "pass": true,
-   "detail": "Learning Center\nexperimental\nSALE-2: collection + provenance validation (quarantine, claims, versioned snapshots); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searcha"
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become "
   },
   {
    "name": "proposing a source lists it as \"proposed\" (nothing is fetched, no network)",
@@ -156,7 +156,7 @@
   {
    "name": "conversation shows You / Brain A / Brain B / Verifier entries and the lease events",
    "pass": true,
-   "detail": "Dual-Brain workspace\nexperimental\nDB-2: control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Brain A plans an"
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Br"
   },
   {
    "name": "artifacts are listed with hashes and the proposal can be viewed (display only, no path)",
@@ -166,7 +166,7 @@
   {
    "name": "Validate runs the fixed rules and reports counts (2 accepted + 2 disputed pages, 1 rejected hidden directive, 1 held for review)",
    "pass": true,
-   "detail": "Learning Center\nexperimental\nSALE-2: collection + provenance validation (quarantine, claims, versioned snapshots); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no authority ove"
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no author"
   },
   {
    "name": "Documents and review: the visible-directive page is in the review queue; the hidden-directive page is REJECTED",
@@ -186,7 +186,7 @@
   {
    "name": "Claims and conflicts: both Widget release dates are shown as disputed, \"sources disagree; not settled\"",
    "pass": true,
-   "detail": "Learning Center\nexperimental\nSALE-2: collection + provenance validation (quarantine, claims, versioned snapshots); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no authority ove"
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no author"
   },
   {
    "name": "Publish asks for explicit confirmation first",

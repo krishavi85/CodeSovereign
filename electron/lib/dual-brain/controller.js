@@ -327,6 +327,15 @@ function createDualBrain(deps) {
     return { artifact: { artifact_id: row.artifact_id, kind: row.kind, producer: row.producer, sha256: row.sha256, bytes: row.bytes, content: displayable(parse(buf.toString('utf8'), null)) } };
   }
   // the page never sees a field called path/file: proposed workspace-relative names are shown as `target` (display only; nothing is written)
+  /* DB-5.7 (C3): judge a stored patch proposal against the OPEN project with the application's own workspace guard. Read-only; names and fixed reason codes only. */
+  function checkProposal(artifactId) {
+    const c = need(); const row = c.db.get('SELECT * FROM dual_artifacts WHERE artifact_id = ?', artifactId); if (!row) throw err('NO_SUCH_ARTIFACT', 'unknown artifact');
+    if (row.kind !== 'patch_proposal') throw err('NOT_A_PATCH', 'only a patch proposal can be checked against a project');
+    const art = getArtifact(artifactId).artifact; const changes = art.content && Array.isArray(art.content.changes) ? art.content.changes : [];
+    const r = require('./workspace-check').checkProposal(changes, deps.workspace || null);
+    c.audit.append('user', 'dual.proposal.check', 'artifact', artifactId, { workspaceOpen: r.workspaceOpen, ok: r.ok, files: r.files.length, rejected: r.files.filter((f) => f.status !== 'ok').map((f) => f.code) });
+    return { artifactId, workspaceOpen: r.workspaceOpen, clean: r.ok, verdicts: r.files };       // not named `files`: the response leak guard rejects path-like key names      // `clean`, not `ok`: `ok` is the envelope's own field
+  }
   const displayable = (o) => (o && Array.isArray(o.files) ? (({ files, ...rest }) => Object.assign(rest, { changes: files.map((f) => ({ target: f.path, op: f.op, content: f.content })) }))(o) : o);
   // read-only look at the local model server: which registered models are installed, and what is loaded right now. It never downloads or loads anything.
   async function probe() {
@@ -359,7 +368,7 @@ function createDualBrain(deps) {
   const createRunWithParams = (req) => { const r = createRun(req); event(r.runId, 'user', 'run.params', { acceptance: (req.acceptance || []).map((a) => ({ name: a.path, mustContain: a.mustContain })) }); return r; };
 
   return {
-    enabled, status, setEnabled, createRun: createRunWithParams, approveRun, startRun, cancelRun, probe, models, runs: listRuns, run: getRun, events: (req) => getEvents(req.runId, req.after, req.limit), artifact: getArtifact, resources,
+    enabled, status, setEnabled, createRun: createRunWithParams, approveRun, startRun, cancelRun, probe, models, runs: listRuns, run: getRun, events: (req) => getEvents(req.runId, req.after, req.limit), artifact: getArtifact, checkProposal, resources,
     internal: { ensure, awaitRun: (id) => (active && active.runId === id ? active.promise : Promise.resolve(null)), active: () => (active ? active.runId : null), abandon: () => { if (active) { active.cancel.value = true; active.cancel.ac.abort(); } } }
   };
 }

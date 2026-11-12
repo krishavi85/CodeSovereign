@@ -99,11 +99,20 @@
     var vs = run.verifications || [];
     if (!vs.length) return '<p class="db-muted">No verification yet. A run becomes <b>verified</b> only when the independent verifier passes the latest patch.</p>';
     return vs.map(function (v) {
-      var checks = (v.checks || []).map(function (c) { return '<li><span class="db-state ' + (c.pass ? 'db-st-ok' : 'db-st-bad') + '">' + (c.pass ? 'pass' : 'fail') + '</span> ' + esc(c.name || c.check || '') + (c.detail ? ' <span class="db-muted">' + esc(String(c.detail).slice(0, 160)) + '</span>' : '') + '</li>'; }).join('');
+      var checks = (v.checks || []).map(function (c) { var good = c.ok === true || (c.ok === undefined && c.pass === true); return '<li><span class="db-state ' + (good ? 'db-st-ok' : 'db-st-bad') + '">' + (good ? 'pass' : 'fail') + '</span> ' + esc(c.name || c.check || '') + (c.detail && !good ? ' <span class="db-muted">' + esc(String(c.detail).slice(0, 160)) + '</span>' : '') + '</li>'; }).join('');
       return '<div class="db-vbox"><div class="db-row"><b>' + esc(v.verifier) + '</b> ' + chip(v.verdict === 'pass' ? 'verified' : 'failed') + ' <span class="db-muted">' + esc(String(v.decided_at || '').slice(0, 19).replace('T', ' ')) + '</span></div><ul class="db-list">' + checks + '</ul></div>';
     }).join('');
   }
 
+  /* the workspace-guard preflight of a patch proposal (DB-5.7): names and fixed reasons only */
+  function checkHtml(c) {
+    if (!c) return '';
+    if (!c.workspaceOpen) return '<div class="db-warn" role="status"><b>No project is open.</b> Open a project first; nothing can be checked against the disk without one.</div>';
+    var rows = (c.verdicts || []).map(function (f) { return '<tr><td>' + esc(f.target) + '</td><td><span class="db-state ' + (f.status === 'ok' ? 'db-st-ok' : 'db-st-bad') + '">' + (f.status === 'ok' ? 'passes' : 'refused') + '</span></td><td class="db-muted">' + esc(f.reason) + '</td></tr>'; }).join('');
+    var bad = (c.verdicts || []).filter(function (f) { return f.status !== 'ok'; }).length;
+    return '<div class="db-h">Workspace guard (preflight)</div><div class="db-' + (c.clean ? 'note' : 'warn') + '" role="status">' + (c.clean ? 'All ' + esc((c.verdicts || []).length) + ' file(s) pass the application\'s own workspace guard.' : esc(bad) + ' of ' + esc((c.verdicts || []).length) + ' file(s) are refused; this proposal cannot be applied as it is.') +
+      ' A pass is not a permission: the guard checks again at write time, and the verifier\'s verdict above is a structural check, not a test run.</div><table class="db-table"><tbody>' + rows + '</tbody></table>';
+  }
   function detailHtml(st) {
     var d = st.detail; if (!d) return '<div class="db-box"><div class="db-h">Run</div><p class="db-muted">Select a run to see its conversation, patch and verification.</p></div>';
     var ev = st.events || [];
@@ -120,7 +129,10 @@
     if (d.status === 'awaiting_approval') buttons += '<button class="cs-btn cs-btn-primary" data-db="approve" data-id="' + esc(d.run_id) + '">Review and approve…</button>';
     if (d.status === 'approved' || d.status === 'blocked') buttons += '<button class="cs-btn cs-btn-primary" data-db="start" data-id="' + esc(d.run_id) + '">Start</button>';
     if (live || d.status === 'awaiting_approval' || d.status === 'approved' || d.status === 'blocked') buttons += '<button class="cs-btn" data-db="cancel" data-id="' + esc(d.run_id) + '">Cancel</button>';
-    var art = st.artifact ? '<div class="db-box"><div class="db-h">Proposal (display only)</div><pre class="db-pre">' + esc(typeof st.artifact === 'string' ? st.artifact : JSON.stringify(st.artifact, null, 2)).slice(0, 6000) + '</pre></div>' : '';
+    var isPatch = st.artifact && typeof st.artifact === 'object' && Array.isArray(st.artifact.changes);
+    var art = st.artifact ? '<div class="db-box"><div class="db-h">Proposal (display only)</div><pre class="db-pre">' + esc(typeof st.artifact === 'string' ? st.artifact : JSON.stringify(st.artifact, null, 2)).slice(0, 6000) + '</pre>' +
+      (isPatch && st.artifactId ? '<div class="db-row"><button class="cs-btn" data-db="check" data-id="' + esc(st.artifactId) + '"' + (st.busy ? ' disabled' : '') + '>Check against the open project</button><span class="db-muted">Read-only: nothing is written to the project.</span></div>' : '') +
+      checkHtml(st.check) + '</div>' : '';
     return '<div class="db-box" id="dbDetail"><div class="db-row"><div class="db-h">' + esc(d.title) + '</div>' + chip(d.status) + '<span class="db-muted">Brain A ' + esc(d.brain_a_model) + ' · Brain B ' + esc(d.brain_b_model) + '</span></div>' +
       recovery + '<div class="db-row">' + buttons + '</div>' +
       '<div class="db-cols"><div><div class="db-h">Conversation and events</div>' + chat + '</div>' +
@@ -142,7 +154,7 @@
       '<div class="db-box"><div class="db-h">Runs (history)</div>' + table + '</div>' + detailHtml(st) + '</div>';
   }
 
-  var api = { esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
+  var api = { checkHtml: checkHtml, esc: esc, BANNER: BANNER, need: need, admission: admission, chip: chip, isActive: isActive, summarize: summarize, resourcesHtml: resourcesHtml, detailHtml: detailHtml, verifierHtml: verifierHtml, settingsCardHtml: settingsCardHtml, screenHtml: screenHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CSDualBrainView = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
