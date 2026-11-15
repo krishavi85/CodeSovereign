@@ -91,7 +91,10 @@ function diagnose(opts) {
   items.push(item('system-image', false, !!(sdk && isDir(path.join(sdk, 'system-images', MATRIX.platform, 'google_apis', 'x86_64'))), 'SYSTEM_IMAGE_MISSING', null, 'system-images;' + MATRIX.platform + ';google_apis;x86_64', 'Only needed to run the app (A4); not installed.'));
 
   const missing = items.filter((i) => i.required && !i.ok);
-  return { matrix: MATRIX, root, ready: missing.length === 0, blocker: missing.length ? missing[0].code : null, blockers: missing.map((m) => m.code), items };
+  const result = { matrix: MATRIX, root, ready: missing.length === 0, blocker: missing.length ? missing[0].code : null, blockers: missing.map((m) => m.code), items };
+  // the folders the build stage runs from: NOT enumerable, so JSON/IPC copies of the report never carry them
+  Object.defineProperty(result, 'paths', { enumerable: false, value: Object.freeze({ jdkHome: jdkHome || null, sdk: sdk || null, gradleDir: gradleInstalled ? gradleDir : null }) });
+  return result;
 }
 
 module.exports = { diagnose, MATRIX, ownedRoot, fixedRoot, jdkMajorOf };

@@ -49,7 +49,8 @@ function androidSdk() {
     process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT,
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk'),
     process.env.HOME && path.join(process.env.HOME, 'Android', 'Sdk'),
-    process.env.HOME && path.join(process.env.HOME, 'Library', 'Android', 'sdk')
+    process.env.HOME && path.join(process.env.HOME, 'Library', 'Android', 'sdk'),
+    path.join(require('./android-doctor').fixedRoot(), 'sdk')                  // the folder CodeSovereign itself provisions (A2)
   ].filter(Boolean);
   for (const c of cands) { try { if (fs.existsSync(path.join(c, 'platform-tools'))) return c; } catch (_) {} }
   return null;
@@ -455,68 +456,25 @@ async function androidRun(opts) {
       need: 'Android Studio / commandline-tools + a JDK. https://developer.android.com/studio', evidenceFile: 'mobile-evidence.json' };
   }
 
-  // locate a Gradle: project wrapper -> gradle on PATH -> a cached wrapper distribution
-  function findGradle() {
-    const winExe = process.platform === 'win32';
-    const wrap = path.join(r, winExe ? 'gradlew.bat' : 'gradlew');
-    if (fs.existsSync(wrap)) return { cmd: winExe ? 'gradlew.bat' : './gradlew', wrapper: true };
-    const onPath = which('gradle');
-    if (onPath) return { cmd: onPath, wrapper: false };
-    const home = process.env.GRADLE_USER_HOME || (process.env.HOME && path.join(process.env.HOME, '.gradle')) || (process.env.USERPROFILE && path.join(process.env.USERPROFILE, '.gradle'));
-    try {
-      const dists = path.join(home, 'wrapper', 'dists');
-      for (const d of fs.readdirSync(dists)) {
-        let hashes = [];
-        try { hashes = fs.readdirSync(path.join(dists, d)); } catch (_) { continue; }
-        for (const h of hashes) {
-          const bin = path.join(dists, d, h, d.replace(/-(bin|all)$/, ''), 'bin', winExe ? 'gradle.bat' : 'gradle');
-          if (fs.existsSync(bin)) return { cmd: bin, wrapper: false };
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-  const g = findGradle();
-  if (!g) {
-    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android', reason: 'GRADLE_UNAVAILABLE',
-      need: 'a Gradle install (Android Studio bundles one) or network access to fetch the wrapper distribution', evidenceFile: 'mobile-evidence.json' };
-  }
-  const gw = g.cmd;
-  const gwShell = process.platform === 'win32' && /\.(bat|cmd)$/i.test(gw);
+  // A3: the staged build (toolchain gate -> dependencyResolution -> build -> unitTests -> apkInspection). The doctor decides whether anything may start;
+  // Gradle is started directly with the fixed task/flag set, a minimal environment and NO local.properties written into the project.
+  const builder = require('./android-build').createBuilder();
+  const staged = await builder.run({ projectDir: r, offline: !!opts.offline, signal: opts.signal, onStage: opts.onStage });
+  evidence.stages = staged.stages; evidence.report = staged.report; evidence.label = staged.label; evidence.isolation = staged.isolation;
   const env = { ANDROID_HOME: p.sdk, ANDROID_SDK_ROOT: p.sdk, JAVA_HOME: process.env.JAVA_HOME || '' };
-  // sdk.dir so AGP finds the SDK without a checked-in local.properties
-  try { await fsp.writeFile(path.join(r, 'local.properties'), 'sdk.dir=' + p.sdk.replace(/\\/g, '\\\\') + '\n'); } catch (_) {}
-
-  // ---- 1. build ----
-  const build = await runIn(r, gw, ['assembleDebug', '--offline', '-q', '--console=plain'], { timeoutMs: 8 * 60 * 1000, shell: gwShell, env });
-  let buildOfflineFailed = build.code !== 0;
-  let build2 = null;
-  if (buildOfflineFailed) {
-    build2 = await runIn(r, gw, ['assembleDebug', '-q', '--console=plain'], { timeoutMs: 12 * 60 * 1000, shell: gwShell, env });
-  }
-  const buildOk = build.code === 0 || (build2 && build2.code === 0);
-  evidence.steps.push({ step: 'gradle-assembleDebug', ok: buildOk, offline: !buildOfflineFailed, tail: ((build2 || build).stdout + (build2 || build).stderr).slice(-1500) });
+  const buildOk = staged.status === 'passed';
+  evidence.steps.push({ step: 'staged-build', ok: buildOk, failedStage: staged.failedStage, reason: staged.reason });
   if (!buildOk) {
-    const tail = ((build2 || build).stdout + (build2 || build).stderr);
-    const netBlocked = /Could not (resolve|download|GET)|dl\.google\.com|repo\.maven|Network is unreachable|offline mode/i.test(tail);
     evidence.status = 'BLOCKED';
     await writeEvidence(r, 'mobile-evidence.json', evidence);
-    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android',
-      reason: netBlocked ? 'GRADLE_DEPENDENCIES_UNAVAILABLE' : 'ANDROID_BUILD_FAILED',
-      need: netBlocked ? 'network access for the first Gradle/AGP dependency download' : 'fix the build error (see mobile-evidence.json)',
-      evidence, evidenceFile: 'mobile-evidence.json' };
+    const reason = staged.failedStage === 'toolchain' ? (staged.reason || 'ANDROID_SDK_REQUIRED') : staged.reason;
+    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android', reason, failedStage: staged.failedStage, stages: staged.stages,
+      need: staged.note || 'see mobile-evidence.json', evidence, evidenceFile: 'mobile-evidence.json' };
   }
-  // locate the apk
-  let apk = null;
-  const apkDir = path.join(r, 'app', 'build', 'outputs', 'apk', 'debug');
-  try { const nm = (await fsp.readdir(apkDir)).find((n) => n.endsWith('.apk')); if (nm) apk = path.join(apkDir, nm); } catch (_) {}
-  if (!apk) {
-    // search
-    const found = spawnSync(process.platform === 'win32' ? 'where' : 'find', process.platform === 'win32' ? ['/r', r, '*.apk'] : [r, '-name', '*.apk'], { encoding: 'utf8', timeout: 15000 });
-    apk = (found.stdout || '').split(/\r?\n/).filter((l) => /app-debug\.apk$/.test(l))[0] || null;
-  }
-  evidence.apk = apk ? path.relative(r, apk) : null;
-  evidence.apkBytes = apk ? fs.statSync(apk).size : 0;
+  const apk = staged.apkPath || null;
+  evidence.apk = staged.report.apk ? staged.report.apk.rel : null;
+  evidence.apkBytes = staged.report.apk ? staged.report.apk.bytes : 0;
+  evidence.apkSha256 = staged.report.apk ? staged.report.apk.sha256 : null;
 
   if (!p.canRun) {
     evidence.status = 'BLOCKED';
