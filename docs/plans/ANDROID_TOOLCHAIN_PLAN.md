@@ -47,3 +47,20 @@ Download sizes and times; Google's download URLs and published checksums must be
 2. Do you have a physical Android phone to use over adb (recommended), or must the emulator be supported?
 3. Pin AGP 8.13 now (recommended) or go straight to AGP 9.x?
 4. Is "built and unit-tested, NOT isolated" an acceptable interim status, or should Android wait for the isolation plan?
+
+## 9. A0 spike results (2026-11-14, this laptop)
+Label: **built, NOT isolated.** Nothing here is "verified"; Gradle ran the project's build scripts with the user's own rights.
+
+**Result:** `assembleDebug` of the generator's WorkoutLog produced `app-debug.apk` (5,765,753 B, SHA-256 `E75945F7FB265B8791701424F3DC5BEF55B18E9B4CBA89FE5C280CF36B629DC7`). `aapt2 dump badging`: package `com.codesovereign.workoutlog`, versionCode 1, versionName 0.1.0, compileSdk/targetSdk 36, launchable activity `MainActivity`. Not installed on any device and not launched. **Unit tests: not run** (the generated project has no test sources, so `testDebugUnitTest` has nothing to execute).
+
+**Installed (CodeSovereign-owned, `%LOCALAPPDATA%\CodeSovereign\toolchains\android`, no PATH/registry/Windows setting changed):** Temurin JDK 17.0.21+9 (zip 191 MB), command-line tools 15859902 (156 MB), Gradle 8.13 (137 MB, SHA-256 matched the published value), SDK packages platform-tools 37.0.1, platforms;android-36, build-tools;35.0.0. Footprint after the build: SDK ~428 MB, Gradle cache ~1.34 GB. The user accepted the SDK licence for those three packages only.
+
+**What the plan got wrong / surprises (feed A1-A3):**
+1. The generator's project does not build as generated: AGP 8.2.0 + compileSdk 34 needed Platform 34 and Build-Tools 34, which AGP **silently tried to download during the build** (outside the approved packages; it failed on the network and the partial folders were removed). Fix in A1: pin AGP 8.13.x, compileSdk 36, buildToolsVersion 35.0.0, Kotlin 2.1.21, and set `android.builder.sdkDownload=false` so a build can never fetch SDK components on its own.
+2. `sdkmanager` works but warns that its SDK XML (v4) is newer than it understands, and it is being replaced by the new Android CLI; A2 should not depend on it long term. Piping `y` through PowerShell to the `.bat` did not reach the licence prompt (nothing was accepted by it); `cmd /c "type yes.txt | ..."` did, after the user's explicit acceptance.
+3. The generator emits Gradle wrapper properties but no wrapper jar or scripts, so a stock Gradle 8.13 had to be installed separately. A1 must either ship the wrapper (with `distributionSha256Sum`) or provision Gradle itself.
+4. `kotlinOptions {}` is deprecated (warning); repositories declared in `build.gradle.kts` conflict with the settings' preferred-repository mode (warnings).
+5. **Network is the dominant risk on this machine**: dl.google.com delivers ~0.4-0.6 MB/s here, Gradle's 30 s default timeouts failed on the AGP jars, and DNS lookups intermittently fail ("No such host is known"). It took 8 attempts (the first 7 failed on resolution, never on code) to complete the first build; Gradle's cache makes each retry cheaper. Needed in `GRADLE_USER_HOME/gradle.properties`: connection/socket timeouts of 180 s and 6 repository retries. A3 must treat dependency resolution as retryable and report "network unavailable" as its own state, not a build failure.
+6. The final successful build took 1 m 42 s on a warm cache (the first cold attempts spent 6-9 minutes before failing on timeouts).
+
+**Still open:** physical phone vs emulator (A4), AGP 8.13 vs 9.x (the spike used 8.13.2), and whether "built, NOT isolated" is acceptable as the interim status.
