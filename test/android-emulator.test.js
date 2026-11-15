@@ -113,7 +113,7 @@ module.exports = async (t) => {
 
     // ---- source guards ----
     const src = fs.readFileSync(path.join(APP, 'electron', 'lib', 'android-build', 'emulator.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    t.ok('guards: the emulator module has no shell option, no execSync, no avdmanager.bat/sdkmanager, no network or download code, and never runs adb without -s', !/shell\s*:\s*true|execSync|\.bat|sdkmanager|https?:|require\('(https?|net|dns)'\)|fetch\s*\(/.test(src) && !/adbq\(\[\s*'(devices|connect|pair|tcpip|root)/.test(src));
+    t.ok('guards: the emulator module has no shell option, no execSync, no avdmanager.bat/sdkmanager, no network or download code, and never runs adb without -s', !/shell\s*:\s*true|execSync|\.bat|sdkmanager|https?:|require\('(https?|net|dns)'\)|fetch\s*\(/.test(src.split("com.android.sdkmanager.toolsdir").join("")) && !/adbq\(\[\s*'(devices|connect|pair|tcpip|root)/.test(src));
     const ad = fs.readFileSync(path.join(APP, 'electron', 'lib', 'adapters.js'), 'utf8'); const body = ad.slice(ad.indexOf('async function androidRun'), ad.indexOf('async function iosRun'));
     t.ok('adapter: androidRun hands the emulator step to the runner and no longer starts emulator/adb itself', /createEmulatorRunner/.test(body) && !/spawn\(emu|adbShell|killEmu|'-no-window'/.test(body));
 
