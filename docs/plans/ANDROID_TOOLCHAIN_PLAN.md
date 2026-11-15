@@ -64,3 +64,10 @@ Label: **built, NOT isolated.** Nothing here is "verified"; Gradle ran the proje
 6. The final successful build took 1 m 42 s on a warm cache (the first cold attempts spent 6-9 minutes before failing on timeouts).
 
 **Still open:** physical phone vs emulator (A4), AGP 8.13 vs 9.x (the spike used 8.13.2), and whether "built, NOT isolated" is acceptable as the interim status.
+
+## 10. Decision: emulator, no phone (2026-11-15)
+The user has no Android phone, so A4 targets the **emulator**; a physical phone stays a later option.
+- **Acceleration:** firmware virtualization is on and a hypervisor is present (read-only probe). Whether the Windows Hypervisor Platform feature is enabled could not be read without elevation, and this project will not change Windows features on its own. The proof is the emulator's own `emulator -accel-check`, run only after the emulator package is installed. If acceleration is not available the result is BLOCKED (`NO_EMULATOR_ACCELERATION`) with the exact manual step for the user to decide; a software-only emulator is not used (too slow to be meaningful on a CPU-only laptop).
+- **Extra downloads (each needs its own approval, size and SHA-256 shown first):** `emulator` (~300-400 MB est.) and one system image, `system-images;android-36;google_apis;x86_64` (~1-1.5 GB est.; verify the exact id and size with `sdkmanager --list` at that time). A further SDK licence acceptance is the user's own and is not assumed from A0.
+- **A4 becomes:** create an AVD in a CodeSovereign-owned folder (`ANDROID_AVD_HOME`), cold boot headless-or-windowed with a boot timeout (`EMULATOR_BOOT_TIMEOUT`), `adb install` of the hash-checked APK onto that emulator only, launch, logcat crash scan, then shut the emulator down. Label stays "built and launched in an emulator, NOT isolated".
+- **Order unchanged:** A1 (doctor + generator fix) and A2 (approved provisioning) come first and need no emulator; the emulator is the last provisioning item.
