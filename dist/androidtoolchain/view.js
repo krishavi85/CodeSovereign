@@ -8,7 +8,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   var STAGES = [['toolchain', 'Toolchain check'], ['dependencyResolution', 'Dependencies'], ['build', 'Build'], ['unitTests', 'Unit tests'], ['apkInspection', 'APK check']];
-  var LABEL = 'A build here means: built and unit-tested on this computer with your user rights. It is NOT isolated and the app was not run on a device or emulator.';
+  var LABEL = 'A build here means: built and unit-tested on this computer with your user rights. It is NOT isolated. Running the app in the emulator is a separate step; it only shows that the app installs and starts.';
   var STATE = { present: 'installed', missing: 'not installed' };
   var NOTES = { declined: 'Not approved: nothing was changed.', blocked: 'Blocked.', busy: 'Another toolchain step is running.', installed: 'Installed and checked.', present: 'Already installed.', removed: 'Removed.', adopted: 'Registered.', prepared: 'Licence text read. Nothing is accepted yet.', unsupported_host: 'This computer type is not supported by the pinned downloads.' };
 

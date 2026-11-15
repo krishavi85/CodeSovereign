@@ -37,7 +37,7 @@ module.exports = async (t) => {
   // ---- pure rendering ----
   const h = V.cardHtml({ plan: PLAN(), loaded: true });
   t.ok('card: lists the three items with size and host, and offers a download button only for the ones that are missing', /Temurin JDK/.test(h) && /dl\.google\.com/.test(h) && (h.match(/data-atc="install"/g) || []).length === 2 && !/data-atc="install" data-id="jdk"/.test(h));
-  t.ok('card: says what a build is (five stages) and that it is NOT isolated and not run on a device', /Toolchain check[\s\S]*Dependencies[\s\S]*Build[\s\S]*Unit tests[\s\S]*APK check/.test(h) && /NOT isolated/.test(h) && /not run on a device/.test(h));
+  t.ok('card: says what a build is (five stages) and that it is NOT isolated and only shows that the app installs and starts', /Toolchain check[\s\S]*Dependencies[\s\S]*Build[\s\S]*Unit tests[\s\S]*APK check/.test(h) && /NOT isolated/.test(h) && /only shows that the app installs and starts/.test(h));
   t.ok('card: licence not accepted is shown as such and "accepting is your own decision in a second native window"', /licence not accepted/.test(h) && /your own decision in a second native window/.test(h) && /never accepts it for you/.test(h));
   t.ok('card: no approve/accept control, no URL or checksum field, no path: the only controls are the six data-atc actions', !/data-atc="(approve|accept|yes|force)/.test(h) && !/<input|<textarea|<select/i.test(h) && !/https?:\/\//.test(h) && !/[A-Za-z]:\\|\\Users\\|AppData|LOCALAPPDATA/i.test(h) && !/a{64}|b{64}/.test(h)
     && (h.match(/data-atc="([a-z]+)"/g) || []).every((x) => /install|licence|packages|remove|adopt|refresh/.test(x)));
