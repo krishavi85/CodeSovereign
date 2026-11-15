@@ -205,6 +205,12 @@ contextBridge.exposeInMainWorld('desktop', {
     adopt: () => invoke('androidtoolchain:adopt', {})
   },
 
+  androidBuild: {
+    status: () => invoke('androidbuild:status', {}),
+    start: (emulator) => invoke('androidbuild:start', emulator === true ? { emulator: true } : {}),
+    cancel: () => invoke('androidbuild:cancel', {})
+  },
+
   modelStudio: {
     status: () => invoke('modelstudio:status', {}),
     setEnabled: (enabled) => invoke('modelstudio:setEnabled', { enabled: enabled === true }),

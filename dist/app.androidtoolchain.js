@@ -4,7 +4,7 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var st = { plan: null, loaded: false, busy: false, error: '', notice: '', licence: null };
+  var st = { build: null, plan: null, loaded: false, busy: false, error: '', notice: '', licence: null };
 
   function api() { return window.desktop && window.desktop.androidToolchain ? window.desktop.androidToolchain : null; }
   function view() { return window.CSAndroidToolchainView; }
@@ -13,8 +13,26 @@
 
   function refresh() {
     var a = api(); if (!a) return Promise.resolve();
-    return a.plan().then(function (r) { st.loaded = true; if (r && r.ok) { st.plan = r; st.error = ''; } else st.error = fail(r); }, function () { st.loaded = true; st.error = 'The toolchain state could not be read.'; });
+    return a.plan().then(function (r) { st.loaded = true; if (r && r.ok) { st.plan = r; st.error = ''; } else st.error = fail(r); }, function () { st.loaded = true; st.error = 'The toolchain state could not be read.'; }).then(pollBuild);
   }
+  function bapi() { return window.desktop && window.desktop.androidBuild ? window.desktop.androidBuild : null; }
+  function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) st.build = r; }, function () { /* keep */ }); }
+  function startBuild(withEmulator) {
+    var b = bapi(); if (!b || st.busy || (st.build && st.build.state === 'running')) return;
+    st.busy = true; st.error = ''; st.notice = ''; repaint();
+    b.start(withEmulator).then(function (r) {
+      st.busy = false;
+      if (!r || !r.ok) { st.error = fail(r); return; }
+      st.notice = r.status === 'started' ? 'Build started.' : view().say(r);
+      return pollBuild();
+    }).then(repaint, function () { st.busy = false; st.error = 'The build could not be started.'; repaint(); });
+  }
+  // while a build runs the card re-reads its status every 2 seconds (only while Settings is open)
+  setInterval(function () {
+    try { if (!window.S || S.screen !== 'settings' || !bapi() || !st.build || st.build.state !== 'running' || st.busy) return; } catch (_) { return; }
+    pollBuild().then(repaint);
+  }, 2000);
+
   function step(name, fn) {
     var a = api(); if (!a || st.busy) return;
     st.busy = true; st.error = ''; st.notice = ''; repaint();
@@ -37,6 +55,9 @@
     else if (k === 'packages') step('packages', function (a) { return a.packagesInstall(); });
     else if (k === 'remove') step('remove', function (a) { return a.remove(); });
     else if (k === 'adopt') step('adopt', function (a) { return a.adopt(); });
+    else if (k === 'build') startBuild(false);
+    else if (k === 'buildrun') startBuild(true);
+    else if (k === 'cancelbuild') { var b0 = bapi(); if (b0) b0.cancel().then(function () { return pollBuild(); }).then(repaint); }
     else if (k === 'refresh') { refresh().then(repaint); }
   });
 

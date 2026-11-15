@@ -656,6 +656,15 @@ function registerIpc() {
     audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'toolchain', null, detail); } catch (_) { /* the audit trail is best effort here; the ledger in the toolchain folder still records the install */ } }
   });
   require('./lib/android-provision').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidToolchain);
+  /* ---- Android build session (A7): a build of the OPEN project (and optionally the emulator run) started from the Settings card. Starting needs its own native approval
+     built here from the open project; the page sees a sanitized status only (no path). One run at a time; cancel needs no approval. ---- */
+  const androidBuild = require('./lib/android-build/session').createBuildSession({
+    getRoot: () => workspace.getRoot(),
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'androidbuild', null, detail); } catch (_) { /* best effort */ } }
+  });
+  require('./lib/android-build/session').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidBuild);
+  app.on('before-quit', () => { try { androidBuild.cancel(); } catch (_) { /* nothing running */ } });
   /* ---- the native agent and the shared compute lease (DB-5.6): every model request of the native agent passes through the two handlers below; one that INFERS on a
      local model runtime takes the same exclusive lease as Dual-Brain generations and training jobs while it runs (exclusivity only: no memory admission, nothing
      is unloaded). Active only while Dual-Brain or Model Studio is on; no new IPC. ---- */

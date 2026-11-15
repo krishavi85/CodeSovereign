@@ -22,6 +22,37 @@
       '<td>' + (have ? '' : '<button class="btn sm" data-atc="install" data-id="' + esc(it.id) + '"' + (busy ? ' disabled' : '') + '>Download and install...</button>') + '</td></tr>';
   }
 
+
+  var EMU = [['gate', 'Check'], ['accel', 'Acceleration'], ['avd', 'Create emulator'], ['boot', 'Boot'], ['install', 'Install APK'], ['launch', 'Launch'], ['observe', 'Watch for crash'], ['shutdown', 'Shut down']];
+  function listHtml(defs, items, cls) {
+    var by = {}; (items || []).forEach(function (s) { by[s.id] = s; });
+    return '<ol class="' + cls + '">' + defs.map(function (d) { var s = by[d[0]] || { status: 'pending' };
+      return '<li class="atc-st ' + esc(s.status) + '"><b>' + esc(d[1]) + '</b> <span class="atc-chip">' + esc(s.status) + '</span>' + (s.code ? ' <span class="atc-muted">' + esc(s.code) + '</span>' : '') + (s.ms != null ? ' <span class="atc-muted">' + esc(Math.round(s.ms / 1000)) + ' s</span>' : '') + (s.tests != null ? ' <span class="atc-muted">' + esc(s.tests) + ' tests</span>' : '') + '</li>'; }).join('') + '</ol>';
+  }
+  /* the build of the open project: two buttons (each ends in a native approval), the live stage lists and the sanitized result */
+  function buildBoxHtml(st, p, busy) {
+    var b = st && st.build; var running = !!(b && b.state === 'running'); var ready = !!(p && p.ready); var emuOk = !!(p && p.emulator && p.emulator.state === 'present');
+    var out = '<div class="atc-box"><b>Build the open project</b> <span class="atc-muted">runs the project\'s own Gradle scripts with your user rights; you approve each run in a native window first</span><br>' +
+      '<button class="btn sm" data-atc="build"' + (busy || running || !ready ? ' disabled' : '') + '>Build this project...</button> ' +
+      '<button class="btn sm" data-atc="buildrun"' + (busy || running || !ready || !emuOk ? ' disabled' : '') + '>Build and run in the emulator...</button> ' +
+      (running ? '<button class="btn sm" data-atc="cancelbuild">Cancel</button> ' : '') + (ready ? '' : '<span class="atc-muted">needs the toolchain above to be ready</span>');
+    if (b && b.state && b.state !== 'idle') {
+      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + ' - ' + (running ? 'running' : 'finished') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
+      if (b.emulatorRequested) out += listHtml(EMU, b.emulatorSteps, 'atc-stages');
+      var r = b.result;
+      if (r) out += '<div class="atc-note">' + esc(r.status === 'passed' ? 'Passed.' : r.status === 'blocked' ? 'Blocked.' : 'Did not pass.') + (r.reason ? ' ' + esc(r.reason) : '') + (r.failedStep ? ' (at ' + esc(r.failedStep) + ')' : '') + (r.note ? '<br><span class="atc-muted">' + esc(r.note) + '</span>' : '') + '</div>';
+      var s = b.summary || {}; var bits = [];
+      if (s.dependencies != null) bits.push(esc(s.dependencies) + ' dependencies resolved' + (s.repositories && s.repositories.length ? ' from ' + esc(s.repositories.join(', ')) : ''));
+      if (s.unitTests) bits.push(esc(s.unitTests.tests) + ' unit tests, ' + esc((s.unitTests.failures || 0) + (s.unitTests.errors || 0)) + ' failed');
+      if (s.apk) bits.push('APK ' + esc(Math.round(s.apk.bytes / 1024)) + ' KB, SHA-256 ' + esc(String(s.apk.sha256).slice(0, 16)) + '...');
+      if (s.emulator) bits.push('emulator: ' + esc(s.emulator.status) + (s.emulator.processAlive ? ', app alive' : '') + (s.emulator.crashed ? ', CRASHED' : ''));
+      if (bits.length) out += '<div class="atc-muted">' + bits.join(' &middot; ') + '</div>';
+      if (s.violations && s.violations.length) out += '<ul class="atc-viol">' + s.violations.map(function (v) { return '<li>' + esc(v.where || '') + ' ' + esc(v.code) + ' <span class="atc-muted">' + esc(v.detail) + '</span></li>'; }).join('') + '</ul>';
+      out += '<div class="atc-muted">' + esc(b.label || LABEL) + '</div>';
+    }
+    return out + '</div>';
+  }
+
   function cardHtml(st) {
     st = st || {}; var p = st.plan; var busy = !!st.busy;
     var head = '<div class="card" id="atcCard"><h3>Android toolchain <span class="atc-chip">pinned versions</span></h3>' +
@@ -44,6 +75,7 @@
     if (st.licence && st.licence.text) out += '<div class="atc-box"><b>Licence text</b> <span class="atc-muted">SHA-256 ' + esc(String(st.licence.sha256 || '').slice(0, 16)) + '... (the approval is tied to exactly this text)</span><pre class="atc-lic">' + esc(st.licence.text) + '</pre></div>';
     out += '<div class="atc-box"><b>Ready for a build:</b> ' + (p.ready ? '<span class="atc-chip ok">yes</span>' : '<span class="atc-chip no">no</span> <span class="atc-muted">' + esc((p.blockers || []).join(', ')) + '</span>') + '<br>' +
       '<span class="atc-muted">A build runs in five stages: ' + STAGES.map(function (s) { return esc(s[1]); }).join(' &rarr; ') + '. The first one stops everything when the toolchain is not complete.</span><br><span class="atc-muted">' + esc(LABEL) + '</span></div>' +
+      buildBoxHtml(st, p, busy) +
       '<div class="atc-row">' + (p.managed ? '' : '<button class="btn sm" data-atc="adopt"' + (busy ? ' disabled' : '') + '>Use the toolchain already there...</button> ') +
       '<button class="btn sm" data-atc="remove"' + (busy ? ' disabled' : '') + '>Remove toolchain...</button> <button class="btn sm" data-atc="refresh"' + (busy ? ' disabled' : '') + '>Refresh</button>' + (busy ? ' <span class="atc-muted">waiting...</span>' : '') + '</div>';
     if (st.notice) out += '<div class="atc-note" role="status">' + esc(st.notice) + '</div>';
@@ -58,7 +90,7 @@
       return '<li class="atc-st ' + esc(s.status) + '"><b>' + esc(d[1]) + '</b> <span class="atc-chip">' + esc(s.status) + '</span>' + (s.code ? ' <span class="atc-muted">' + esc(s.code) + '</span>' : '') + (s.tests != null ? ' <span class="atc-muted">' + esc(s.tests) + ' tests</span>' : '') + '</li>'; }).join('') + '</ol><p class="atc-muted">' + esc(LABEL) + '</p>';
   }
 
-  var api = { cardHtml: cardHtml, stagesHtml: stagesHtml, say: say, esc: esc, STAGES: STAGES, LABEL: LABEL };
+  var api = { buildBoxHtml: buildBoxHtml, cardHtml: cardHtml, stagesHtml: stagesHtml, say: say, esc: esc, STAGES: STAGES, LABEL: LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CSAndroidToolchainView = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

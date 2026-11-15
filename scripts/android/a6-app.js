@@ -37,6 +37,10 @@ const check = (name, pass, detail) => { out.checks.push({ name, pass: !!pass, de
     check('the toolchain is managed by CodeSovereign (ledger from the approved installs)', plan && plan.managed === true, out.plan);
     check('the plan the page receives carries no absolute path', !/[A-Za-z]:\\|AppData|\\Users\\/i.test(JSON.stringify(plan)));
     check('the guarded adopt is a no-op on a managed folder (no dialog, nothing changed)', (await ev(B + '.adopt().then(r => r.status)')) === 'present');
+    const BB = 'window.desktop.androidBuild';
+    check('A7: the build bridge has exactly status, start and cancel', JSON.stringify(await ev('Object.keys(' + BB + ').sort()')) === JSON.stringify(['cancel', 'start', 'status']));
+    check('A7: status is idle before any run and carries no path', (await ev(BB + '.status().then(r => JSON.stringify(r))')) === '{"ok":true,"status":"ok","state":"idle"}');
+    check('A7: with no project open the build is refused before any dialog (NO_PROJECT)', (await ev(BB + '.start(false).then(r => r.code)')) === 'NO_PROJECT');
     await ev("var b = document.querySelector('#railInner button[data-screen=settings]'); if (b) b.click(); else { window.S.screen = 'settings'; window.renderAll(); } 1"); await sleep(3000);
     const card = await ev("(document.getElementById('atcCard') || {}).innerText || ''"); out.cardText = String(card).slice(0, 1800);
     check('the Settings screen shows the "Android toolchain" card', /Android toolchain/.test(card), out.cardText.slice(0, 200));
@@ -44,7 +48,7 @@ const check = (name, pass, detail) => { out.checks.push({ name, pass: !!pass, de
     check('the card says ready: yes, names the five stages and the NOT-isolated label', /Ready for a build:\s*yes/i.test(card) && /Toolchain check/.test(card) && /NOT isolated/.test(card), out.cardText.slice(-500));
     check('the card shows no path', !/[A-Za-z]:\\|AppData/.test(card));
     const btns = await ev("Array.from(document.querySelectorAll('#atcCard [data-atc]')).map(b => b.getAttribute('data-atc') + (b.disabled ? ':disabled' : ''))"); out.buttons = btns;
-    check('the buttons that remain are only licence reading, remove, refresh (the install buttons are gone because everything is present)', Array.isArray(btns) && btns.every((b) => /^(licence|remove|refresh|packages)/.test(b)) && !btns.some((b) => /^install|^emulator/.test(b)), btns);
+    check('the buttons that remain are only licence reading, remove, refresh (the install buttons are gone because everything is present)', Array.isArray(btns) && btns.every((b) => /^(licence|remove|refresh|packages|build|buildrun)/.test(b)) && !btns.some((b) => /^install|^emulator/.test(b)), btns);
   } catch (e) { out.error = String(e && e.stack || e); console.log('ERROR', out.error); }
   finally { try { ws && ws.close(); } catch (_) { /* closing */ } spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' }); await sleep(1500); try { fs.rmSync(ud, { recursive: true, force: true }); } catch (_) { /* temp cleaner */ } }
   out.pass = out.checks.length > 0 && out.checks.every((c) => c.pass) && !out.error; fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, JSON.stringify(out, null, 1));
