@@ -30,6 +30,7 @@ const walkSize = (d) => {
   try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); try { n += e.isDirectory() ? walkSize(p) : fs.statSync(p).size; } catch (_) { /* gone */ } } } catch (_) { /* gone */ }
   return n;
 };
+const showLicence = (lp) => console.log(['', '----- licence text (SHA-256 ' + lp.sha256 + ') -----', lp.text, '----- end -----'].join(String.fromCharCode(10)));
 const save = () => { fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, JSON.stringify(out, null, 1)); };
 
 async function confirm(q) {
@@ -43,17 +44,26 @@ async function confirm(q) {
 (async () => {
   if (!flag('--run-only')) {
     const audit = []; const prov = createProvisioner({ root, confirm, audit: (a, d) => audit.push(a + ' ' + JSON.stringify(d)) });
-    const pl = prov.plan(); console.log('toolchain ready for builds:', pl.ready, pl.blockers.join() || '', '| emulator set:', pl.emulator && pl.emulator.state);
-    if (!pl.ready) { console.log('The build toolchain is not complete; finish A2 first.'); process.exit(2); }
+    let pl = prov.plan(); console.log('state:', pl.items.map((i) => i.id + '=' + i.state).join(' '), '| build packages:', pl.packages.state, '| licence accepted:', pl.licence.accepted, '| emulator set:', pl.emulator && pl.emulator.state);
+    out.phases.provision = { steps: [] }; const stepLog = (n, r) => { out.phases.provision.steps.push({ step: n, status: r.status, code: r.code || null, seconds: Math.round((Date.now() - tStep) / 1000) }); console.log('  ' + n + ':', r.status, r.code || '', r.note || ''); save(); };
+    let tStep = Date.now(); const stop = (n, r) => { console.log('stopped at ' + n + ': ' + r.status + ' ' + (r.code || '')); out.phases.install = { status: 'stopped', at: n }; save(); process.exit(1); };
+    for (const it of pl.items) { if (it.state === 'present') continue; tStep = Date.now(); const r = await prov.install(it.id); stepLog('install ' + it.id, r); if (r.status !== 'installed') stop(it.id, r); }
+    pl = prov.plan();
+    if (pl.packages.state !== 'present') {
+      tStep = Date.now(); const lp = await prov.licencePrepare('build'); console.log('licence:', lp.status);
+      if (lp.status === 'prepared') showLicence(lp);
+      else if (lp.status !== 'accepted') stop('licence', lp);
+      const r = await prov.packagesInstall('build'); stepLog('SDK packages', r); if (r.status !== 'installed' && r.status !== 'present') stop('packages', r);
+    }
+    pl = prov.plan();
     if (pl.emulator.state !== 'present') {
-      const lp = await prov.licencePrepare('emulator'); console.log('licence:', lp.status);
-      if (lp.status === 'prepared') console.log('\n----- licence text (SHA-256 ' + lp.sha256 + ') -----\n' + lp.text + '\n----- end -----');
-      else if (lp.status !== 'accepted') { console.log('cannot continue:', JSON.stringify(lp)); process.exit(2); }
-      const t0 = Date.now();
+      const lp = await prov.licencePrepare('emulator'); console.log('emulator licence:', lp.status);
+      if (lp.status === 'prepared') showLicence(lp);
+      else if (lp.status !== 'accepted') stop('licence', lp);
+      const t0 = Date.now(); tStep = t0;
       const hb = setInterval(() => console.log('  ... ' + Math.round((Date.now() - t0) / 60000) + ' min, SDK folder ' + Math.round(walkSize(path.join(root, 'sdk')) / 1048576) + ' MB'), 60000);
-      const r = await prov.packagesInstall('emulator'); clearInterval(hb);
+      const r = await prov.packagesInstall('emulator'); clearInterval(hb); stepLog('emulator set', r);
       out.phases.install = { status: r.status, code: r.code || null, seconds: Math.round((Date.now() - t0) / 1000), set: r.set || null, audit: audit.map((x) => x.split(' ')[0]) };
-      console.log('install result:', r.status, r.code || '', r.note || '');
       if (r.status !== 'installed' && r.status !== 'present') { save(); process.exit(1); }
     } else out.phases.install = { status: 'already_present' };
   }
