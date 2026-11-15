@@ -3,7 +3,7 @@
 /* A5: the first REAL emulator run, with a person at the keyboard. Run it yourself in a terminal; it asks YOU in that terminal. A script cannot approve for you.
  *   node scripts/android/a5-emulator.js <generated project folder> [--install-only] [--run-only] [--offline] [--boot-minutes N] [out.json]
  * Phase 1 (install): shows the exact approval text of the A4 provisioner for the emulator + system image (about 1.5 GB). You type APPROVE to allow the download.
- *   If the SDK licence is not yet accepted it prints the licence text and asks separately; only the exact words I ACCEPT accept it. Anything else, or 3 minutes of
+ *   If the SDK licence is not yet accepted it prints the licence text and asks separately; only the exact words I ACCEPT accept it. Anything else, or 30 minutes of
  *   silence, is a denial and changes nothing.
  * Phase 2 (run): builds a scratch COPY of the project with the five-stage builder, then runs the eight-step emulator runner and records real timings.
  * Nothing is installed outside %LOCALAPPDATA%\CodeSovereign\toolchains\android, no Windows setting is changed. Result label: built and launched in an emulator, NOT isolated. */
@@ -36,7 +36,7 @@ const save = () => { fs.mkdirSync(path.dirname(outFile), { recursive: true }); f
 async function confirm(q) {
   const licence = /^Accept/i.test(q.title); const word = licence ? 'I ACCEPT' : 'APPROVE';
   console.log('\n==================== ' + q.title + ' ====================\n' + q.message + '\n\n' + q.detail + '\n');
-  const a = await ask('Type exactly ' + word + ' to say yes (anything else is no): ', 180000);
+  const a = await ask('Type exactly ' + word + ' to say yes (anything else is no): ', 1800000);
   const granted = a === word; console.log(granted ? '-> approved by you' : '-> NOT approved; nothing will be changed');
   return { granted, evidence: { outcome: granted ? 'approved' : 'denied', dialogId: 'terminal-a5' } };
 }
