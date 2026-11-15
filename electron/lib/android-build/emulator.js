@@ -99,7 +99,7 @@ function createEmulatorRunner(opts) {
       // 3. the AVD, created in CodeSovereign's own folder through avdmanager's Java class (not avdmanager.bat)
       s = begin('avd'); fs.mkdirSync(path.join(rootDir, 'avd'), { recursive: true });
       const jar = path.join(tools, 'lib', 'avdmanager-classpath.jar');
-      const cr = await exec(java, ['-Dcom.android.sdklib.toolsdir=' + tools, '-Duser.home=' + path.join(rootDir, 'android-user'), '-classpath', jar, 'com.android.sdklib.tool.AvdManagerCli', '--sdk_root=' + sdk, 'create', 'avd', '-n', AVD_NAME, '-k', IMAGE, '-d', 'pixel_5', '--force'], { cwd: rootDir, env, timeoutMs: 120000, signal: req.signal, input: 'no\n' });
+      const cr = await exec(java, ['-Dcom.android.sdkmanager.toolsdir=' + tools, '-Duser.home=' + path.join(rootDir, 'android-user'), '-classpath', jar, 'com.android.sdklib.tool.AvdManagerCli', '--sdk_root=' + sdk, 'create', 'avd', '-n', AVD_NAME, '-k', IMAGE, '-d', 'pixel_5', '--force'], { cwd: rootDir, env, timeoutMs: 120000, signal: req.signal, input: 'no\n' });
       if (cr.code !== 0 || !fs.existsSync(path.join(rootDir, 'avd', AVD_NAME + '.ini'))) { end(s, 'failed', { code: 'AVD_CREATE_FAILED', tail: ((cr.stdout || '') + (cr.stderr || '')).slice(-400) }); return finish('failed', 'avd', 'AVD_CREATE_FAILED'); }
       end(s, 'passed');
 
