@@ -8,17 +8,19 @@
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const app = path.join(__dirname, '..', '..');
-const outFile = process.argv[2] || path.join(app, 'docs', 'plans', 'evidence', 'a6-app.json');
-const exe = path.join(app, 'node_modules', 'electron', 'dist', 'electron.exe');
+const exeArg = process.argv.find((a) => a.startsWith('--exe='));   // --exe=<path to CodeSovereign.exe>: run the PACKAGED app instead of Electron started from source
+const plain = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const outFile = plain[0] || path.join(app, 'docs', 'plans', 'evidence', 'a6-app.json');
+const exe = exeArg ? exeArg.slice(6) : path.join(app, 'node_modules', 'electron', 'dist', 'electron.exe');
 const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'a6-app-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const get = (u) => new Promise((res, rej) => http.get(u, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => res(b)); }).on('error', rej));
-const out = { when: new Date().toISOString(), what: 'CodeSovereign app started from source with Electron (not the packaged installer), throwaway profile, read-only', checks: [] };
+const out = { when: new Date().toISOString(), what: exeArg ? 'the PACKAGED CodeSovereign app (unpacked build output), throwaway profile, read-only' : 'CodeSovereign app started from source with Electron (not the packaged installer), throwaway profile, read-only', exe: exeArg ? path.basename(path.dirname(exe)) + '/' + path.basename(exe) : 'electron from source', checks: [] };
 const check = (name, pass, detail) => { out.checks.push({ name, pass: !!pass, detail: detail === undefined ? null : detail }); console.log((pass ? 'PASS ' : 'FAIL ') + name + (!pass && detail !== undefined ? '  ' + JSON.stringify(detail).slice(0, 300) : '')); };
 
 (async () => {
   const port = 9733;
-  const child = spawn(exe, [app, '--remote-debugging-port=' + port, '--user-data-dir=' + ud, '--disable-gpu', '--in-process-gpu'], { stdio: 'ignore', cwd: app, env: Object.assign({}, process.env, { CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS: '3000' }) });
+  const child = spawn(exe, (exeArg ? [] : [app]).concat(['--remote-debugging-port=' + port, '--user-data-dir=' + ud, '--disable-gpu', '--in-process-gpu']), { stdio: 'ignore', cwd: app, env: Object.assign({}, process.env, { CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS: '3000' }) });
   let ws = null;
   try {
     let pages = null; for (let i = 0; i < 60; i++) { try { pages = JSON.parse(await get('http://127.0.0.1:' + port + '/json')).filter((p) => p.type === 'page'); if (pages.length) break; } catch (_) { /* not up yet */ } await sleep(1000); }
