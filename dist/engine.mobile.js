@@ -49,24 +49,27 @@
     f['settings.gradle.kts'] =
       'dependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)\n    repositories { google(); mavenCentral() }\n}\n' +
       'rootProject.name = "' + name + '"\ninclude(":app")\n';
-    // buildscript classpath (not the plugins{} marker) so the build resolves from a
-    // warm Gradle cache without hitting the plugin portal — CodeSovereign pins to
-    // versions its verification cache is known to carry.
+    // The pinned matrix (docs/plans/ANDROID_TOOLCHAIN_PLAN.md section 3; A0 built this exact set on 2026-11-14):
+    // JDK 17 + Gradle 8.13 + AGP 8.13.2 + Kotlin 2.1.21 + platform android-36 + build-tools 35.0.0.
+    // AGP is on the buildscript classpath (not the plugins{} marker) so the build never needs the plugin portal.
+    // Only supported DSL: no internal AGP classes. Repositories come from settings.gradle.kts alone.
     f['build.gradle.kts'] =
-      'buildscript {\n    repositories { google(); mavenCentral() }\n    dependencies {\n        classpath("com.android.tools.build:gradle:8.2.0")\n        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.22")\n    }\n}\n\n' +
-      'allprojects {\n    repositories { google(); mavenCentral() }\n}\n';
+      'buildscript {\n    repositories { google(); mavenCentral() }\n    dependencies {\n        classpath("com.android.tools.build:gradle:8.13.2")\n        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21")\n    }\n}\n';
+    // android.builder.sdkDownload=false: a build must never fetch SDK packages on its own (A0 found AGP silently downloading
+    // Platform/Build-Tools mid-build); a missing package fails with a plain message and the doctor reports it first.
     f['gradle.properties'] =
-      'org.gradle.jvmargs=-Xmx2048m\nandroid.useAndroidX=true\nkotlin.code.style=official\nandroid.nonTransitiveRClass=true\norg.gradle.caching=true\norg.gradle.configureondemand=false\n';
+      'org.gradle.jvmargs=-Xmx2048m\nandroid.useAndroidX=true\nkotlin.code.style=official\nandroid.nonTransitiveRClass=true\nandroid.builder.sdkDownload=false\norg.gradle.caching=true\norg.gradle.configureondemand=false\n';
     f['gradle/wrapper/gradle-wrapper.properties'] =
-      'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n';
+      'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-bin.zip\ndistributionSha256Sum=20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78\nnetworkTimeout=180000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n';
     f['app/build.gradle.kts'] =
-      'apply(plugin = "com.android.application")\napply(plugin = "org.jetbrains.kotlin.android")\n\n' +
-      'configure<com.android.build.gradle.internal.dsl.BaseAppModuleExtension> {\n    namespace = "' + id + '"\n    compileSdk = 34\n\n' +
-      '    defaultConfig {\n        applicationId = "' + id + '"\n        minSdk = 24\n        targetSdk = 34\n        versionCode = 1\n        versionName = "0.1.0"\n    }\n\n' +
+      'import org.jetbrains.kotlin.gradle.dsl.JvmTarget\n\n' +
+      'plugins {\n    id("com.android.application")\n    id("org.jetbrains.kotlin.android")\n}\n\n' +
+      'android {\n    namespace = "' + id + '"\n    compileSdk = 36\n    buildToolsVersion = "35.0.0"\n\n' +
+      '    defaultConfig {\n        applicationId = "' + id + '"\n        minSdk = 24\n        targetSdk = 36\n        versionCode = 1\n        versionName = "0.1.0"\n    }\n\n' +
       '    buildTypes {\n        getByName("debug") { isMinifyEnabled = false }\n        getByName("release") { isMinifyEnabled = false }\n    }\n' +
       '    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n}\n\n' +
-      'tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { kotlinOptions { jvmTarget = "17" } }\n\n' +
-      'dependencies {\n    "implementation"("androidx.core:core-ktx:1.12.0")\n    "implementation"("androidx.appcompat:appcompat:1.6.1")\n    "implementation"("com.google.android.material:material:1.11.0")\n    "implementation"("androidx.constraintlayout:constraintlayout:2.1.4")\n}\n';
+      'kotlin {\n    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }\n}\n\n' +
+      'dependencies {\n    implementation("androidx.core:core-ktx:1.12.0")\n    implementation("androidx.appcompat:appcompat:1.6.1")\n    implementation("com.google.android.material:material:1.11.0")\n    implementation("androidx.constraintlayout:constraintlayout:2.1.4")\n    testImplementation("junit:junit:4.13.2")\n}\n';
     f['app/src/main/AndroidManifest.xml'] =
       '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n' +
       '    <application\n        android:allowBackup="true"\n        android:label="' + name + '"\n        android:supportsRtl="true"\n        android:theme="@style/Theme.Material3.DayNight">\n' +
@@ -90,13 +93,19 @@
       '        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, items)\n' +
       '        list.adapter = adapter\n' +
       '        findViewById<Button>(R.id.add).setOnClickListener {\n' +
-      '            val v = input.text.toString().trim()\n' +
-      '            if (v.isNotEmpty()) { items.add(v); adapter.notifyDataSetChanged(); input.setText(""); }\n' +
+      '            val v = normalizeItem(input.text.toString())\n' +
+      '            if (v != null) { items.add(v); adapter.notifyDataSetChanged(); input.setText(""); }\n' +
       '        }\n' +
       '        // seed one row so the launch screenshot is never empty\n' +
       '        items.add("first ' + feats[0] + '"); adapter.notifyDataSetChanged()\n' +
       '    }\n' +
       '}\n';
+    // pure logic, so a real JUnit test gives `gradle testDebugUnitTest` something to run without a device
+    f[pkgPath + '/Items.kt'] =
+      'package ' + id + '\n\n/** Trim an entered item; blank input is not an item. */\nfun normalizeItem(raw: String): String? = raw.trim().ifEmpty { null }\n';
+    f['app/src/test/java/' + id.replace(/\./g, '/') + '/ItemsTest.kt'] =
+      'package ' + id + '\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertNull\nimport org.junit.Test\n\n' +
+      'class ItemsTest {\n    @Test fun trimsWhitespace() { assertEquals("verified", normalizeItem("  verified \\n")) }\n    @Test fun blankIsNotAnItem() { assertNull(normalizeItem("   ")) }\n}\n';
     f['app/src/main/res/layout/activity_main.xml'] =
       '<?xml version="1.0" encoding="utf-8"?>\n<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"\n' +
       '    android:orientation="vertical" android:padding="16dp"\n    android:layout_width="match_parent" android:layout_height="match_parent">\n' +
@@ -124,7 +133,7 @@
       '`.sovereign/mobile-evidence.json` and gates the Definition-of-Done.\n\n' +
       'If the SDK / emulator / acceleration is missing, the run reports **BLOCKED** with the exact reason ' +
       '(`ANDROID_SDK_REQUIRED`, `NO_EMULATOR_ACCELERATION`, …) — never "unsupported". The APK still builds.\n\n' +
-      '## Build & run locally\n\n```\nsdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "emulator" "system-images;android-34;google_apis;x86_64"\navdmanager create avd -n cs -k "system-images;android-34;google_apis;x86_64"\ngradle assembleDebug\nadb install app/build/outputs/apk/debug/app-debug.apk\n```\n';
+      '## Build & run locally\n\nPinned toolchain: JDK 17, Gradle 8.13, AGP 8.13.2, Kotlin 2.1.21, platform `android-36`, build-tools `35.0.0`.\n\n```\nsdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-36;google_apis;x86_64"\navdmanager create avd -n cs -k "system-images;android-36;google_apis;x86_64"\ngradle assembleDebug testDebugUnitTest\nadb install app/build/outputs/apk/debug/app-debug.apk\n```\n';
     var out = [];
     Object.keys(f).sort().forEach(function (p) { out.push({ path: '/' + p, content: f[p] }); });
     return out;

@@ -162,6 +162,8 @@ function probe() {
     canRun: !!(sdk && adb && emu && java && avds.length && accel),
     sdk: sdk || null, adb: !!adb, emulator: !!emu, java: !!java, avds, accel: !!accel
   };
+  // A1: the read-only doctor against the pinned matrix (files only; never installs or accepts anything)
+  try { out.android.doctor = require('./android-doctor').diagnose(); } catch (_) { out.android.doctor = null; }
 
   // iOS — the full host probe (Swift toolchain, xcross, Theos, device tooling, signing)
   let iosHost = {};
