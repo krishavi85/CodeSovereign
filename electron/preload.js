@@ -195,6 +195,16 @@ contextBridge.exposeInMainWorld('desktop', {
     handoff: (req) => invoke('dualbrain:handoff', req)
   },
 
+  /* Android toolchain (A2): the page can only ASK for a step by name; every download, install, licence acceptance and removal is approved in a native dialog built by the main process from a pinned manifest. */
+  androidToolchain: {
+    plan: () => invoke('androidtoolchain:plan', {}),
+    install: (item) => invoke('androidtoolchain:install', { item }),
+    licencePrepare: () => invoke('androidtoolchain:licencePrepare', {}),
+    packagesInstall: () => invoke('androidtoolchain:packagesInstall', {}),
+    remove: () => invoke('androidtoolchain:remove', {}),
+    adopt: () => invoke('androidtoolchain:adopt', {})
+  },
+
   modelStudio: {
     status: () => invoke('modelstudio:status', {}),
     setEnabled: (enabled) => invoke('modelstudio:setEnabled', { enabled: enabled === true }),

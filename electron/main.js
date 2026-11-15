@@ -648,6 +648,14 @@ function registerIpc() {
   });
   require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);
   app.on('before-quit', () => { try { dualBrain.internal.abandon(); } catch (_) { /* nothing running */ } });
+  /* ---- Android toolchain provisioning (A2): downloads, installs, the SDK licence and removal each need their OWN native approval built from a pinned manifest (lib/android-provision).
+     The folder is fixed under %LOCALAPPDATA%\CodeSovereign\toolchains\android (the CODESOVEREIGN_TOOLCHAIN_DIR override is NOT honoured here); nothing runs unless a person asks. ---- */
+  const androidToolchain = require('./lib/android-provision').create({
+    root: require('./lib/android-doctor').fixedRoot(),
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'toolchain', null, detail); } catch (_) { /* the audit trail is best effort here; the ledger in the toolchain folder still records the install */ } }
+  });
+  require('./lib/android-provision').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidToolchain);
   /* ---- the native agent and the shared compute lease (DB-5.6): every model request of the native agent passes through the two handlers below; one that INFERS on a
      local model runtime takes the same exclusive lease as Dual-Brain generations and training jobs while it runs (exclusivity only: no memory admission, nothing
      is unloaded). Active only while Dual-Brain or Model Studio is on; no new IPC. ---- */

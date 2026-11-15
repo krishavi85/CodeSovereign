@@ -18,6 +18,9 @@ function ownedRoot(env) {
   return path.join(base, 'android');
 }
 
+// the folder the APPLICATION manages (A2): LOCALAPPDATA only; the CODESOVEREIGN_TOOLCHAIN_DIR override used for discovery is deliberately NOT honoured here
+function fixedRoot() { return ownedRoot({ LOCALAPPDATA: process.env.LOCALAPPDATA }); }
+
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } };
 const readText = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (_) { return null; } };
@@ -91,4 +94,4 @@ function diagnose(opts) {
   return { matrix: MATRIX, root, ready: missing.length === 0, blocker: missing.length ? missing[0].code : null, blockers: missing.map((m) => m.code), items };
 }
 
-module.exports = { diagnose, MATRIX, ownedRoot, jdkMajorOf };
+module.exports = { diagnose, MATRIX, ownedRoot, fixedRoot, jdkMajorOf };
