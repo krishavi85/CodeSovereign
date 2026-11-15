@@ -9,7 +9,8 @@ const { clean } = require('../modelstudio/ipc');
 const S = { type: 'string' };
 const OBJ = (properties, required) => ({ type: 'object', additionalProperties: false, properties, required: required || [] });
 const ITEMS = ['jdk', 'cmdline-tools', 'gradle'];
-const REQ = { plan: OBJ({}), install: OBJ({ item: { enum: ITEMS } }, ['item']), licencePrepare: OBJ({}), packagesInstall: OBJ({}), remove: OBJ({}), adopt: OBJ({}) };
+const SETS = ['build', 'emulator'];                       // which group of SDK packages: a word from this list, never a package id
+const REQ = { plan: OBJ({}), install: OBJ({ item: { enum: ITEMS } }, ['item']), licencePrepare: OBJ({ set: { enum: SETS } }), packagesInstall: OBJ({ set: { enum: SETS } }), remove: OBJ({}), adopt: OBJ({}) };
 const RES = Object.fromEntries(Object.keys(REQ).map((k) => [k, { type: 'object', required: ['ok', 'status'], properties: { ok: { const: true }, status: S } }]));
 const TABLE = Object.keys(REQ).map((k) => ['androidtoolchain:' + k, k]);
 const CHANNELS = TABLE.map((t) => t[0]);
@@ -23,7 +24,7 @@ function makeHandler(name, prov) {
     if (p === null || typeof p !== 'object' || Array.isArray(p)) return { ok: false, code: 'BAD_REQUEST', error: 'the request must be an object' };
     const errs = validate(REQ[name], p); if (errs.length) return { ok: false, code: 'BAD_REQUEST', error: clean(errs[0]) };
     try {
-      const raw = name === 'install' ? await prov.install(p.item) : await prov[name]();
+      const raw = name === 'install' ? await prov.install(p.item) : (name === 'licencePrepare' || name === 'packagesInstall') ? await prov[name](p.set) : await prov[name]();
       const out = Object.assign({}, raw); delete out.root;                         // the absolute folder is shown in the native dialog only
       const res = Object.assign({ ok: true }, out);
       if (validate(RES[name], res).length) return { ok: false, code: 'BAD_RESPONSE', error: 'the response did not match its schema' };
@@ -34,4 +35,4 @@ function makeHandler(name, prov) {
 }
 function register(handle, prov) { for (const [channel, name] of TABLE) handle(channel, makeHandler(name, prov)); return CHANNELS.slice(); }
 
-module.exports = { register, makeHandler, CHANNELS, REQ, RES, ITEMS };
+module.exports = { register, makeHandler, CHANNELS, REQ, RES, ITEMS, SETS };

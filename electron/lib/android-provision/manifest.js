@@ -34,17 +34,20 @@ const ARCHIVES = Object.freeze({
 // SDK packages come from Google's repository through sdkmanager, which verifies each package against the checksum in Google's repository file.
 // CodeSovereign cannot pin those in advance, and says so in the approval.
 const SDK_PACKAGES = Object.freeze(['platform-tools', 'platforms;android-36', 'build-tools;35.0.0']);
+// A4: what running the app in an emulator needs, installed by the same sdkmanager path, with its own approvals (the image is large)
+const EMULATOR_PACKAGES = Object.freeze(['emulator', 'system-images;android-36;google_apis;x86_64']);
+const EMULATOR_ESTIMATE_MB = 1500;                              // (est.) the emulator is a few hundred MB, the image 1 GB or more; sdkmanager shows the exact size when it runs
 const SDK_HOST = 'dl.google.com';
 const SDK_ESTIMATE_MB = 150;                                  // (est.) as measured in A0: three packages, a few hundred MB at most
 
 const TERMS_URL = 'https://developer.android.com/studio/terms';
 const ORDER = Object.freeze(['jdk', 'cmdline-tools', 'gradle']);
 // the only folders under the toolchain root that a "remove" may touch (and the only ones an install creates)
-const OWNED = Object.freeze(['jdk-17', 'sdk', 'gradle-8.13', 'gradle-home', 'android-user', '_downloads', '_staging']);
+const OWNED = Object.freeze(['jdk-17', 'sdk', 'gradle-8.13', 'gradle-home', 'android-user', 'avd', '_downloads', '_staging']);
 
 function defaultManifest() {
   if (process.platform !== 'win32' || process.arch !== 'x64') return null;   // the pinned archives are the Windows x64 builds
-  return { archives: ARCHIVES, order: ORDER, packages: SDK_PACKAGES, sdkHost: SDK_HOST, termsUrl: TERMS_URL, owned: OWNED, estimateMb: SDK_ESTIMATE_MB };
+  return { archives: ARCHIVES, order: ORDER, packages: SDK_PACKAGES, sdkHost: SDK_HOST, termsUrl: TERMS_URL, owned: OWNED, estimateMb: SDK_ESTIMATE_MB, emulatorPackages: EMULATOR_PACKAGES, emulatorEstimateMb: EMULATOR_ESTIMATE_MB };
 }
 
-module.exports = { ARCHIVES, SDK_PACKAGES, SDK_HOST, TERMS_URL, ORDER, OWNED, MB, defaultManifest };
+module.exports = { ARCHIVES, SDK_PACKAGES, EMULATOR_PACKAGES, SDK_HOST, TERMS_URL, ORDER, OWNED, MB, defaultManifest };

@@ -199,8 +199,8 @@ contextBridge.exposeInMainWorld('desktop', {
   androidToolchain: {
     plan: () => invoke('androidtoolchain:plan', {}),
     install: (item) => invoke('androidtoolchain:install', { item }),
-    licencePrepare: () => invoke('androidtoolchain:licencePrepare', {}),
-    packagesInstall: () => invoke('androidtoolchain:packagesInstall', {}),
+    licencePrepare: (set) => invoke('androidtoolchain:licencePrepare', set === 'emulator' ? { set: 'emulator' } : {}),
+    packagesInstall: (set) => invoke('androidtoolchain:packagesInstall', set === 'emulator' ? { set: 'emulator' } : {}),
     remove: () => invoke('androidtoolchain:remove', {}),
     adopt: () => invoke('androidtoolchain:adopt', {})
   },

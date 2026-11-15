@@ -476,114 +476,15 @@ async function androidRun(opts) {
   evidence.apkBytes = staged.report.apk ? staged.report.apk.bytes : 0;
   evidence.apkSha256 = staged.report.apk ? staged.report.apk.sha256 : null;
 
-  if (!p.canRun) {
-    evidence.status = 'BLOCKED';
-    await writeEvidence(r, 'mobile-evidence.json', evidence);
-    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android', reason: p.accel ? 'NO_AVD' : 'NO_EMULATOR_ACCELERATION',
-      need: p.accel ? 'create an Android Virtual Device (avdmanager create avd ...)' : 'hardware acceleration (WHPX/HAXM/KVM) for the emulator',
-      evidence, evidenceFile: 'mobile-evidence.json',
-      note: 'APK built successfully (' + evidence.apkBytes + ' bytes); the emulator run is what is blocked.' };
-  }
-
-  // ---- 2. boot emulator ----
-  const adb = sdkTool(p.sdk, 'platform-tools/adb');
-  const emu = sdkTool(p.sdk, 'emulator/emulator');
-  const avd = opts.avd && p.avds.includes(opts.avd) ? opts.avd : p.avds[0];
-  let emuProc = null;
-  try {
-    emuProc = spawn(emu, ['-avd', avd, '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader_indirect', '-read-only'], { cwd: r, windowsHide: true, detached: false, env: Object.assign({}, process.env, env) });
-  } catch (e) {
-    evidence.status = 'BLOCKED';
-    await writeEvidence(r, 'mobile-evidence.json', evidence);
-    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android', reason: 'EMULATOR_LAUNCH_FAILED', error: String(e.message), evidence, evidenceFile: 'mobile-evidence.json' };
-  }
-  let emuOut = '';
-  emuProc.stdout && emuProc.stdout.on('data', (d) => { emuOut += d; });
-  emuProc.stderr && emuProc.stderr.on('data', (d) => { emuOut += d; });
-
-  async function adbShell(args, t) { return runIn(r, adb, args, { timeoutMs: t || 20000, env }); }
-  async function killEmu() { try { await adbShell(['emu', 'kill'], 8000); } catch (_) {} killTree(emuProc); }
-
-  try {
-    // wait for device
-    const wf = await adbShell(['wait-for-device'], 150000);
-    if (wf.code !== 0) throw Object.assign(new Error('wait-for-device timed out'), { blocked: 'EMULATOR_BOOT_TIMEOUT' });
-    // wait for boot complete
-    let booted = false;
-    for (let i = 0; i < 60; i++) {
-      const b = await adbShell(['shell', 'getprop', 'sys.boot_completed'], 8000);
-      if (/^1/.test((b.stdout || '').trim())) { booted = true; break; }
-      await new Promise((rs) => setTimeout(rs, 3000));
-    }
-    if (!booted) throw Object.assign(new Error('sys.boot_completed never went to 1'), { blocked: 'EMULATOR_BOOT_TIMEOUT' });
-    evidence.steps.push({ step: 'emulator-boot', ok: true, avd });
-
-    // install
-    const inst = await adbShell(['install', '-r', '-t', apk], 120000);
-    const installOk = /Success/i.test(inst.stdout + inst.stderr);
-    evidence.steps.push({ step: 'adb-install', ok: installOk, tail: (inst.stdout + inst.stderr).slice(-400) });
-    if (!installOk) throw new Error('adb install failed: ' + (inst.stdout + inst.stderr).slice(-300));
-
-    // package + launch
-    const pkg = opts.applicationId || evidence.applicationId || (await (async () => {
-      // read from AndroidManifest / build.gradle
-      try {
-        const g = await fsp.readFile(path.join(r, 'app', 'build.gradle'), 'utf8').catch(() => fsp.readFile(path.join(r, 'app', 'build.gradle.kts'), 'utf8'));
-        const m = g.match(/applicationId\s*[=(]?\s*["']([^"']+)["']/); if (m) return m[1];
-      } catch (_) {}
-      return 'com.codesovereign.app';
-    })());
-    evidence.applicationId = pkg;
-    await adbShell(['logcat', '-c'], 8000);
-    const launch = await adbShell(['shell', 'monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1'], 30000);
-    const launched = /Events injected: 1/.test(launch.stdout) || launch.code === 0;
-    evidence.steps.push({ step: 'launch', ok: launched, pkg });
-    await new Promise((rs) => setTimeout(rs, 6000));
-    // definitive "the app process is alive" check
-    const pid = await adbShell(['shell', 'pidof', pkg], 8000);
-    const running = /\d/.test((pid.stdout || '').trim());
-    const top = await adbShell(['shell', 'dumpsys', 'activity', 'activities'], 12000);
-    const isForeground = new RegExp('(mResumedActivity|topResumedActivity|ResumedActivity).*' + pkg.replace(/\./g, '\\.'), 'i').test(top.stdout || '');
-    evidence.steps.push({ step: 'process-alive', ok: running, foreground: isForeground });
-
-    // screenshot
-    let shot = null;
-    try {
-      const s = spawnSync(adb, ['exec-out', 'screencap', '-p'], { maxBuffer: 16 * 1024 * 1024, timeout: 20000, env: Object.assign({}, process.env, env) });
-      if (s.status === 0 && s.stdout && s.stdout.length > 1000) {
-        await fsp.mkdir(path.join(r, '.sovereign', 'mobile'), { recursive: true });
-        shot = '.sovereign/mobile/launch.png';
-        await fsp.writeFile(path.join(r, shot), s.stdout);
-      }
-    } catch (_) {}
-    evidence.screenshot = shot;
-
-    // crash scan
-    const lc = await adbShell(['logcat', '-d', '-t', '600'], 15000);
-    const crashed = new RegExp('FATAL EXCEPTION|ANR in ' + pkg.replace(/\./g, '\\.') + '|Force finishing activity .*' + pkg, 'i').test(lc.stdout || '');
-    const started = running || new RegExp('ActivityManager: Start proc .*' + pkg.replace(/\./g, '\\.') + '|Displayed ' + pkg.replace(/\./g, '\\.'), 'i').test(lc.stdout || '');
-    evidence.steps.push({ step: 'runtime-observe', ok: !crashed && started, crashed, started, foreground: isForeground });
-    evidence.logcatTail = (lc.stdout || '').split('\n').filter((l) => new RegExp(pkg.replace(/\./g, '\\.') + '|AndroidRuntime|ActivityManager').test(l)).slice(-30).join('\n') || (lc.stdout || '').split('\n').slice(-20).join('\n');
-
-    // ---- optional Maestro UI drive ----
-    if (which('maestro') && fs.existsSync(path.join(r, '.maestro'))) {
-      const mo = await runIn(r, 'maestro', ['test', '.maestro'], { timeoutMs: 180000, env });
-      evidence.steps.push({ step: 'maestro', ok: mo.code === 0, tail: (mo.stdout + mo.stderr).slice(-800) });
-    }
-
-    const ok = buildOk && installOk && launched && started && !crashed;
-    evidence.status = ok ? 'PASS' : 'FAIL';
-    await writeEvidence(r, 'mobile-evidence.json', evidence);
-    await killEmu();
-    return { status: evidence.status, capability: 'native-mobile', platform: 'android', evidence, evidenceFile: 'mobile-evidence.json', reason: ok ? null : (crashed ? 'APP_CRASHED_ON_LAUNCH' : 'LAUNCH_NOT_OBSERVED') };
-  } catch (e) {
-    await killEmu();
-    evidence.status = 'BLOCKED';
-    evidence.emulatorLog = emuOut.slice(-1500);
-    await writeEvidence(r, 'mobile-evidence.json', evidence);
-    return { status: 'BLOCKED', capability: 'native-mobile', platform: 'android', reason: e.blocked || 'EMULATOR_RUN_FAILED', error: String(e.message || e), evidence, evidenceFile: 'mobile-evidence.json',
-      note: 'The APK built (' + (evidence.apkBytes || 0) + ' bytes); the emulator run could not complete on this host.' };
-  }
+  // ---- 2. emulator (A4): the AVD lives in CodeSovereign's own folder, adb names ONE emulator, nothing is downloaded here ----
+  const run = await require('./android-build/emulator').createEmulatorRunner().run({ projectDir: r, apkPath: apk, apkSha256: evidence.apkSha256, signal: opts.signal, onStep: opts.onEmulatorStep });
+  evidence.emulator = run; evidence.label = run.label; evidence.applicationId = run.evidence && run.evidence.applicationId; evidence.screenshot = run.evidence && run.evidence.screenshot || null;
+  evidence.logcatTail = run.evidence && run.evidence.logcatTail || '';
+  evidence.steps.push({ step: 'emulator-run', ok: run.status === 'passed', failedStep: run.failedStep, reason: run.reason });
+  evidence.status = run.status === 'passed' ? 'PASS' : (run.status === 'failed' ? 'FAIL' : 'BLOCKED');
+  await writeEvidence(r, 'mobile-evidence.json', evidence);
+  return { status: evidence.status, capability: 'native-mobile', platform: 'android', reason: run.reason, failedStep: run.failedStep, evidence, evidenceFile: 'mobile-evidence.json',
+    note: run.status === 'passed' ? run.note : (run.status === 'blocked' ? 'The APK built (' + evidence.apkBytes + ' bytes); the emulator step could not start: ' + (run.note || run.reason) : run.note || null) };
 }
 
 async function iosRun(opts) {

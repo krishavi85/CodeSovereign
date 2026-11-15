@@ -33,6 +33,7 @@
     var k = el.getAttribute('data-atc'), id = el.getAttribute('data-id');
     if (k === 'install') step('install', function (a) { return a.install(id); });
     else if (k === 'licence') step('licence', function (a) { return a.licencePrepare(); });
+    else if (k === 'emulator') step('emulator', function (a) { return a.packagesInstall('emulator'); });
     else if (k === 'packages') step('packages', function (a) { return a.packagesInstall(); });
     else if (k === 'remove') step('remove', function (a) { return a.remove(); });
     else if (k === 'adopt') step('adopt', function (a) { return a.adopt(); });

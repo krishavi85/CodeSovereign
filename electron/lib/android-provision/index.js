@@ -19,7 +19,7 @@ const { download: downloadDefault, sha256File } = require('./download');
 const { extractZip } = require('./unzip');
 const { createSdkRunner } = require('./sdk-runner');
 
-const PKG_ITEM = { 'platform-tools': 'platform-tools', 'platforms;android-36': 'platform', 'build-tools;35.0.0': 'build-tools' };
+const PKG_ITEM = { 'platform-tools': 'platform-tools', 'platforms;android-36': 'platform', 'build-tools;35.0.0': 'build-tools', 'emulator': 'emulator', 'system-images;android-36;google_apis;x86_64': 'system-image' };
 const LICENCE_TTL_MS = 30 * 60 * 1000;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const mb = (n) => (n / (1024 * 1024)).toFixed(1) + ' MB';
@@ -36,7 +36,7 @@ function createProvisioner(deps) {
   const now = d.now || Date.now;
   const sleep = d.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const retries = d.retries == null ? 3 : d.retries;
-  const sdk = d.sdk || (manifest ? createSdkRunner({ root, packages: manifest.packages }) : null);
+  const sdk = d.sdk || (manifest ? createSdkRunner({ root, packages: manifest.packages.concat(manifest.emulatorPackages || []) }) : null);
   const P = (...x) => path.join(root, ...x);
   let busy = false; let prepared = null;
 
@@ -64,7 +64,7 @@ function createProvisioner(deps) {
   const relTarget = (a) => path.join(root, ...a.target);
 
   function presence(r) {
-    return { jdk: item(r, 'jdk').ok, 'cmdline-tools': item(r, 'cmdline-tools').ok, gradle: item(r, 'gradle').ok, licence: item(r, 'license').ok, packages: ['platform-tools', 'platform', 'build-tools'].every((k) => item(r, k).ok) };
+    return { jdk: item(r, 'jdk').ok, 'cmdline-tools': item(r, 'cmdline-tools').ok, gradle: item(r, 'gradle').ok, licence: item(r, 'license').ok, packages: ['platform-tools', 'platform', 'build-tools'].every((k) => item(r, k).ok), emulator: item(r, 'emulator').ok && item(r, 'system-image').ok };
   }
 
   function plan() {
@@ -75,7 +75,8 @@ function createProvisioner(deps) {
       let cached = false; try { cached = fs.statSync(cachedFile).size === a.bytes; } catch (_) { /* none */ }
       return { id, label: a.label, url: a.url, host: a.host, redirectHosts: a.redirectHosts.slice(), bytes: a.bytes, sha256: a.sha256, destination: path.relative(root, relTarget(a)), state: have[id] ? 'present' : 'missing', cachedDownload: cached };
     });
-    return res('ok', { root, items, licence: { accepted: have.licence, termsUrl: manifest.termsUrl }, packages: { ids: manifest.packages.slice(), state: have.packages ? 'present' : 'missing', host: manifest.sdkHost, estimateMb: manifest.estimateMb }, ready: r.ready, blockers: r.blockers, managed: !!l, adopted: !!(l && l.adopted) });
+    return res('ok', { root, items, licence: { accepted: have.licence, termsUrl: manifest.termsUrl }, packages: { ids: manifest.packages.slice(), state: have.packages ? 'present' : 'missing', host: manifest.sdkHost, estimateMb: manifest.estimateMb },
+      emulator: { ids: (manifest.emulatorPackages || []).slice(), state: have.emulator ? 'present' : 'missing', estimateMb: manifest.emulatorEstimateMb || 0 }, ready: r.ready, blockers: r.blockers, managed: !!l, adopted: !!(l && l.adopted) });
   }
 
   async function downloadWithRetry(a, dest, onProgress) {
@@ -126,7 +127,10 @@ function createProvisioner(deps) {
   }
 
   const sdkNeeds = (have) => (have.jdk && have['cmdline-tools'] ? null : res('blocked', { code: 'NEEDS_TOOLS', note: 'install the JDK and the command-line tools first' }));
-  const missingPackages = (r) => manifest.packages.filter((p) => !item(r, PKG_ITEM[p]).ok);
+  // two sets of SDK packages: the build set (A2) and the emulator set (A4); the page names one of the two words, never a package
+  const setOf = (name) => (name === 'emulator' ? { name: 'emulator', ids: (manifest.emulatorPackages || []).slice(), est: manifest.emulatorEstimateMb || 0, key: 'emulatorPackages', what: 'the Android emulator and one system image' } : { name: 'build', ids: manifest.packages.slice(), est: manifest.estimateMb, key: 'packages', what: 'the Android SDK packages' });
+  const missingPackages = (r, S) => (S || setOf('build')).ids.filter((p) => !item(r, PKG_ITEM[p]).ok);
+  const setNeeds = (S, have) => (S.name === 'emulator' && !have.packages ? res('blocked', { code: 'NEEDS_SDK_PACKAGES', note: 'install the SDK packages for building first (the emulator needs adb)' }) : null);
 
   /* Reading the licence WITHOUT accepting it: sdkmanager is asked to install the missing packages and every "Accept? (y/N)" is answered "n". It then prints the
    * text of exactly the licence(s) those packages need and installs nothing. (`--licenses` is NOT used: with "n" it prints no text at all and covers eight licences.) */
@@ -140,11 +144,11 @@ function createProvisioner(deps) {
     return { text, sha256: sha(text), ids: blocks.map((b) => b.id), count: blocks.length };
   }
 
-  async function licencePrepare() {
+  async function licencePrepare(setName) {
     return guarded(async () => {
-      const r0 = diag(); const have = presence(r0); const need = sdkNeeds(have); if (need) return need;
+      const S = setOf(setName); const r0 = diag(); const have = presence(r0); const need = sdkNeeds(have) || setNeeds(S, have); if (need) return need;
       if (have.licence) return res('accepted', { termsUrl: manifest.termsUrl });
-      const miss = missingPackages(r0); if (!miss.length) return res('accepted', { termsUrl: manifest.termsUrl });
+      const miss = missingPackages(r0, S); if (!miss.length) return res('accepted', { termsUrl: manifest.termsUrl });
       let c; try { c = await captureLicence(miss); } catch (e) { return res('failed', { code: (e && e.code) || 'ERROR' }); }
       if (c.error) return res('failed', { code: c.error });
       prepared = { sha256: c.sha256, text: c.text, ids: c.ids, count: c.count, at: now() };
@@ -156,14 +160,14 @@ function createProvisioner(deps) {
   /* The SDK packages. If the licence is not accepted yet this asks TWO separate approvals, in this order: the download (exact packages, host, size), then the
    * licence (bound to the SHA-256 of the text the person was shown). sdkmanager is told "y" only once per licence block that was shown, and only if the text
    * is still byte-identical; any prompt it was not shown meets an end of input, which it treats as "not accepted". */
-  async function packagesInstall() {
+  async function packagesInstall(setName) {
     return guarded(async () => {
-      const r0 = diag(); const have = presence(r0); const need = sdkNeeds(have); if (need) return need;
-      const missing = missingPackages(r0);
+      const S = setOf(setName); const r0 = diag(); const have = presence(r0); const need = sdkNeeds(have) || setNeeds(S, have); if (need) return need;
+      const missing = missingPackages(r0, S);
       if (!missing.length) return res('present');
       const needLicence = !have.licence;
       if (needLicence && (!prepared || now() - prepared.at > LICENCE_TTL_MS)) { prepared = null; return res('blocked', { code: 'PREPARE_FIRST', note: 'read the licence text in CodeSovereign first' }); }
-      const detail = ['What: ' + missing.join(', '), 'From: ' + manifest.sdkHost + ' (Google\'s Android repository), fetched by sdkmanager', 'Size: about ' + manifest.estimateMb + ' MB in all (est.)',
+      const detail = ['What: ' + missing.join(', '), 'From: ' + manifest.sdkHost + ' (Google\'s Android repository), fetched by sdkmanager', 'Size: about ' + S.est + ' MB in all (est.)' + (S.name === 'emulator' ? ' - this is a large download (the system image is 1 GB or more); sdkmanager shows the exact size as it runs' : ''),
         'Checks: sdkmanager verifies each package against the checksum in Google\'s repository file. CodeSovereign cannot pin these in advance, so unlike the archives they are not pinned here.',
         'Into: ' + P('sdk'), '', needLicence ? 'The SDK licence is asked separately, next. Nothing is accepted by approving this download.' : 'The SDK licence is already accepted.', 'Only the packages named above are requested. No PATH, registry or system setting is changed.'].join('\n');
       const ok = await ask('Download Android SDK packages?', 'Approve this download for ONE use with exactly these details?', detail);
@@ -184,16 +188,16 @@ function createProvisioner(deps) {
       let last = null;
       for (let i = 0; i <= retries; i++) {
         try { last = await sdk.run(['--install'].concat(missing), { input: item(diag(), 'license').ok ? '' : yes, timeoutMs: d.installTimeoutMs }); } catch (e) { emit('toolchain.failed', { item: 'sdk-packages', code: (e && e.code) || 'ERROR' }); return res('failed', { code: (e && e.code) || 'ERROR' }); }
-        const r1 = diag(); if (!missingPackages(r1).length) break;
+        const r1 = diag(); if (!missingPackages(r1, S).length) break;
         if (i < retries) { emit('toolchain.retry', { attempt: i + 1, code: 'SDK_INSTALL_INCOMPLETE' }); await sleep(Math.min(30000, 2000 * (i + 1))); }
       }
-      const r2 = diag(); const stillMissing = missingPackages(r2);
+      const r2 = diag(); const stillMissing = missingPackages(r2, S);
       const l = ledger(); if (needLicence && item(r2, 'license').ok) { l.licence = { acceptedAt: new Date(now()).toISOString(), textSha256: acceptedSha }; }
       if (needLicence && item(r2, 'license').ok) emit('toolchain.licence.accepted', {});
       if (stillMissing.length) { ledgerWrite(l); emit('toolchain.failed', { item: 'sdk-packages', code: 'SDK_INSTALL_INCOMPLETE', missing: stillMissing }); return res('failed', { code: 'SDK_INSTALL_INCOMPLETE', missing: stillMissing, note: last ? 'sdkmanager exited ' + last.code : '' }); }
-      l.packages = { installedAt: new Date(now()).toISOString(), ids: manifest.packages.slice() }; ledgerWrite(l);
-      emit('toolchain.packages.installed', { packages: manifest.packages });
-      return res('installed', { packages: manifest.packages.slice() });
+      l[S.key] = { installedAt: new Date(now()).toISOString(), ids: S.ids.slice() }; ledgerWrite(l);
+      emit('toolchain.packages.installed', { packages: S.ids, set: S.name });
+      return res('installed', { packages: S.ids.slice(), set: S.name });
     });
   }
 
