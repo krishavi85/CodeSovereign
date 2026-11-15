@@ -15,8 +15,11 @@ Branch `feat/android-a7` (from `feat/android-a6`). Local only; nothing pushed or
 * A real defect was caught by those tests: the card read the emulator steps from the wrong field (they showed "pending" for ever); fixed.
 * **The real app** (`scripts/android/a6-app.js`, started from the user's terminal, evidence `docs/plans/evidence/a7-app.json`): 15/15 PASS, including the new bridge (exactly status/start/cancel), `status` = idle with no path, and `start` with no project open = `NO_PROJECT` without any dialog. The card showed the build buttons.
 
+## The real click-through (done by the user, 2026-11-15)
+The user started the app (`npm start`), opened `C:RecoveredProjectsa5-project`, pressed **Build and run in the emulator...**, approved the native window and watched the card. **Result: Passed.** All five build stages passed (dependencies 74 s, build 22 s, unit tests 20 s, 2 tests, 0 failed, APK check), and all eight emulator steps passed (create emulator 5 s, boot 114 s, install 9 s, launch 2 s, watch for crash 1 s, shut down 2 s); 61 dependencies from google() and mavenCentral(), APK 5631 KB, app alive after launch, no crash in the log. Saved record: `docs/plans/evidence/a7-app-run.json` (no absolute path). The first attempt was lost because the app was closed (the result lived only in memory); the result is now kept in the project (`.sovereign/android-build-last.json`) and shown again after a restart, marked as the previous run.
+
 ## Not verified (honest list)
-* **No build was started from the app's own UI.** A start ends in a native approval window that only a person can answer; the real click-through (open a project, press the button, approve, watch the stages) has not happened. The same code paths (builder, emulator runner) ran for real in A5, from the terminal harness.
+* The card was only seen by the user in two screenshots; the 2-second live polling was not measured. A small cosmetic leftover: the notice "Build started." stays on the card after the run ends.
 * The packaged installer was not rebuilt; the app was started from source.
 * Not isolated: the build still runs the project's scripts with the user's rights; an emulator pass is "installs, starts, no crash in the log", not a behavioural test.
 * The polling timer and the live card were exercised only with fake status data in tests, not against a long real run in the UI.
