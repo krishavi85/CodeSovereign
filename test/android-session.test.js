@@ -77,8 +77,18 @@ module.exports = async (t) => {
       const p1 = s.start({}); const p2 = s.start({}); release(); const [r1, r2] = await Promise.all([p1, p2]); await s.internal.done();
       t.ok('race: two clicks while the dialog is open start at most one build', [r1.status, r2.status].filter((x) => x === 'started').length === 1 && b.calls.length === 1); }
 
+    // the result survives a closed app
+    { const d2 = path.join(base, 'Persist'); put(path.join(d2, 'settings.gradle.kts'), 'x'); fs.mkdirSync(path.join(d2, 'app')); const { s: s1 } = mk({ root: d2, answers: [{ granted: true }] }); await s1.start({ emulator: true }); await s1.internal.done();
+      const file = path.join(d2, '.sovereign', 'android-build-last.json'); const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      t.ok('persist: a finished run is written to the project (.sovereign/android-build-last.json) with no absolute path and no log text', raw.length > 0 && !/[A-Za-z]:\\|secret|LOG/.test(raw) && JSON.parse(raw).state === 'finished' && JSON.parse(raw).result.status === 'passed');
+      const { s: s2 } = mk({ root: d2 }); const st = s2.status(); t.ok('persist: a new session (the app was restarted) shows that previous result, marked previous, with its stages and summary', st.state === 'finished' && st.previous === true && st.stages.length === 5 && st.summary.dependencies === 61 && st.result.status === 'passed');
+      fs.writeFileSync(file, '{not json'); t.ok('persist: a damaged file is ignored (idle), never an error', mk({ root: d2 }).s.status().state === 'idle');
+      fs.writeFileSync(file, JSON.stringify({ state: 'running', runId: 'x' })); t.ok('persist: a file that does not describe a finished run is ignored', mk({ root: d2 }).s.status().state === 'idle');
+      const { s: s3 } = mk({ root: path.join(base, 'plain') }); t.ok('persist: a folder with no saved result is idle', s3.status().state === 'idle'); }
+    { const d3 = path.join(base, 'Cancelled'); put(path.join(d3, 'settings.gradle.kts'), 'x'); fs.mkdirSync(path.join(d3, 'app')); const { s: sc } = mk({ root: d3, b: { slow: 400 }, answers: [{ granted: true }] }); await sc.start({}); await tick(30); sc.cancel(); await sc.internal.done();
+      const { s: sr } = mk({ root: d3 }); const rs = sr.status(); t.ok('persist: a cancelled run is saved as cancelled, so a closed app still leaves a truthful record', rs.state === 'finished' && rs.result.reason === 'CANCELLED' && rs.previous === true); }
     // IPC
-    const h = {}; const sess = mk({ answers: [{ granted: true }] }).s; const channels = sipc.register((c, fn) => { h[c] = fn; }, sess); const call = (n, p) => h['androidbuild:' + n]({}, p);
+    const h = {}; const fresh = path.join(base, 'Fresh'); put(path.join(fresh, 'settings.gradle.kts'), 'x'); fs.mkdirSync(path.join(fresh, 'app')); const sess = mk({ root: fresh, answers: [{ granted: true }] }).s; const channels = sipc.register((c, fn) => { h[c] = fn; }, sess); const call = (n, p) => h['androidbuild:' + n]({}, p);
     t.ok('ipc: three channels, none that takes a folder, task, flag or URL', channels.join() === 'androidbuild:status,androidbuild:start,androidbuild:cancel');
     const bad = []; for (const [n, p] of [['start', { emulator: 'yes' }], ['start', { folder: 'C:/x' }], ['start', { task: 'assembleRelease' }], ['start', { flags: ['-I'] }], ['start', { project: 'C:/other' }], ['start', 5], ['start', []], ['status', { runId: 'x' }], ['cancel', { force: true }], ['status', null]]) { const r = await call(n, p); if (!(r && r.ok === false && r.code === 'BAD_REQUEST')) bad.push(n + JSON.stringify(p)); }
     t.ok('ipc: wrong types, extra fields (folder, task, flags, project, run id, force) and non-objects are refused before the session' + (bad.length ? ' [' + bad.join('; ') + ']' : ''), bad.length === 0);

@@ -37,7 +37,7 @@
       '<button class="btn sm" data-atc="buildrun"' + (busy || running || !ready || !emuOk ? ' disabled' : '') + '>Build and run in the emulator...</button> ' +
       (running ? '<button class="btn sm" data-atc="cancelbuild">Cancel</button> ' : '') + (ready ? '' : '<span class="atc-muted">needs the toolchain above to be ready</span>');
     if (b && b.state && b.state !== 'idle') {
-      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + ' - ' + (running ? 'running' : 'finished') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
+      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + ' - ' + (running ? 'running' : 'finished') + (b.previous ? ' (the previous run, kept in the project)' : '') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
       if (b.emulatorRequested) out += listHtml(EMU, b.emulatorSteps, 'atc-stages');
       var r = b.result;
       if (r) out += '<div class="atc-note">' + esc(r.status === 'passed' ? 'Passed.' : r.status === 'blocked' ? 'Blocked.' : 'Did not pass.') + (r.reason ? ' ' + esc(r.reason) : '') + (r.failedStep ? ' (at ' + esc(r.failedStep) + ')' : '') + (r.note ? '<br><span class="atc-muted">' + esc(r.note) + '</span>' : '') + '</div>';

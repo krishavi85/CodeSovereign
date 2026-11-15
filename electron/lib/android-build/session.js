@@ -24,8 +24,14 @@ function createBuildSession(deps) {
     return { granted: !!r && typeof r === 'object' && r.granted === true, evidence: (r && r.evidence) || {} };
   }
 
+  // the last finished run is kept in the project (.sovereign/android-build-last.json, relative facts only) so a closed app does not lose the result
+  const LAST = path.join('.sovereign', 'android-build-last.json');
+  function saveLast(dir, snap) { try { fs.mkdirSync(path.join(dir, '.sovereign'), { recursive: true }); fs.writeFileSync(path.join(dir, LAST), JSON.stringify(snap, null, 1)); } catch (_) { /* optional */ } }
+  function loadLast() {
+    try { const dir = typeof d.getRoot === 'function' ? d.getRoot() : null; if (!dir) return null; const j = JSON.parse(fs.readFileSync(path.join(dir, LAST), 'utf8')); if (!j || j.state !== 'finished' || typeof j.runId !== 'string') return null; j.previous = true; return j; } catch (_) { return null; }
+  }
   function snapshot() {
-    if (!run) return { state: 'idle' };
+    if (!run) return loadLast() || { state: 'idle' };
     const s = { state: run.finishedAt ? 'finished' : 'running', runId: run.id, project: run.project, startedAt: run.startedAt, emulatorRequested: run.emulatorRequested, stages: run.stages, emulatorSteps: run.steps, label: run.label };
     if (run.finishedAt) { s.finishedAt = run.finishedAt; s.result = run.result; }
     s.summary = run.summary;
@@ -75,12 +81,13 @@ function createBuildSession(deps) {
         r.result = { status: e.status === 'passed' ? 'passed' : e.status, reason: rd(e.reason), failedStep: rd(e.failedStep), note: rd(e.note) };
       }
     } catch (e) { r.result = { status: 'failed', reason: 'ERROR', failedStep: null, note: String(e && e.message || e).slice(0, 160).replace(/[A-Za-z]:\\[^\s]*/g, '[path]') }; }
-    r.finishedAt = now(); emit('androidbuild.finished', { runId: r.id, status: r.result.status, reason: r.result.reason, failedStep: r.result.failedStep });
+    r.finishedAt = now(); if (r.cancelled && r.result && r.result.status !== 'passed') r.result.note = r.result.note || 'cancelled'; saveLast(dir, snapshot());
+    emit('androidbuild.finished', { runId: r.id, status: r.result.status, reason: r.result.reason, failedStep: r.result.failedStep });
   }
 
   function cancel() {
     if (!run || run.finishedAt) return res('nothing_running');
-    try { ctl.abort(); } catch (_) { /* already */ }
+    run.cancelled = true; try { ctl.abort(); } catch (_) { /* already */ }
     emit('androidbuild.cancel_requested', { runId: run.id });
     return res('cancelling', { runId: run.id });
   }
