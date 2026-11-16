@@ -15,7 +15,8 @@ const doctor = require('../android-doctor');
 const policy = require('./policy');
 const { listZip } = require('./index');
 
-const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped, network on for dependencies); not "verified"';
+// Accepted and labelled (A12): the VM has network access. Measured: it reaches the internet and one Windows service of this PC (TCP 135 on the host gateway); nothing else tried answered.
+const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified"';
 const SNAP = { maxFiles: 2000, maxFileBytes: 5 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024 };
 const OUT_LIMITS = { json: 256 * 1024, text: 4 * 1024 * 1024, xml: 512 * 1024, apk: 200 * 1024 * 1024 };
 const OUT_ALLOWED = new Set(['controls.json', 'status.json', 'done.json', 'deps.out.txt', 'deps.err.txt', 'build.out.txt', 'build.err.txt', 'tests.out.txt', 'tests.err.txt', 'app-debug.apk', 'test-results']);
