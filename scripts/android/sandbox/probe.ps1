@@ -31,6 +31,18 @@ try {
   $c.Close()
 } catch { $r.tcpConnected = $false }
 
+# (d2) with networking on: where does the VM sit, and which TCP ports of its default gateway (the host side) answer? Connect attempts only: no listener, no data sent.
+$gw = $null
+try { $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1).NextHop } catch { }
+if (-not $gw) { try { $m = [regex]::Match((route.exe print 0.0.0.0 | Out-String), '0\.0\.0\.0\s+0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)'); if ($m.Success) { $gw = $m.Groups[1].Value } } catch { } }
+$r.defaultGateway = $gw
+$r.ipv4Addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddress })
+$r.dnsServers = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.ServerAddresses } | Select-Object -Unique)
+$open = @(); $tried = @(22, 53, 80, 135, 139, 443, 445, 3389, 5357, 5985, 8080)
+if ($gw) { foreach ($port in $tried) { try { $cl = New-Object System.Net.Sockets.TcpClient; $ar = $cl.BeginConnect($gw, $port, $null, $null); if ($ar.AsyncWaitHandle.WaitOne(1500) -and $cl.Connected) { $open += $port }; $cl.Close() } catch { } } }
+$r.gatewayPortsTried = $tried
+$r.gatewayOpenPorts = $open
+
 # (e) what is mapped and which drives exist
 $r.mappedReadOnlyEntries = @(Get-ChildItem 'C:\sbx\ro' -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 $r.drives = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root })
