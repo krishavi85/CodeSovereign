@@ -23,7 +23,7 @@
   }
 
 
-  var EMU = [['gate', 'Check'], ['accel', 'Acceleration'], ['avd', 'Create emulator'], ['boot', 'Boot'], ['install', 'Install APK'], ['launch', 'Launch'], ['observe', 'Watch for crash'], ['shutdown', 'Shut down']];
+  var EMU = [['gate', 'Check'], ['accel', 'Acceleration'], ['avd', 'Create emulator'], ['boot', 'Boot'], ['install', 'Install APK'], ['launch', 'Launch'], ['ui', 'Read the screen and tap once'], ['observe', 'Watch for crash'], ['shutdown', 'Shut down']];
   function listHtml(defs, items, cls) {
     var by = {}; (items || []).forEach(function (s) { by[s.id] = s; });
     return '<ol class="' + cls + '">' + defs.map(function (d) { var s = by[d[0]] || { status: 'pending' };

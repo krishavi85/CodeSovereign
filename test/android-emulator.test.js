@@ -28,15 +28,25 @@ function toolchain(root, o) {
 function projectWith(dir, id) { put(path.join(dir, 'app', 'build.gradle.kts'), 'android {\n  defaultConfig {\n    applicationId = "' + id + '"\n  }\n}\n'); const apk = path.join(dir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'); put(apk, Buffer.from('apk-bytes-' + id)); return apk; }
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
+// a scripted screen: a title, a text field, an Add button and a list that gains a row when the constant is typed and the button tapped
+const nodeXml = (cls, text, pkg, clickable, box) => '<node index="0" text="' + text + '" resource-id="" class="' + cls + '" package="' + pkg + '" content-desc="" clickable="' + clickable + '" enabled="true" bounds="[' + box[0] + ',' + box[1] + '][' + box[2] + ',' + box[3] + ']" />';
+function screenXml(pkg, added, o) {
+  o = o || {}; const p = o.launcher ? 'com.android.launcher3' : pkg;
+  return '<?xml version="1.0"?><hierarchy rotation="0">' + nodeXml('android.widget.TextView', 'WorkoutLog &amp; plans', p, false, [0, 100, 1080, 200]) + nodeXml('android.widget.EditText', '', p, true, [40, 300, 800, 400]) + nodeXml('android.widget.Button', 'Add', p, true, [820, 300, 1040, 400])
+    + nodeXml('android.widget.TextView', 'first workout', p, false, [0, 500, 1080, 600]) + (added && !o.noEffect ? nodeXml('android.widget.TextView', 'csprobe7', p, false, [0, 600, 1080, 700]) : '') + '</hierarchy>';
+}
 // a scripted adb/emulator/avdmanager
 function fake(root, o) {
-  o = o || {}; const calls = []; let polls = 0; const proc = { killed: 0, exitedFlag: false };
+  o = o || {}; const calls = []; let polls = 0; const proc = { killed: 0, exitedFlag: false }; const ui = { typed: false, tapped: false, inputs: [] };
   const exec = async (cmd, args, opt) => {
     calls.push({ cmd, args: args.slice(), opt }); const base = path.basename(cmd).toLowerCase(); const has = (x) => args.indexOf(x) >= 0;
     if (/^emulator/.test(base) && has('-accel-check')) return o.accel || { code: 0, stdout: 'accel:\n0\nWHPX(10.0.26300) is installed and usable.\naccel\n', stderr: '' };
     if (/^java/.test(base)) { if (o.avdFail) return { code: 1, stdout: '', stderr: 'Error: nope' }; put(path.join(root, 'avd', emu.AVD_NAME + '.ini'), 'path=x\n'); return { code: 0, stdout: 'ok', stderr: '' }; }
     if (/^adb/.test(base)) {
       if (has('getprop')) { polls++; return { code: 0, stdout: polls >= (o.bootAfter || 2) && !o.neverBoot ? '1\n' : '\n', stderr: '' }; }
+      if (has('uiautomator')) { if (o.uiDumpFail) return { code: 1, stdout: '', stderr: 'ERROR: could not get idle state.' }; return { code: 0, stdout: 'UI hierarchy dumped to: /data/local/tmp/cs-ui.xml', stderr: '' }; }
+      if (has('cat')) { const afterTap = ui.tapped && (!o.leaveAfterTap); return { code: 0, stdout: screenXml('com.example.workoutlog', ui.tapped && ui.typed, { launcher: o.launcher || (o.leaveAfterTap && ui.tapped), noEffect: o.noEffect }), stderr: '' }; }
+      if (has('input')) { ui.inputs.push(args.slice(args.indexOf('input') + 1)); if (has('text')) ui.typed = true; if (has('tap') && ui.typed) ui.tapped = true; return { code: 0, stdout: '', stderr: '' }; }
       if (has('install')) return o.install || { code: 0, stdout: 'Performing Streamed Install\nSuccess\n', stderr: '' };
       if (has('monkey')) return o.monkey || { code: 0, stdout: 'Events injected: 1\n', stderr: '' };
       if (has('pidof')) return { code: 0, stdout: o.noPid ? '' : '4242\n', stderr: '' };
@@ -46,7 +56,7 @@ function fake(root, o) {
     return { code: 1, stdout: '', stderr: 'unexpected ' + cmd };
   };
   const started = []; const start = (cmd, args, opt) => { started.push({ cmd, args: args.slice(), opt }); return { output: () => 'emulator log', exited: () => !!(o.exitsEarly && polls >= 1) || proc.exitedFlag, kill: async () => { proc.killed++; } }; };
-  return { exec, start, calls, started, proc };
+  return { exec, start, calls, started, proc, ui };
 }
 const mk = (root, f, extra) => emu.createEmulatorRunner(Object.assign({ exec: f.exec, start: f.start, sleep: async () => { }, pollMs: 0, capture: () => null, bootTimeoutMs: 400 }, extra || {}));
 
@@ -81,7 +91,7 @@ module.exports = async (t) => {
     // ---- the happy path ----
     { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root); const seen = [];
       const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, apkSha256: sha(apk), env: {}, onStep: (s) => seen.push(s.steps.map((x) => x.status[0]).join('')) });
-      t.ok('run: all eight steps pass, in order, ending with the shutdown; the label says emulator and NOT isolated', r.status === 'passed' && r.steps.map((s) => s.id).join() === 'gate,accel,avd,boot,install,launch,observe,shutdown' && r.steps.every((s) => s.status === 'passed') && /NOT isolated/.test(r.label) && /emulator/.test(r.label) && !/verified/i.test(JSON.stringify(r)), r.steps);
+      t.ok('run: all nine steps pass, in order, ending with the shutdown; the label says emulator and NOT isolated', r.status === 'passed' && r.steps.map((s) => s.id).join() === 'gate,accel,avd,boot,install,launch,ui,observe,shutdown' && r.steps.every((s) => s.status === 'passed') && /NOT isolated/.test(r.label) && /emulator/.test(r.label) && !/verified/i.test(JSON.stringify(r)), r.steps);
       const adb = f.calls.filter((c) => /^adb/.test(path.basename(c.cmd)));
       t.ok('run: every adb call names the one emulator this run started (-s emulator-5584), so a phone or another emulator is never addressed', adb.length >= 6 && adb.every((c) => c.args[0] === '-s' && c.args[1] === 'emulator-5584'));
       t.ok('run: the emulator is started with its own port, a CodeSovereign AVD, no snapshot, software GPU and the AVD/SDK folders inside the owned folder', f.started.length === 1 && f.started[0].args.join(' ').includes('-avd ' + emu.AVD_NAME) && f.started[0].args.includes('-port') && f.started[0].args.includes('5584') && f.started[0].args.includes('-no-snapshot') && f.started[0].opt.env.ANDROID_AVD_HOME === path.join(root, 'avd') && f.started[0].opt.env.ANDROID_USER_HOME === path.join(root, 'android-user'));
@@ -91,6 +101,25 @@ module.exports = async (t) => {
       t.ok('run: the emulator is shut down (adb emu kill, then the process is killed)', adb.some((c) => c.args.includes('emu') && c.args.includes('kill')) && f.proc.killed === 1);
       t.ok('run: the evidence carries the package, the APK hash, the accel text and no absolute path', r.evidence.applicationId === 'com.example.workoutlog' && r.evidence.apkSha256 === sha(apk) && /usable/.test(r.evidence.accel) && !JSON.stringify(r).includes(root.replace(/\\/g, '\\\\')));
       t.ok('run: progress reported each step', seen.length >= 14); }
+
+    // ---- the on-screen check (A9) ----
+    { const xml = screenXml('com.example.workoutlog', true); const nodes = emu.parseUi(xml);
+      t.ok('ui parse: elements, classes, packages, text (entities decoded), clickable flags and bounds are read', nodes.length === 5 && nodes[0].text === 'WorkoutLog & plans' && nodes[1].cls === 'android.widget.EditText' && nodes[2].clickable === true && nodes[2].box.join() === '820,300,1040,400' && nodes.every((n) => n.pkg === 'com.example.workoutlog'));
+      t.ok('ui parse: garbage gives no nodes, never a throw', emu.parseUi('not xml').length === 0 && emu.parseUi(null).length === 0 && emu.parseUi('<node bounds="[1,2]"/>').length === 1); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root); const shots = [];
+      const r = await mk(root, f, { capture: () => { shots.push(1); return Buffer.alloc(2000, 1); } }).run({ root, projectDir: proj, apkPath: apk, env: {} }); const u = r.evidence.ui;
+      t.ok('ui: the app\'s window is read, the one interaction is done (tap the text field, type the constant, tap Add at the centre of its bounds), and the list gained the row', r.status === 'passed' && u.elements === 4 && u.textElements === 3 && u.texts.indexOf('WorkoutLog & plans') === 0 && u.interaction === 'typed one constant and tapped the first button' && u.visibleEffect === true && u.textElementsAfter === 4, { r: r.status, reason: r.reason, u });
+      t.ok('ui: the only input commands are a tap at the field centre, the constant csprobe7, and a tap at the button centre (integers only)', JSON.stringify(f.ui.inputs) === JSON.stringify([['tap', '420', '350'], ['text', 'csprobe7'], ['tap', '930', '350']]));
+      t.ok('ui: two screenshots (before and after the tap) were taken and are named in the evidence with relative paths', shots.length === 2 && u.screenshots.join() === '.sovereign/mobile/launch.png,.sovereign/mobile/after-tap.png' && fs.existsSync(path.join(proj, '.sovereign', 'mobile', 'after-tap.png')));
+      t.ok('ui: the pass message says smoke check, NOT a test of behaviour, NOT isolated', /smoke check/.test(r.note) && /NOT a test of its behaviour/.test(r.note) && /NOT isolated/.test(r.note)); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { noEffect: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
+      t.ok('ui: a tap with no visible effect is REPORTED (visibleEffect false), not turned into a failure: other apps look different', r.status === 'passed' && r.evidence.ui.visibleEffect === false); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { uiDumpFail: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
+      t.ok('ui: a screen that cannot be read is UI_DUMP_FAILED (and the emulator is still shut down)', r.reason === 'UI_DUMP_FAILED' && r.failedStep === 'ui' && f.proc.killed === 1); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { launcher: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
+      t.ok('ui: when another app (the launcher) is on screen instead of ours it is APP_NOT_IN_FOREGROUND and no tap is sent', r.reason === 'APP_NOT_IN_FOREGROUND' && f.ui.inputs.length === 0 && f.proc.killed === 1); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { leaveAfterTap: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
+      t.ok('ui: if our window is gone after the tap (a crash or a close) the run fails with APP_LEFT_FOREGROUND_AFTER_TAP', r.reason === 'APP_LEFT_FOREGROUND_AFTER_TAP' && r.failedStep === 'ui' && f.proc.killed === 1); }
 
     // ---- failures, each ends the run and still shuts the emulator down ----
     const failCase = async (name, o, req, want, step, started) => {

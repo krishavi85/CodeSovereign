@@ -1,6 +1,6 @@
 'use strict';
 /* A4: run the built APK in an emulator that CodeSovereign created in its own folder. Steps, in order, each with its own status:
- *   gate -> accel -> avd -> boot -> install -> launch -> observe -> shutdown
+ *   gate -> accel -> avd -> boot -> install -> launch -> ui -> observe -> shutdown
  * Nothing here downloads anything: the emulator and the system image come from the approved provisioner (A2/A4). Every process is started directly (no shell,
  * no .bat): emulator.exe, adb.exe and `java ... AvdManagerCli`. adb always names ONE device (the emulator this run started, on a fixed console port), so a
  * phone or another emulator on the machine is never touched. The package name is validated before it reaches the device shell. The emulator is shut down
@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const doctor = require('../android-doctor');
 
-const STEPS = Object.freeze(['gate', 'accel', 'avd', 'boot', 'install', 'launch', 'observe', 'shutdown']);
+const STEPS = Object.freeze(['gate', 'accel', 'avd', 'boot', 'install', 'launch', 'ui', 'observe', 'shutdown']);
 const LABEL = 'built and launched in an emulator, NOT isolated (the build and these tools ran with your user rights)';
 const IMAGE = 'system-images;' + doctor.MATRIX.platform + ';google_apis;x86_64';
 const AVD_NAME = 'codesovereign-api36';
@@ -27,6 +27,21 @@ function packageOf(projectDir) { // applicationId from the app's Gradle script (
   }
   return null;
 }
+
+/* ---- the on-screen UI, read through uiautomator's XML dump (A9) ---- */
+const XML_ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&#10;': ' ', '&#13;': ' ' };
+function parseUi(xml) {
+  const nodes = []; const re = /<node\b[^>]*>/g; let m; const text = String(xml || '');
+  while ((m = re.exec(text)) !== null && nodes.length < 2000) {
+    const a = {}; const ar = /([A-Za-z][\w-]*)="([^"]*)"/g; let x;
+    while ((x = ar.exec(m[0])) !== null) a[x[1]] = x[2].replace(/&(?:amp|lt|gt|quot|apos|#10|#13);/g, (e) => XML_ENT[e] || e);
+    const b = /^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/.exec(a.bounds || '');
+    nodes.push({ cls: a.class || '', pkg: a.package || '', text: a.text || '', id: a['resource-id'] || '', clickable: a.clickable === 'true', enabled: a.enabled !== 'false', box: b ? [Number(b[1]), Number(b[2]), Number(b[3]), Number(b[4])] : null });
+  }
+  return nodes;
+}
+const centre = (n) => (n && n.box && n.box[2] > n.box[0] && n.box[3] > n.box[1] ? [Math.round((n.box[0] + n.box[2]) / 2), Math.round((n.box[1] + n.box[3]) / 2)] : null);
+const PROBE = 'csprobe7';                                   // the one constant typed into the app: letters and digits only, nothing from outside reaches the device shell
 
 function emuEnv(root, sdk) {
   const e = process.env; const sys = e.SystemRoot || e.windir || '';
@@ -124,16 +139,45 @@ function createEmulatorRunner(opts) {
       s = begin('launch'); await adbq(['logcat', '-c'], 8000); const l = await adbq(['shell', 'monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1'], 30000);
       if (!(/Events injected: 1/.test(l.stdout || '') || l.code === 0)) { end(s, 'failed', { code: 'LAUNCH_FAILED', tail: ((l.stdout || '') + (l.stderr || '')).slice(-300) }); return finish('failed', 'launch', 'LAUNCH_FAILED'); }
       end(s, 'passed'); await sleep(Math.min(6000, pollMs * 2));
+
+      // 7. ui: the app's own window must be on screen with real content; then ONE interaction (type a constant into the first text field, tap the first button)
+      // and a second read. A pass needs the app still in the foreground afterwards; whether the tap had a visible effect is reported, not demanded (other apps differ).
+      s = begin('ui');
+      const dumpUi = async () => {
+        for (let i = 0; i < 4; i++) {
+          const dmp = await adbq(['shell', 'uiautomator', 'dump', '/data/local/tmp/cs-ui.xml'], 30000);
+          if (dmp.code === 0 && /dumped to/i.test((dmp.stdout || '') + (dmp.stderr || ''))) { const cat = await adbq(['exec-out', 'cat', '/data/local/tmp/cs-ui.xml'], 20000); const nodes = parseUi(cat.stdout || ''); if (nodes.length) return nodes; }
+          await sleep(Math.min(1500, pollMs));
+        }
+        return null;
+      };
+      const mine = (nodes) => nodes.filter((n) => n.pkg === pkg);
+      const shots = []; const shoot = (name) => { const img = capture(adb, ['-s', SERIAL, 'exec-out', 'screencap', '-p'], env); if (img && img.length > 1000 && projectDir) { try { fs.mkdirSync(path.join(projectDir, '.sovereign', 'mobile'), { recursive: true }); fs.writeFileSync(path.join(projectDir, '.sovereign', 'mobile', name), img); shots.push('.sovereign/mobile/' + name); } catch (_) { /* optional */ } } };
+      const n1 = await dumpUi();
+      if (!n1) { end(s, 'failed', { code: 'UI_DUMP_FAILED' }); return finish('failed', 'ui', 'UI_DUMP_FAILED', 'the screen content could not be read (uiautomator did not answer)'); }
+      const m1 = mine(n1); const texts1 = m1.filter((n) => n.text).map((n) => n.text.slice(0, 60));
+      if (!m1.length) { end(s, 'failed', { code: 'APP_NOT_IN_FOREGROUND' }); return finish('failed', 'ui', 'APP_NOT_IN_FOREGROUND', 'the app\'s window is not what is on screen'); }
+      shoot('launch.png');
+      const edit = m1.find((n) => /EditText$/.test(n.cls) && n.enabled && centre(n)); const button = m1.find((n) => /Button$/.test(n.cls) && n.clickable && n.enabled && centre(n));
+      const ui = { elements: m1.length, textElements: texts1.length, texts: texts1.slice(0, 8), interaction: 'none', visibleEffect: null };
+      if (edit && button) {
+        const ce = centre(edit); await adbq(['shell', 'input', 'tap', String(ce[0]), String(ce[1])], 10000); await adbq(['shell', 'input', 'text', PROBE], 10000);
+        const nMid = (await dumpUi()) || n1; const b2 = mine(nMid).find((n) => /Button$/.test(n.cls) && n.clickable && n.enabled && centre(n) && n.id === button.id) || button; const cb = centre(b2);
+        await adbq(['shell', 'input', 'tap', String(cb[0]), String(cb[1])], 10000); await sleep(Math.min(1500, pollMs));
+        const n2 = await dumpUi(); ui.interaction = 'typed one constant and tapped the first button';
+        if (!n2 || !mine(n2).length) { out.evidence.ui = ui; end(s, 'failed', { code: 'APP_LEFT_FOREGROUND_AFTER_TAP' }); return finish('failed', 'ui', 'APP_LEFT_FOREGROUND_AFTER_TAP', 'after the tap the app\'s window was no longer on screen (it may have crashed or closed)'); }
+        ui.visibleEffect = mine(n2).some((n) => n.text.indexOf(PROBE) >= 0 && !/EditText$/.test(n.cls)); ui.textElementsAfter = mine(n2).filter((n) => n.text).length; shoot('after-tap.png');
+      }
+      ui.screenshots = shots; out.evidence.ui = ui; out.evidence.screenshot = shots[0] || out.evidence.screenshot;
+      end(s, 'passed', { elements: ui.elements, effect: ui.visibleEffect });
       s = begin('observe'); const pid = await adbq(['shell', 'pidof', pkg], 8000); const running = /\d/.test((pid.stdout || '').trim());
       const lc = await adbq(['logcat', '-d', '-t', '800'], 15000); const lt = lc.stdout || ''; const esc = pkg.replace(/\./g, '\\.');
       const crashed = new RegExp('FATAL EXCEPTION[\\s\\S]{0,300}' + esc + '|ANR in ' + esc + '|Force finishing activity .*' + esc, 'i').test(lt) || /FATAL EXCEPTION/.test(lt) && new RegExp('Process: ' + esc).test(lt);
-      const shot = capture(adb, ['-s', SERIAL, 'exec-out', 'screencap', '-p'], env);
-      if (shot && shot.length > 1000 && projectDir) { try { fs.mkdirSync(path.join(projectDir, '.sovereign', 'mobile'), { recursive: true }); fs.writeFileSync(path.join(projectDir, '.sovereign', 'mobile', 'launch.png'), shot); out.evidence.screenshot = '.sovereign/mobile/launch.png'; } catch (_) { /* optional */ } }
       out.evidence.logcatTail = lt.split('\n').filter((x) => new RegExp(esc + '|AndroidRuntime|FATAL').test(x)).slice(-25).join('\n');
       out.evidence.processAlive = running; out.evidence.crashed = crashed;
       if (crashed || !running) { end(s, 'failed', { code: crashed ? 'APP_CRASHED_ON_LAUNCH' : 'APP_NOT_RUNNING' }); return finish('failed', 'observe', crashed ? 'APP_CRASHED_ON_LAUNCH' : 'APP_NOT_RUNNING'); }
       end(s, 'passed');
-      return finish('passed', null, null, 'the APK installed and the app was alive after launch with no crash in the log; this is NOT a test of its behaviour, and NOT isolated');
+      return finish('passed', null, null, 'the APK installed, the app window was on screen with content, one scripted interaction (type a constant, tap the first button) left it on screen, and the log shows no crash; this is a smoke check, NOT a test of its behaviour, and NOT isolated');
     } catch (e) {
       const cur = steps.find((x) => x.status === 'running'); if (cur) end(cur, 'failed', { code: 'ERROR' });
       return finish('failed', cur ? cur.id : null, 'ERROR', String(e && e.message || e).slice(0, 200));
@@ -142,4 +186,4 @@ function createEmulatorRunner(opts) {
   return { run };
 }
 
-module.exports = { STEPS, LABEL, IMAGE, AVD_NAME, SERIAL, PORT, PKG_RE, packageOf, createEmulatorRunner, emuEnv };
+module.exports = { parseUi, PROBE, STEPS, LABEL, IMAGE, AVD_NAME, SERIAL, PORT, PKG_RE, packageOf, createEmulatorRunner, emuEnv };
