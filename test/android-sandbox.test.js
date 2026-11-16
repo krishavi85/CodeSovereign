@@ -1,0 +1,132 @@
+'use strict';
+/* A11: building inside Windows Sandbox: host-side gates, the snapshot, the exact configuration, the hash-chained execution ledger, and reading the results back as untrusted data.
+ * A fake launcher plays the part of the Sandbox: no VM is started, nothing is downloaded. */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+
+const APP = path.join(__dirname, '..');
+const sbx = require(path.join(APP, 'electron', 'lib', 'android-build', 'sandbox'));
+
+const put = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s === undefined ? '' : s); };
+function toolchain(root) {
+  put(path.join(root, 'jdk-17', 'release'), 'JAVA_VERSION="17.0.21"\n'); put(path.join(root, 'jdk-17', 'bin', 'java.exe')); put(path.join(root, 'jdk-17', 'bin', 'javac.exe'));
+  const sdk = path.join(root, 'sdk'); put(path.join(sdk, 'platform-tools', 'adb.exe')); put(path.join(sdk, 'platforms', 'android-36', 'source.properties'), 'AndroidVersion.ApiLevel=36\n');
+  put(path.join(sdk, 'build-tools', '35.0.0', 'source.properties'), 'Pkg.Revision=35.0.0\n'); put(path.join(sdk, 'build-tools', '35.0.0', 'aapt2.exe')); put(path.join(sdk, 'licenses', 'android-sdk-license'), 'abc\n');
+  put(path.join(root, 'gradle-8.13', 'lib', 'gradle-launcher-8.13.jar'));
+}
+const SETTINGS = 'pluginManagement {\n  repositories {\n    google()\n    mavenCentral()\n    gradlePluginPortal()\n  }\n}\ndependencyResolutionManagement {\n  repositories {\n    google()\n    mavenCentral()\n  }\n}\nrootProject.name = "W"\ninclude(":app")\n';
+function project(dir, o) { o = o || {}; put(path.join(dir, 'settings.gradle.kts'), o.settings || SETTINGS); put(path.join(dir, 'build.gradle.kts'), 'plugins { }\n'); put(path.join(dir, 'app', 'build.gradle.kts'), o.app || 'plugins { id("com.android.application") }\ndependencies { implementation("androidx.core:core-ktx:1.13.1") }\n'); put(path.join(dir, 'gradle.properties'), 'org.gradle.jvmargs=-Xmx2g\n'); put(path.join(dir, 'app', 'src', 'main', 'A.kt'), 'class A\n'); }
+function zip(names) {
+  const locals = [], cds = []; let off = 0;
+  for (const n of names) { const nb = Buffer.from(n); const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(nb.length, 26); const l = Buffer.concat([lh, nb]); const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(nb.length, 28); cd.writeUInt32LE(off, 42); cds.push(Buffer.concat([cd, nb])); locals.push(l); off += l.length; }
+  const cdb = Buffer.concat(cds); const e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(names.length, 8); e.writeUInt16LE(names.length, 10); e.writeUInt32LE(cdb.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat(locals.concat([cdb, e, Buffer.alloc(900)]));
+}
+const TREE = 'debugRuntimeClasspath - x\n+--- androidx.core:core-ktx:1.13.1\n|    \\--- org.jetbrains.kotlin:kotlin-stdlib:1.9.24 -> 2.1.21 (*)\n\\--- project :app\n';
+const XML = '<?xml version="1.0"?>\n<testsuite name="T" tests="2" skipped="0" failures="0" errors="0">\n</testsuite>\n';
+const GOODC = { hostCanaryVisible: false, hostProjectsFolderVisible: false, hostUserProfileVisible: false, hostToolchainPathVisible: false, writeToolchain: 'refused', writeSdk: 'refused', writeProjectSnapshot: 'refused', deleteInInput: 'refused', dnsResolved: true, usersFolderEntries: ['Public', 'WDAGUtilityAccount'] };
+const stage = (name, exit, extra) => Object.assign({ name, exit, timedOut: false, seconds: 3 }, extra || {});
+
+// the pretend Sandbox: finds the job's output folder in the .wsb and writes what a real run would write
+function fakeLauncher(o) {
+  o = o || {}; const launched = [];
+  const fn = async (wsbFile) => {
+    launched.push(wsbFile); if (o.fail) throw Object.assign(new Error('feature is off'), { code: 'SANDBOX_MISSING' });
+    const x = fs.readFileSync(wsbFile, 'utf8'); const m = /<HostFolder>([^<]*)<\/HostFolder><SandboxFolder>C:\\sbx\\out/.exec(x); const outDir = m[1].replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+    if (o.never) return { stop: async () => { fn.stopped = (fn.stopped || 0) + 1; } };
+    put(path.join(outDir, 'controls.json'), JSON.stringify(Object.assign({}, GOODC, o.controls || {})));
+    const stages = o.stages || [stage('deps', 0), stage('build', 0), stage('tests', 0)];
+    put(path.join(outDir, 'deps.out.txt'), o.depsText === undefined ? TREE : o.depsText); put(path.join(outDir, 'deps.err.txt'), o.depsErr || ''); put(path.join(outDir, 'build.err.txt'), o.buildErr || '');
+    if (o.xml !== null) put(path.join(outDir, 'test-results', 'TEST-T.xml'), o.xml || XML);
+    if (o.apk !== null) fs.writeFileSync(path.join(outDir, 'app-debug.apk'), o.apk || zip(['AndroidManifest.xml', 'classes.dex', 'resources.arsc']));
+    if (o.extra) for (const [n, c] of Object.entries(o.extra)) put(path.join(outDir, n), c);
+    put(path.join(outDir, 'status.json'), JSON.stringify({ started: 'x', finished: 'y', stages }));
+    if (!o.noDone) put(path.join(outDir, 'done.json'), '{"done":true}');
+    return { stop: async () => { fn.stopped = (fn.stopped || 0) + 1; } };
+  };
+  fn.launched = launched; return fn;
+}
+
+module.exports = async (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'andr-sbx-')); let n = 0; const dir = () => { const d = path.join(base, 'c' + (++n)); fs.mkdirSync(d, { recursive: true }); return d; };
+  try {
+    const mk = (over) => { const lab = dir(), tc = dir(); if (!(over && over.noToolchain)) toolchain(tc); const launch = fakeLauncher(over && over.sandbox); const b = sbx.createSandboxBuilder({ lab, toolchainRoot: tc, launch, sleep: over && over.realSleep ? (ms) => new Promise((r) => setTimeout(r, 5)) : async () => { }, pollMs: 0, timeoutMs: (over && over.timeoutMs) || 200, hostUserName: 'hostuser' }); return { b, lab, tc, launch }; };
+    const proj = () => { const p = dir(); project(p); return p; };
+
+    // ---- gates, before any Sandbox ----
+    { const { b, launch, lab } = mk({ noToolchain: true }); const r = await b.run({ projectDir: proj() }); t.ok('gate: an incomplete toolchain is blocked with the doctor\'s reason; no Sandbox, no job folder, no ledger', r.status === 'blocked' && r.failedStage === 'toolchain' && r.reason === 'JDK_MISSING' && launch.launched.length === 0 && !fs.existsSync(path.join(lab, 'jobs')) && !fs.existsSync(path.join(lab, 'execution-ledger.jsonl'))); }
+    { const { b, launch } = mk(); const p = dir(); project(p, { app: 'repositories { maven { url = uri("https://evil.example/r") } }\n' }); const r = await b.run({ projectDir: p });
+      t.ok('gate: the unchanged dependency-source scan runs on the host first: a project with an unapproved repository never reaches a Sandbox', r.status === 'blocked' && r.reason === 'DEPENDENCY_SOURCE_NOT_ALLOWED' && launch.launched.length === 0 && r.report.dependencySources.violations.length >= 1); }
+    { const { b, launch } = mk(); const p = proj(); put(path.join(p, 'app', 'big.bin'), Buffer.alloc(6 * 1024 * 1024)); const r = await b.run({ projectDir: p }); t.ok('snapshot: a file over 5 MB refuses the job (FILE_TOO_LARGE) before any Sandbox', r.reason === 'FILE_TOO_LARGE' && launch.launched.length === 0); }
+    { const { b, launch } = mk(); const p = proj(); let linked = true; try { fs.symlinkSync(path.join(p, 'app'), path.join(p, 'app-link'), 'junction'); } catch (_) { linked = false; }
+      if (linked) { const r = await b.run({ projectDir: p }); t.ok('snapshot: a link/junction inside the project refuses the job before any Sandbox (the source scan or the snapshot catches it): nothing outside the project can be pulled in through it', (r.reason === 'LINK_IN_PROJECT' || r.reason === 'DEPENDENCY_SOURCE_NOT_ALLOWED') && r.status === 'blocked' && launch.launched.length === 0, r.reason); } else t.ok('snapshot: link test skipped (no permission to create a junction here)', true); }
+    { const { b, lab } = mk(); const p = proj(); put(path.join(p, 'build', 'junk.txt'), 'x'); put(path.join(p, '.gradle', 'c'), 'x'); put(path.join(p, 'local.properties'), 'sdk.dir=C:\\x'); put(path.join(p, '.git', 'HEAD'), 'ref'); put(path.join(p, 'app', 'build', 'o.apk'), 'x');
+      await b.run({ projectDir: p }); const jobs = fs.readdirSync(path.join(lab, 'jobs')); const snap = path.join(lab, 'jobs', jobs[0], 'in', 'project');
+      const names = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) w(path.join(d, e.name)); else names.push(path.relative(snap, path.join(d, e.name)).replace(/\\/g, '/')); } })(snap);
+      t.ok('snapshot: build output, .gradle, .git, local.properties are left out; sources and scripts are in', !names.some((x) => /^(build|\.gradle|\.git)\//.test(x) || /(^|\/)build\//.test(x) || x === 'local.properties') && names.includes('app/src/main/A.kt') && names.includes('settings.gradle.kts'), names); }
+
+    // ---- the configuration ----
+    { const { b, lab, tc } = mk(); const tcOf = () => tc; await b.run({ projectDir: proj() }); const job = fs.readdirSync(path.join(lab, 'jobs'))[0]; const x = fs.readFileSync(path.join(lab, 'jobs', job, 'job.wsb'), 'utf8');
+      const maps = x.match(/<MappedFolder>[\s\S]*?<\/MappedFolder>/g) || [];
+      t.ok('wsb: exactly three folders are mapped: toolchain READ-ONLY, project snapshot READ-ONLY, one output folder read-write, each at a fixed place', maps.length === 3 && /SandboxFolder>C:\\sbx\\toolchain<[\s\S]*ReadOnly>true</.test(maps[0]) && /SandboxFolder>C:\\sbx\\in<[\s\S]*ReadOnly>true</.test(maps[1]) && /SandboxFolder>C:\\sbx\\out<[\s\S]*ReadOnly>false</.test(maps[2]));
+      t.ok('wsb: networking on (dependencies), and clipboard, printers, audio, video and vGPU all disabled; protected client on', /<Networking>Enable</.test(x) && /<ClipboardRedirection>Disable</.test(x) && /<PrinterRedirection>Disable</.test(x) && /<AudioInput>Disable</.test(x) && /<VideoInput>Disable</.test(x) && /<VGpu>Disable</.test(x) && /<ProtectedClient>Enable</.test(x));
+      t.ok('wsb: the only command is the fixed driver from the read-only input; the lab folder, the user profile and the host project are not mapped', /<LogonCommand><Command>powershell\.exe -NoProfile -ExecutionPolicy Bypass -File C:\\sbx\\in\\run-build\.ps1<\/Command><\/LogonCommand>/.test(x) && (() => { const hosts = (x.match(/<HostFolder>([^<]*)<\/HostFolder>/g) || []).map((h) => h.replace(/<\/?HostFolder>/g, '')); return hosts.length === 3 && !hosts.includes(lab) && !hosts.includes(path.dirname(lab)) && !hosts.some((h) => /outside/.test(h)) && hosts.every((h) => h.startsWith(path.join(lab, 'jobs')) || h === tcOf(lab)); })() && (x.match(/<LogonCommand>/g) || []).length === 1); }
+
+    // ---- the happy path and the ledger ----
+    { const { b, lab, launch } = mk(); const p = proj(); const r = await b.run({ projectDir: p });
+      t.ok('run: all five stages pass; the label names Windows Sandbox and never says verified', r.status === 'passed' && r.stages.every((s) => s.status === 'passed') && r.isolation === 'WINDOWS_SANDBOX' && /Windows Sandbox/.test(r.label) && !/\bverified\b/.test(r.label.replace(/not "verified"/, '')) && launch.launched.length === 1, r.stages);
+      t.ok('run: dependencies come from the parsed list, unit-test counts from the XML, the APK is hashed and COPIED to a host result folder, and the controls passed', r.report.resolution.count === 2 && r.report.unitTests.tests === 2 && /^[0-9a-f]{64}$/.test(r.report.apk.sha256) && fs.existsSync(r.apkPath) && crypto.createHash('sha256').update(fs.readFileSync(r.apkPath)).digest('hex') === r.report.apk.sha256 && r.report.controls.pass === true && r.report.controls.networkOn === true);
+      t.ok('run: the APK path is not an enumerable field (a JSON copy of the result carries no path)', !('apkPath' in JSON.parse(JSON.stringify(r))) && !/[A-Za-z]:\\\\/.test(JSON.stringify(r.report)));
+      const lines = fs.readFileSync(sbx.createSandboxBuilder({ lab }).ledgerFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+      t.ok('ledger: two entries per run, written before and after the Sandbox, chained, and verifiable', lines.length === 2 && lines[0].event === 'started' && lines[1].event === 'finished' && lines[1].prev === lines[0].hash && sbx.ledgerVerify(path.join(lab, 'execution-ledger.jsonl')).ok === true && r.ledger.verified === true);
+      t.ok('ledger: the started entry records the exact configuration: config hash, network, the three mappings with their modes, the command, the driver hash, the project tree hash and file count, the toolchain matrix', /^[0-9a-f]{64}$/.test(lines[0].sandbox.wsbSha256) && lines[0].sandbox.networking === 'Enable' && lines[0].sandbox.mapped.map((m) => m.mode).join() === 'read-only,read-only,read-write' && /run-build\.ps1/.test(lines[0].command) && /^[0-9a-f]{64}$/.test(lines[0].driverSha256) && /^[0-9a-f]{64}$/.test(lines[0].project.treeSha256) && lines[0].project.files >= 4 && lines[0].toolchain.matrix.gradle === '8.13');
+      t.ok('ledger: the finished entry records the outcome, the stage results, the control result and the output hashes', lines[1].outcome === 'ok' && lines[1].controlsPass === true && lines[1].apkSha256 === r.report.apk.sha256 && lines[1].stages.length === 5 && lines[1].dependencies === 2 && lines[1].tests === 2);
+      const r2 = await b.run({ projectDir: p }); t.ok('ledger: a second run extends the same chain (four entries, still valid)', sbx.ledgerVerify(path.join(lab, 'execution-ledger.jsonl')).entries === 4 && r2.ledger.verified === true && r2.runId !== r.runId);
+      const f = path.join(lab, 'execution-ledger.jsonl'); const raw = fs.readFileSync(f, 'utf8'); const L = raw.split('\n').filter(Boolean);
+      fs.writeFileSync(f, raw.replace('"outcome":"ok"', '"outcome":"fine"')); t.ok('ledger: editing a recorded outcome is detected', sbx.ledgerVerify(f).ok === false);
+      fs.writeFileSync(f, L.filter((_, i) => i !== 1).join('\n') + '\n'); t.ok('ledger: deleting an entry from the middle is detected', sbx.ledgerVerify(f).ok === false);
+      fs.writeFileSync(f, L.slice(1).join('\n') + '\n'); t.ok('ledger: deleting the first entries is detected', sbx.ledgerVerify(f).ok === false);
+      fs.writeFileSync(f, raw); t.ok('ledger: restoring the original makes it valid again', sbx.ledgerVerify(f).ok === true); }
+
+    // ---- controls under THIS configuration ----
+    for (const [name, over] of [['the host canary is visible inside', { hostCanaryVisible: true }], ['the host user profile is visible inside', { hostUserProfileVisible: true }], ['the toolchain can be written', { writeToolchain: 'SUCCEEDED' }], ['the SDK can be written', { writeSdk: 'SUCCEEDED' }], ['the project snapshot can be written', { writeProjectSnapshot: 'SUCCEEDED' }], ['the snapshot input can be deleted', { deleteInInput: 'SUCCEEDED' }], ['the host\'s own toolchain path exists inside', { hostToolchainPathVisible: true }], ['the host user name is in the Sandbox Users folder', { usersFolderEntries: ['hostuser'] }]]) {
+      const { b, lab } = mk({ sandbox: { controls: over } }); const r = await b.run({ projectDir: proj() });
+      const last = fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop();
+      t.ok('controls: if ' + name + ', a successful build is NOT reported as passed (SANDBOX_CONTROLS_FAILED) and the ledger says so', r.status === 'failed' && r.reason === 'SANDBOX_CONTROLS_FAILED' && JSON.parse(last).outcome === 'controls_failed' && JSON.parse(last).controlsPass === false); }
+    { const { b } = mk({ sandbox: { controls: { dnsResolved: false } } }); const r = await b.run({ projectDir: proj() }); t.ok('controls: no network inside is reported (networkOn false) but is not a boundary failure', r.status === 'passed' && r.report.controls.networkOn === false); }
+
+    // ---- stage failures read back from the Sandbox ----
+    const fail = async (name, sandbox, want, stg) => { const { b } = mk({ sandbox }); const r = await b.run({ projectDir: proj() }); t.ok('failure: ' + name, r.status === 'failed' && r.reason === want && r.failedStage === stg && r.stages.slice(0).filter((s) => s.status === 'pending').length === 0, { reason: r.reason, stage: r.failedStage }); return r; };
+    await fail('dependency resolution exits non-zero -> DEPENDENCY_RESOLUTION_FAILED', { stages: [stage('deps', 1)] }, 'DEPENDENCY_RESOLUTION_FAILED', 'dependencyResolution');
+    await fail('a network error in the dependency step -> GRADLE_DEPENDENCIES_UNAVAILABLE', { stages: [stage('deps', 1)], depsErr: 'Could not GET https://dl.google.com/x' }, 'GRADLE_DEPENDENCIES_UNAVAILABLE', 'dependencyResolution');
+    await fail('exit 0 but no dependencies listed -> NO_DEPENDENCIES_REPORTED', { depsText: 'nothing\n' }, 'NO_DEPENDENCIES_REPORTED', 'dependencyResolution');
+    await fail('a dependency list over the size limit is ignored (4 MB cap) -> NO_DEPENDENCIES_REPORTED', { depsText: TREE + 'x'.repeat(4 * 1024 * 1024 + 10) }, 'NO_DEPENDENCIES_REPORTED', 'dependencyResolution');
+    await fail('a timed-out Gradle step -> TIMED_OUT', { stages: [stage('deps', -2, { timedOut: true })] }, 'TIMED_OUT', 'dependencyResolution');
+    await fail('the build exits non-zero -> ANDROID_BUILD_FAILED', { stages: [stage('deps', 0), stage('build', 1)] }, 'ANDROID_BUILD_FAILED', 'build');
+    await fail('unit tests exit non-zero -> UNIT_TESTS_FAILED', { stages: [stage('deps', 0), stage('build', 0), stage('tests', 1)] }, 'UNIT_TESTS_FAILED', 'unitTests');
+    await fail('exit 0 but no test result files -> NO_TESTS_RAN (zero tests is not a pass)', { xml: null }, 'NO_TESTS_RAN', 'unitTests');
+    await fail('no APK came back -> APK_MISSING', { apk: null }, 'APK_MISSING', 'apkInspection');
+    await fail('a non-zip APK -> APK_NOT_A_VALID_ZIP', { apk: Buffer.concat([Buffer.from('not a zip'), Buffer.alloc(2000)]) }, 'APK_NOT_A_VALID_ZIP', 'apkInspection');
+    await fail('an APK without classes.dex -> APK_INCOMPLETE', { apk: zip(['AndroidManifest.xml']) }, 'APK_INCOMPLETE', 'apkInspection');
+
+    // ---- the Sandbox misbehaves ----
+    { const { b, lab, launch } = mk({ sandbox: { extra: { 'evil.exe': 'MZ', 'notes.txt': 'x' } } }); const r = await b.run({ projectDir: proj() }); const res = fs.readdirSync(path.join(lab, 'jobs', r.runId, 'result'));
+      t.ok('untrusted output: files the Sandbox was never meant to write are listed as unexpected, never copied to the result folder and never run', r.report.unexpectedOutputs.sort().join() === 'evil.exe,notes.txt' && res.join() === 'app-debug.apk' && r.status === 'passed'); }
+    { const { b, lab } = mk({ timeoutMs: 40, realSleep: true, sandbox: { never: true } }); const r = await b.run({ projectDir: proj() }); const last = JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop());
+      t.ok('timeout: a Sandbox that never finishes is SANDBOX_TIMED_OUT, is stopped, and the ledger records the timeout', r.reason === 'SANDBOX_TIMED_OUT' && last.outcome === 'timeout'); }
+    { const { b, launch } = mk({ sandbox: { noDone: true } }); const r = await b.run({ projectDir: proj() }); t.ok('timeout: without the done marker the run waits and then times out; a marker the Sandbox did not write is never assumed', r.reason === 'SANDBOX_TIMED_OUT'); }
+    { const { b, lab } = mk({ sandbox: { fail: true } }); const r = await b.run({ projectDir: proj() }); const last = JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop());
+      t.ok('launch failure: a Sandbox that cannot start (feature off) is SANDBOX_LAUNCH_FAILED and the ledger says launch_failed', r.reason === 'SANDBOX_LAUNCH_FAILED' && last.outcome === 'launch_failed'); }
+    { const { b, lab } = mk({ timeoutMs: 5000, realSleep: true, sandbox: { never: true } }); const ac = new AbortController(); setTimeout(() => ac.abort(), 20); const r = await b.run({ projectDir: proj(), signal: ac.signal });
+      t.ok('cancel: a cancelled run stops the Sandbox and records cancelled', r.reason === 'CANCELLED' && JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop()).outcome === 'cancelled'); }
+
+    // ---- static guards ----
+    const src = fs.readFileSync(path.join(APP, 'electron', 'lib', 'android-build', 'sandbox.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    t.ok('guards: the host module starts only WindowsSandbox.exe (one spawn), no shell, no exec of anything the Sandbox wrote, no network code', (src.match(/spawn\(/g) || []).length === 1 && /WindowsSandbox\.exe/.test(src) && !/shell\s*:\s*true|execSync|execFile|(^|[^.\w])exec\(|require\('(https?|net|dns)'\)|fetch\s*\(/.test(src));
+    const ps = fs.readFileSync(path.join(APP, 'scripts', 'android', 'sandbox', 'run-build.ps1'), 'utf8');
+    t.ok('guards: the Sandbox driver is ASCII, runs exactly three Gradle commands (dependencies, assembleDebug, testDebugUnitTest), downloads nothing itself and evaluates no strings', /^[\x00-\x7F]*$/.test(ps) && (ps.match(/Invoke-Stage '/g) || []).length === 3 && /':app:dependencies', '--configuration', 'debugRuntimeClasspath'/.test(ps) && /@\('assembleDebug'\)/.test(ps) && /@\('testDebugUnitTest'\)/.test(ps) && !/Invoke-Expression|\biex\b|Invoke-WebRequest|\biwr\b|\bcurl\b|DownloadFile|Start-BitsTransfer|Invoke-RestMethod/i.test(ps));
+    t.ok('guards: the driver writes only into C:\\work and C:\\sbx\\out, and tests that the read-only mappings refuse writes', !/Set-Content[^\n]*\$(tool|in)[^\n]*\n/.test(ps.replace(/try \{[^\n]*\} catch[^\n]*/g, '')) && /writeToolchain/.test(ps) && /writeProjectSnapshot/.test(ps));
+  } finally { try { fs.rmSync(base, { recursive: true, force: true }); } catch (_) { /* temp cleaner */ } }
+};
