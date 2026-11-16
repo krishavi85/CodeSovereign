@@ -35,9 +35,14 @@
     var out = '<div class="atc-box"><b>Build the open project</b> <span class="atc-muted">runs the project\'s own Gradle scripts with your user rights; you approve each run in a native window first</span><br>' +
       '<button class="btn sm" data-atc="build"' + (busy || running || !ready ? ' disabled' : '') + '>Build this project...</button> ' +
       '<button class="btn sm" data-atc="buildrun"' + (busy || running || !ready || !emuOk ? ' disabled' : '') + '>Build and run in the emulator...</button> ' +
-      (running ? '<button class="btn sm" data-atc="cancelbuild">Cancel</button> ' : '') + (ready ? '' : '<span class="atc-muted">needs the toolchain above to be ready</span>');
+      (running ? '<button class="btn sm" data-atc="cancelbuild">Cancel</button> ' : '') + (ready ? '' : '<span class="atc-muted">needs the toolchain above to be ready</span>') +
+      '<br><span class="atc-muted">Safer: build inside Windows Sandbox, a disposable virtual machine (your files are not visible to it; it can reach the internet and one Windows service of this PC). Needs the Windows feature "Windows Sandbox", which you turn on yourself.</span><br>' +
+      '<button class="btn sm" data-atc="sbuild"' + (busy || running || !ready ? ' disabled' : '') + '>Build in Windows Sandbox...</button> ' +
+      '<button class="btn sm" data-atc="sbuildrun"' + (busy || running || !ready || !emuOk ? ' disabled' : '') + '>Sandbox build, then run in the emulator...</button> ';
     if (b && b.state && b.state !== 'idle') {
-      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + ' - ' + (running ? 'running' : 'finished') + (b.previous ? ' (the previous run, kept in the project)' : '') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
+      var viaSb = b.isolation === 'windows-sandbox';
+      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + (viaSb ? ' (inside Windows Sandbox)' : '') + ' - ' + (running ? 'running' : 'finished') + (b.previous ? ' (the previous run, kept in the project)' : '') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
+      if (running && b.phase) out += '<div class="atc-note" role="status">' + esc(b.phase) + '</div>';
       if (b.emulatorRequested) out += listHtml(EMU, b.emulatorSteps, 'atc-stages');
       var r = b.result;
       if (r) out += '<div class="atc-note">' + esc(r.status === 'passed' ? 'Passed.' : r.status === 'blocked' ? 'Blocked.' : 'Did not pass.') + (r.reason ? ' ' + esc(r.reason) : '') + (r.failedStep ? ' (at ' + esc(r.failedStep) + ')' : '') + (r.note ? '<br><span class="atc-muted">' + esc(r.note) + '</span>' : '') + '</div>';
@@ -47,6 +52,14 @@
       if (s.apk) bits.push('APK ' + esc(Math.round(s.apk.bytes / 1024)) + ' KB, SHA-256 ' + esc(String(s.apk.sha256).slice(0, 16)) + '...');
       if (s.emulator) bits.push('emulator: ' + esc(s.emulator.status) + (s.emulator.processAlive ? ', app alive' : '') + (s.emulator.crashed ? ', CRASHED' : ''));
       if (bits.length) out += '<div class="atc-muted">' + bits.join(' &middot; ') + '</div>';
+      var sb = s.sandbox;
+      if (sb) {
+        var ho = sb.hostObserved || {}; var ok = ho.ok === true;
+        out += '<div class="atc-box"><b>Windows Sandbox: what this app checked itself, outside the VM</b><br>' +
+          (ok ? 'toolchain unchanged &middot; read-only input unchanged &middot; canary file unchanged &middot; results folder plain' : '<span class="atc-warn">A CHECK FAILED: ' + [ho.toolchainUnchanged === false ? 'toolchain changed' : '', ho.readOnlyInputUnchanged === false ? 'read-only input changed' : '', ho.hostCanaryUnchanged === false ? 'canary changed' : '', ho.outputFolderIsPlain === false ? 'results folder not plain' : ''].filter(Boolean).map(esc).join(', ') + ' (the run is not used)</span>') + '<br>' +
+          '<span class="atc-muted">The VM\'s own report of its controls: ' + (sb.controlsPass ? 'passed' : 'FAILED') + ' (it can be forged by the build, so it is not what decides). Network was ON inside the VM.' + (sb.junkBytes ? ' ' + esc(Math.round(sb.junkBytes / 1048576)) + ' MB of unexpected files were removed.' : '') + (sb.linksRemoved ? ' ' + esc(sb.linksRemoved) + ' link(s) were removed.' : '') + '</span>' +
+          (sb.ledger && sb.ledger.startedSeq != null ? '<br><span class="atc-muted">Execution record: entries ' + esc(sb.ledger.startedSeq) + ' and ' + esc(sb.ledger.finishedSeq) + (sb.ledger.verified ? ', hash chain valid' : ', hash chain NOT verified') + '.</span>' : '') + '</div>';
+      }
       if (s.violations && s.violations.length) out += '<ul class="atc-viol">' + s.violations.map(function (v) { return '<li>' + esc(v.where || '') + ' ' + esc(v.code) + ' <span class="atc-muted">' + esc(v.detail) + '</span></li>'; }).join('') + '</ul>';
       out += '<div class="atc-muted">' + esc(b.label || LABEL) + '</div>';
     }

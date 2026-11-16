@@ -17,10 +17,10 @@
   }
   function bapi() { return window.desktop && window.desktop.androidBuild ? window.desktop.androidBuild : null; }
   function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) { st.build = r; if (r.state === 'finished' && st.notice === 'Build started.') st.notice = ''; } }, function () { /* keep */ }); }
-  function startBuild(withEmulator) {
+  function startBuild(withEmulator, withSandbox) {
     var b = bapi(); if (!b || st.busy || (st.build && st.build.state === 'running')) return;
     st.busy = true; st.error = ''; st.notice = ''; repaint();
-    b.start(withEmulator).then(function (r) {
+    b.start(withEmulator, withSandbox).then(function (r) {
       st.busy = false;
       if (!r || !r.ok) { st.error = fail(r); return; }
       st.notice = r.status === 'started' ? 'Build started.' : view().say(r);
@@ -55,8 +55,10 @@
     else if (k === 'packages') step('packages', function (a) { return a.packagesInstall(); });
     else if (k === 'remove') step('remove', function (a) { return a.remove(); });
     else if (k === 'adopt') step('adopt', function (a) { return a.adopt(); });
-    else if (k === 'build') startBuild(false);
-    else if (k === 'buildrun') startBuild(true);
+    else if (k === 'build') startBuild(false, false);
+    else if (k === 'buildrun') startBuild(true, false);
+    else if (k === 'sbuild') startBuild(false, true);
+    else if (k === 'sbuildrun') startBuild(true, true);
     else if (k === 'cancelbuild') { var b0 = bapi(); if (b0) b0.cancel().then(function () { return pollBuild(); }).then(repaint); }
     else if (k === 'refresh') { refresh().then(repaint); }
   });

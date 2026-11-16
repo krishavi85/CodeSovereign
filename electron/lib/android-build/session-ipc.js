@@ -6,7 +6,7 @@ const { validate } = require('../modelstudio/schema');
 const { clean } = require('../modelstudio/ipc');
 
 const OBJ = (properties, required) => ({ type: 'object', additionalProperties: false, properties, required: required || [] });
-const REQ = { status: OBJ({}), start: OBJ({ emulator: { type: 'boolean' } }), cancel: OBJ({}) };
+const REQ = { status: OBJ({}), start: OBJ({ emulator: { type: 'boolean' }, sandbox: { type: 'boolean' } }), cancel: OBJ({}) };
 const RES = { status: { type: 'object', required: ['ok', 'state'] }, start: { type: 'object', required: ['ok', 'status'] }, cancel: { type: 'object', required: ['ok', 'status'] } };
 const TABLE = Object.keys(REQ).map((k) => ['androidbuild:' + k, k]);
 const CHANNELS = TABLE.map((t) => t[0]);
@@ -21,7 +21,7 @@ function makeHandler(name, sess) {
     if (p === null || typeof p !== 'object' || Array.isArray(p)) return { ok: false, code: 'BAD_REQUEST', error: 'the request must be an object' };
     const errs = validate(REQ[name], p); if (errs.length) return { ok: false, code: 'BAD_REQUEST', error: clean(errs[0]) };
     try {
-      const raw = name === 'start' ? await sess.start({ emulator: p.emulator === true }) : name === 'status' ? sess.status() : sess.cancel();
+      const raw = name === 'start' ? await sess.start({ emulator: p.emulator === true, sandbox: p.sandbox === true }) : name === 'status' ? sess.status() : sess.cancel();
       const out = Object.assign({ ok: true }, raw);
       if (validate(RES[name], out).length) return { ok: false, code: 'BAD_RESPONSE', error: 'the response did not match its schema' };
       if (leaks(out, 0) || ABS.test(JSON.stringify(out))) return { ok: false, code: 'BAD_RESPONSE', error: 'the response named a path' };

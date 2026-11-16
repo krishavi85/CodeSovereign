@@ -660,6 +660,7 @@ function registerIpc() {
      built here from the open project; the page sees a sanitized status only (no path). One run at a time; cancel needs no approval. ---- */
   const androidBuild = require('./lib/android-build/session').createBuildSession({
     getRoot: () => workspace.getRoot(),
+    sandboxBuilder: () => require('./lib/android-build/sandbox').createSandboxBuilder({ lab: require('./lib/android-doctor').sandboxLab(), toolchainRoot: require('./lib/android-doctor').fixedRoot() }),
     confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
     audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'androidbuild', null, detail); } catch (_) { /* best effort */ } }
   });

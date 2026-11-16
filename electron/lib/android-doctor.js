@@ -20,6 +20,8 @@ function ownedRoot(env) {
 
 // the folder the APPLICATION manages (A2): LOCALAPPDATA only; the CODESOVEREIGN_TOOLCHAIN_DIR override used for discovery is deliberately NOT honoured here
 function fixedRoot() { return ownedRoot({ LOCALAPPDATA: process.env.LOCALAPPDATA }); }
+// A13: the folder for Windows Sandbox jobs and the execution ledger: next to the toolchain folder (not inside it, so removing the toolchain keeps the ledger)
+function sandboxLab() { return path.join(path.dirname(path.dirname(fixedRoot())), 'sandbox'); }
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } };
@@ -97,4 +99,4 @@ function diagnose(opts) {
   return result;
 }
 
-module.exports = { diagnose, MATRIX, ownedRoot, fixedRoot, jdkMajorOf };
+module.exports = { diagnose, MATRIX, ownedRoot, fixedRoot, sandboxLab, jdkMajorOf };

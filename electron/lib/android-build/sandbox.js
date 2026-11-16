@@ -156,12 +156,28 @@ function defaultLaunch(wsbFile) {
   return Promise.resolve({ stop: async () => { try { child.kill(); } catch (_) { /* gone */ } } });
 }
 
+/* the host tripwire: a file outside every mapped folder with a random token; if it ever changes the run is not used */
+function ensureCanary(lab) {
+  const f = path.join(lab, 'outside', 'host-canary.txt');
+  try { if (!fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'CodeSovereign host canary, never mapped into a Sandbox: ' + crypto.randomBytes(16).toString('hex') + '\n'); } } catch (_) { /* optional */ }
+  return f;
+}
+/* each job keeps a snapshot and a result: keep the newest few, delete the rest (the ledger is never touched) */
+function pruneJobs(lab, keep) {
+  const dirp = path.join(lab, 'jobs'); let names = []; try { names = fs.readdirSync(dirp); } catch (_) { return 0; }
+  const withTime = names.map((n) => { try { const st = fs.lstatSync(path.join(dirp, n)); return st.isDirectory() && !st.isSymbolicLink() && /^sbx_[0-9a-f]{12}$/.test(n) ? { n, t: st.mtimeMs } : null; } catch (_) { return null; } }).filter(Boolean).sort((a, b) => b.t - a.t);
+  let removed = 0; for (const j of withTime.slice(Math.max(0, keep))) { try { fs.rmSync(path.join(dirp, j.n), { recursive: true, force: true }); removed++; } catch (_) { /* in use: stays */ } }
+  return removed;
+}
+
 function createSandboxBuilder(opts) {
   const o = opts || {};
   const lab = o.lab || 'C:\\RecoveredProjects\\sandbox-lab';
   const toolchainRoot = o.toolchainRoot || doctor.fixedRoot();
   const launch = o.launch || defaultLaunch; const sleep = o.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const timeoutMs = o.timeoutMs || 40 * 60 * 1000; const pollMs = o.pollMs == null ? 3000 : o.pollMs;
+  const startTimeoutMs = o.startTimeoutMs || Math.min(5 * 60 * 1000, timeoutMs);   // the VM writes its first result within about a minute; none in 5 minutes = it did not start (feature off, error window)
+  const keepJobs = o.keepJobs == null ? 3 : o.keepJobs;
   const ledgerFile = path.join(lab, 'execution-ledger.jsonl');
   const driver = o.driver || path.join(__dirname, '..', '..', '..', 'scripts', 'android', 'sandbox', 'run-build.ps1');
   const hostUser = o.hostUserName || process.env.USERNAME || '';
@@ -187,7 +203,7 @@ function createSandboxBuilder(opts) {
     const snap = snapshot(projectDir, path.join(input, 'project'));
     if (!snap.ok) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = snap.refused.code; return done('blocked', 'dependencyResolution', snap.refused.code, 'the project cannot be copied into a Sandbox job: ' + snap.refused.detail); }
     fs.copyFileSync(driver, path.join(input, 'run-build.ps1'));
-    const targets = { hostCanary: r.hostCanary || path.join(lab, 'outside', 'host-canary.txt'), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser };
+    const targets = { hostCanary: r.hostCanary || ensureCanary(lab), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser };
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output }));
@@ -200,7 +216,8 @@ function createSandboxBuilder(opts) {
     let handle = null; let timedOut = false; const t0 = Date.now();
     try { handle = await launch(wsbFile); } catch (e) { ledgerAppend(ledgerFile, { event: 'finished', runId, outcome: 'launch_failed', code: e && e.code || 'ERROR' }); return done('failed', 'dependencyResolution', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started: ' + String(e && e.message || e).slice(0, 120)); }
     const marker = path.join(output, 'done.json');
-    while (!fs.existsSync(marker)) { if (r.signal && r.signal.aborted) break; if (Date.now() - t0 > timeoutMs) { timedOut = true; break; } await sleep(pollMs); }
+    let notStarted = false;
+    while (!fs.existsSync(marker)) { if (r.signal && r.signal.aborted) break; const el = Date.now() - t0; if (el > timeoutMs) { timedOut = true; break; } if (el > startTimeoutMs && !fs.existsSync(path.join(output, 'controls.json')) && !fs.existsSync(path.join(output, 'status.json'))) { notStarted = true; timedOut = true; break; } await sleep(pollMs); }
     const cancelled = !!(r.signal && r.signal.aborted) && !fs.existsSync(marker);
     await sleep(Math.min(8000, pollMs * 3));                   // let the Sandbox power off and release its folders
     try { if (handle && handle.stop) await handle.stop(); } catch (_) { /* gone */ }
@@ -214,10 +231,10 @@ function createSandboxBuilder(opts) {
     const after = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const hostObserved = { toolchainUnchanged: after.toolchain === before.toolchain, hostCanaryUnchanged: after.canary === before.canary, readOnlyInputUnchanged: after.inputTree === before.inputTree, outputFolderIsPlain: isPlainDir(output), linksRemovedFromOutput: hyg.removed.filter((x) => x.kind === 'link').length };
     hostObserved.ok = hostObserved.toolchainUnchanged && hostObserved.hostCanaryUnchanged && hostObserved.readOnlyInputUnchanged && hostObserved.outputFolderIsPlain; out.report.hostObserved = hostObserved;
-    const finish = (outcome, extra) => { const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
+    const finish = (outcome, extra) => { try { pruneJobs(lab, keepJobs); } catch (_) { /* housekeeping only */ } const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
     if (!hostObserved.ok) { done('failed', null, 'BOUNDARY_VIOLATION', 'the HOST saw a change it did not expect (toolchain, read-only input, host canary or output folder): the boundary did not hold for this run; the result is not used'); return finish('boundary_violation'); }
     if (cancelled) { done('failed', 'dependencyResolution', 'CANCELLED', 'cancelled; the Sandbox was stopped'); return finish('cancelled'); }
-    if (timedOut || !status) { st('dependencyResolution').status = 'failed'; st('dependencyResolution').code = timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT'; done('failed', 'dependencyResolution', timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT', timedOut ? 'no result within the time limit' : 'the Sandbox wrote no status'); return finish(timedOut ? 'timeout' : 'no_result'); }
+    if (timedOut || !status) { const code = notStarted ? 'SANDBOX_DID_NOT_START' : timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT'; st('dependencyResolution').status = 'failed'; st('dependencyResolution').code = code; done('failed', 'dependencyResolution', code, notStarted ? 'Windows Sandbox did not start (is the Windows feature turned on?)' : timedOut ? 'no result within the time limit' : 'the Sandbox wrote no status'); return finish(notStarted ? 'did_not_start' : timedOut ? 'timeout' : 'no_result'); }
     const ex = {}; for (const s of (Array.isArray(status.stages) ? status.stages : [])) { if (s && typeof s.name === 'string') ex[s.name] = s; }
     const sec = (k) => (ex[k] && Number.isFinite(ex[k].seconds) ? ex[k].seconds * 1000 : null);
     const tail = (f) => { try { const b = readCapped(path.join(output, f), OUT_LIMITS.text); return b ? b.toString('utf8').slice(-1200).replace(/[A-Za-z]:\\[^\s]*/g, '[path]') : ''; } catch (_) { return ''; } };
@@ -247,4 +264,4 @@ function createSandboxBuilder(opts) {
   return { run, ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { fingerprint, treeShaOf, cleanOutput, LABEL, MAPPING, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, MAPPING, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
