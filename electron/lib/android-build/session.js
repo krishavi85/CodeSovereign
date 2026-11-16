@@ -80,7 +80,7 @@ function createBuildSession(deps) {
       r.result = { status: b.status, reason: rd(b.reason), failedStep: rd(b.failedStage), note: rd(b.note) };
       if (viaSandbox) {
         r.phase = null; const ho = rep.hostObserved || {}; const ct = rep.controls || {};
-        r.summary.sandbox = { networkOn: true, controlsPass: ct.pass === true, networkReachableInside: ct.networkOn === true, hostObserved: pick(ho, ['toolchainUnchanged', 'hostCanaryUnchanged', 'readOnlyInputUnchanged', 'outputFolderIsPlain', 'ok']), linksRemoved: ho.linksRemovedFromOutput || 0, junkBytes: rep.junkBytes || 0, unexpectedOutputs: (rep.unexpectedOutputs || []).length, ledger: pick(b.ledger || {}, ['file', 'startedSeq', 'finishedSeq', 'verified']) };
+        r.summary.sandbox = { networkOn: true, controlsPass: ct.pass === true, networkReachableInside: ct.networkOn === true, hostObserved: pick(ho, ['toolchainUnchanged', 'hostCanaryUnchanged', 'readOnlyInputUnchanged', 'outputFolderIsPlain', 'ok']), linksRemoved: ho.linksRemovedFromOutput || 0, junkBytes: rep.junkBytes || 0, unexpectedOutputs: (rep.unexpectedOutputs || []).length, ledger: pick(b.ledger || {}, ['startedSeq', 'finishedSeq', 'verified']) };
       }
       if (b.status === 'passed' && wantEmulator && !signal.aborted) {
         const e = await emulator().run({ projectDir: dir, apkPath: b.apkPath, apkSha256: b.report.apk.sha256, signal, onStep: (s) => { r.steps = (s.steps || []).map((x) => pick(x, ['id', 'status', 'ms', 'code'])); } });

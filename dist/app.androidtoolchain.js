@@ -16,7 +16,7 @@
     return a.plan().then(function (r) { st.loaded = true; if (r && r.ok) { st.plan = r; st.error = ''; } else st.error = fail(r); }, function () { st.loaded = true; st.error = 'The toolchain state could not be read.'; }).then(pollBuild);
   }
   function bapi() { return window.desktop && window.desktop.androidBuild ? window.desktop.androidBuild : null; }
-  function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) { st.build = r; if (r.state === 'finished' && st.notice === 'Build started.') st.notice = ''; } }, function () { /* keep */ }); }
+  function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) { st.build = r; if (r.state === 'finished' && st.notice === 'Build started.') st.notice = ''; } else if (r) st.error = 'The build status could not be read (' + fail(r) + '). The build itself may have finished: see the saved result in the project.'; }, function () { /* keep */ }); }
   function startBuild(withEmulator, withSandbox) {
     var b = bapi(); if (!b || st.busy || (st.build && st.build.state === 'running')) return;
     st.busy = true; st.error = ''; st.notice = ''; repaint();

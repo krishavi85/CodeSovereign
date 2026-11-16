@@ -61,7 +61,7 @@
           (sb.ledger && sb.ledger.startedSeq != null ? '<br><span class="atc-muted">Execution record: entries ' + esc(sb.ledger.startedSeq) + ' and ' + esc(sb.ledger.finishedSeq) + (sb.ledger.verified ? ', hash chain valid' : ', hash chain NOT verified') + '.</span>' : '') + '</div>';
       }
       if (s.violations && s.violations.length) out += '<ul class="atc-viol">' + s.violations.map(function (v) { return '<li>' + esc(v.where || '') + ' ' + esc(v.code) + ' <span class="atc-muted">' + esc(v.detail) + '</span></li>'; }).join('') + '</ul>';
-      out += '<div class="atc-muted">' + esc(b.label || LABEL) + '</div>';
+      out += '<div class="atc-muted">' + esc(b.label || (viaSb ? 'Running inside Windows Sandbox (a disposable VM). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified". The stage list fills in when the VM is done.' : LABEL)) + '</div>';
     }
     return out + '</div>';
   }
