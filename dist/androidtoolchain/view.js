@@ -8,7 +8,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   var STAGES = [['toolchain', 'Toolchain check'], ['dependencyResolution', 'Dependencies'], ['build', 'Build'], ['unitTests', 'Unit tests'], ['apkInspection', 'APK check']];
-  var LABEL = 'A build here means: built and unit-tested on this computer with your user rights. It is NOT isolated. Running the app in the emulator is a separate step; it only shows that the app installs and starts.';
+  var PREP = [['toolchain', 'Toolchain check'], ['templateBuild', 'Build the app-owned template'], ['cacheValidation', 'Check and keep the cache']];
+  var LABEL = 'A local build (the first two buttons) means: built and unit-tested on this computer with your user rights. It is NOT isolated. A Windows Sandbox build says on its own result whether the network was ON or OFF. Running the app in the emulator is a separate step, approved separately; it only shows that the app installs and starts.';
   var STATE = { present: 'installed', missing: 'not installed' };
   var NOTES = { declined: 'Not approved: nothing was changed.', blocked: 'Blocked.', busy: 'Another toolchain step is running.', installed: 'Installed and checked.', present: 'Already installed.', removed: 'Removed.', adopted: 'Registered.', prepared: 'Licence text read. Nothing is accepted yet.', unsupported_host: 'This computer type is not supported by the pinned downloads.' };
 
@@ -39,29 +40,37 @@
       '<br><span class="atc-muted">Safer: build inside Windows Sandbox, a disposable virtual machine (your files are not visible to it; it can reach the internet and one Windows service of this PC). Needs the Windows feature "Windows Sandbox", which you turn on yourself.</span><br>' +
       '<button class="btn sm" data-atc="sbuild"' + (busy || running || !ready ? ' disabled' : '') + '>Build in Windows Sandbox...</button> ' +
       '<button class="btn sm" data-atc="sbuildrun"' + (busy || running || !ready || !emuOk ? ' disabled' : '') + '>Sandbox build, then run in the emulator...</button> ';
+    var oc = (b && b.offlineCache) || {}; var cacheOk = oc.present === true;
+    out += '<br><span class="atc-muted">Safest: NO network inside the VM. A one-time step first saves the dependencies (network ON, an app-owned template, not your project); offline builds then use only that saved cache and fail if the project needs anything else. The emulator step after a Sandbox build asks for its own approval.</span><br>' +
+      '<span class="atc-muted">Offline cache:</span> <span class="atc-chip ' + (cacheOk ? 'ok' : 'no') + '">' + (cacheOk ? 'prepared' : 'not prepared') + '</span>' + (cacheOk ? ' <span class="atc-muted">' + esc(oc.fileCount) + ' files, ' + esc(mb(oc.bytes)) + (oc.fingerprint ? ', fingerprint ' + esc(oc.fingerprint) + '...' : '') + '</span>' : '') + '<br>' +
+      '<button class="btn sm" data-atc="prepcache"' + (busy || running || !ready ? ' disabled' : '') + '>' + (cacheOk ? 'Prepare the offline cache again...' : 'Prepare the offline cache...') + '</button> ' +
+      '<button class="btn sm" data-atc="obuild"' + (busy || running || !ready || !cacheOk ? ' disabled' : '') + '>Build in Windows Sandbox, no network...</button> ' +
+      '<button class="btn sm" data-atc="obuildrun"' + (busy || running || !ready || !emuOk || !cacheOk ? ' disabled' : '') + '>No-network build, then run in the emulator...</button> ';
     if (b && b.state && b.state !== 'idle') {
-      var viaSb = b.isolation === 'windows-sandbox';
-      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + (viaSb ? ' (inside Windows Sandbox)' : '') + ' - ' + (running ? 'running' : 'finished') + (b.previous ? ' (the previous run, kept in the project)' : '') + '</div>' + listHtml(STAGES, b.stages, 'atc-stages');
+      var viaSb = b.isolation === 'windows-sandbox'; var isPrep = b.kind === 'cache-prepare';
+      var envText = isPrep ? 'Offline cache preparation - Windows Sandbox, network ON' : viaSb ? 'Windows Sandbox build - network ' + (b.network === 'off' ? 'OFF' : 'ON') : 'Local build - NOT isolated';
+      out += '<div class="atc-muted" style="margin-top:8px">' + esc(b.project || '') + ' (' + esc(envText) + ') - ' + (running ? 'running' : 'finished') + (b.previous ? ' (the previous run, kept in the project)' : '') + '</div>' + listHtml(isPrep ? PREP : STAGES, b.stages, 'atc-stages');
       if (running && b.phase) out += '<div class="atc-note" role="status">' + esc(b.phase) + '</div>';
-      if (b.emulatorRequested) out += listHtml(EMU, b.emulatorSteps, 'atc-stages');
+      if (b.emulatorRequested && !(b.summary && b.summary.emulator && b.summary.emulator.status === 'not_approved')) out += listHtml(EMU, b.emulatorSteps, 'atc-stages');
       var r = b.result;
       if (r) out += '<div class="atc-note">' + esc(r.status === 'passed' ? 'Passed.' : r.status === 'blocked' ? 'Blocked.' : 'Did not pass.') + (r.reason ? ' ' + esc(r.reason) : '') + (r.failedStep ? ' (at ' + esc(r.failedStep) + ')' : '') + (r.note ? '<br><span class="atc-muted">' + esc(r.note) + '</span>' : '') + '</div>';
       var s = b.summary || {}; var bits = [];
       if (s.dependencies != null) bits.push(esc(s.dependencies) + ' dependencies resolved' + (s.repositories && s.repositories.length ? ' from ' + esc(s.repositories.join(', ')) : ''));
       if (s.unitTests) bits.push(esc(s.unitTests.tests) + ' unit tests, ' + esc((s.unitTests.failures || 0) + (s.unitTests.errors || 0)) + ' failed');
       if (s.apk) bits.push('APK ' + esc(Math.round(s.apk.bytes / 1024)) + ' KB, SHA-256 ' + esc(String(s.apk.sha256).slice(0, 16)) + '...');
-      if (s.emulator) bits.push('emulator: ' + esc(s.emulator.status) + (s.emulator.processAlive ? ', app alive' : '') + (s.emulator.crashed ? ', CRASHED' : ''));
+      if (s.emulator) bits.push(s.emulator.status === 'not_approved' ? 'emulator: NOT approved, it did not run' : 'emulator: ' + esc(s.emulator.status) + (s.emulator.processAlive ? ', app alive' : '') + (s.emulator.crashed ? ', CRASHED' : ''));
+      if (s.cache) bits.push('offline cache: ' + esc(s.cache.fileCount) + ' files, ' + esc(mb(s.cache.bytes)) + ', fingerprint ' + esc(s.cache.fingerprint) + '...');
       if (bits.length) out += '<div class="atc-muted">' + bits.join(' &middot; ') + '</div>';
       var sb = s.sandbox;
       if (sb) {
         var ho = sb.hostObserved || {}; var ok = ho.ok === true;
         out += '<div class="atc-box"><b>Windows Sandbox: what this app checked itself, outside the VM</b><br>' +
-          (ok ? 'toolchain unchanged &middot; read-only input unchanged &middot; canary file unchanged &middot; results folder plain' : '<span class="atc-warn">A CHECK FAILED: ' + [ho.toolchainUnchanged === false ? 'toolchain changed' : '', ho.readOnlyInputUnchanged === false ? 'read-only input changed' : '', ho.hostCanaryUnchanged === false ? 'canary changed' : '', ho.outputFolderIsPlain === false ? 'results folder not plain' : ''].filter(Boolean).map(esc).join(', ') + ' (the run is not used)</span>') + '<br>' +
-          '<span class="atc-muted">The VM\'s own report of its controls: ' + (sb.controlsPass ? 'passed' : 'FAILED') + ' (it can be forged by the build, so it is not what decides). Network was ON inside the VM.' + (sb.junkBytes ? ' ' + esc(Math.round(sb.junkBytes / 1048576)) + ' MB of unexpected files were removed.' : '') + (sb.linksRemoved ? ' ' + esc(sb.linksRemoved) + ' link(s) were removed.' : '') + '</span>' +
+          (ok ? 'toolchain unchanged &middot; read-only input unchanged &middot; canary file unchanged &middot; results folder plain' + (ho.offlineCacheUnchanged === true ? ' &middot; offline cache unchanged' : '') : '<span class="atc-warn">A CHECK FAILED: ' + [ho.toolchainUnchanged === false ? 'toolchain changed' : '', ho.readOnlyInputUnchanged === false ? 'read-only input changed' : '', ho.hostCanaryUnchanged === false ? 'canary changed' : '', ho.outputFolderIsPlain === false ? 'results folder not plain' : '', ho.offlineCacheUnchanged === false ? 'offline cache changed' : ''].filter(Boolean).map(esc).join(', ') + ' (the run is not used)</span>') + '<br>' +
+          '<span class="atc-muted">The VM\'s own report of its controls: ' + (sb.controlsPass ? 'passed' : 'FAILED') + ' (it can be forged by the build, so it is not what decides). ' + (sb.networkOff ? 'Network was OFF inside the VM (the VM\'s own probe found no DNS and no TCP; this app cannot observe the VM\'s network from outside).' : 'Network was ON inside the VM.') + (sb.junkBytes ? ' ' + esc(Math.round(sb.junkBytes / 1048576)) + ' MB of unexpected files were removed.' : '') + (sb.linksRemoved ? ' ' + esc(sb.linksRemoved) + ' link(s) were removed.' : '') + '</span>' +
           (sb.ledger && sb.ledger.startedSeq != null ? '<br><span class="atc-muted">Execution record: entries ' + esc(sb.ledger.startedSeq) + ' and ' + esc(sb.ledger.finishedSeq) + (sb.ledger.verified ? ', hash chain valid' : ', hash chain NOT verified') + '.</span>' : '') + '</div>';
       }
       if (s.violations && s.violations.length) out += '<ul class="atc-viol">' + s.violations.map(function (v) { return '<li>' + esc(v.where || '') + ' ' + esc(v.code) + ' <span class="atc-muted">' + esc(v.detail) + '</span></li>'; }).join('') + '</ul>';
-      out += '<div class="atc-muted">' + esc(b.label || (viaSb ? 'Running inside Windows Sandbox (a disposable VM). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified". The stage list fills in when the VM is done.' : LABEL)) + '</div>';
+      out += '<div class="atc-muted">' + esc(b.label || (viaSb ? (b.network === 'off' ? 'Running inside Windows Sandbox with NO network (a disposable VM; dependencies only from the offline cache). Not "verified". The stage list fills in when the VM is done.' : 'Running inside Windows Sandbox (a disposable VM). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified". The stage list fills in when the VM is done.') : LABEL)) + '</div>';
     }
     return out + '</div>';
   }

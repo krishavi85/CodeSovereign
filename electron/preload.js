@@ -207,7 +207,8 @@ contextBridge.exposeInMainWorld('desktop', {
 
   androidBuild: {
     status: () => invoke('androidbuild:status', {}),
-    start: (emulator, sandbox) => invoke('androidbuild:start', Object.assign({}, emulator === true ? { emulator: true } : {}, sandbox === true ? { sandbox: true } : {})),
+    start: (emulator, sandbox, offline) => invoke('androidbuild:start', Object.assign({}, emulator === true ? { emulator: true } : {}, sandbox === true ? { sandbox: true } : {}, offline === true ? { offline: true } : {})),
+    prepareCache: () => invoke('androidbuild:preparecache', {}),
     cancel: () => invoke('androidbuild:cancel', {})
   },
 

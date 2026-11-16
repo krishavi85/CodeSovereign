@@ -16,16 +16,16 @@
     return a.plan().then(function (r) { st.loaded = true; if (r && r.ok) { st.plan = r; st.error = ''; } else st.error = fail(r); }, function () { st.loaded = true; st.error = 'The toolchain state could not be read.'; }).then(pollBuild);
   }
   function bapi() { return window.desktop && window.desktop.androidBuild ? window.desktop.androidBuild : null; }
-  function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) { st.build = r; if (r.state === 'finished' && st.notice === 'Build started.') st.notice = ''; } else if (r) st.error = 'The build status could not be read (' + fail(r) + '). The build itself may have finished: see the saved result in the project.'; }, function () { /* keep */ }); }
-  function startBuild(withEmulator, withSandbox) {
+  function pollBuild() { var b = bapi(); if (!b) return Promise.resolve(); return b.status().then(function (r) { if (r && r.ok) { st.build = r; if (r.state === 'finished' && (st.notice === 'Build started.' || st.notice === 'Cache preparation started.')) st.notice = ''; } else if (r) st.error = 'The build status could not be read (' + fail(r) + '). The build itself may have finished: see the saved result in the project.'; }, function () { /* keep */ }); }
+  function startBuild(withEmulator, withSandbox, withOffline, prepare) {
     var b = bapi(); if (!b || st.busy || (st.build && st.build.state === 'running')) return;
     st.busy = true; st.error = ''; st.notice = ''; repaint();
-    b.start(withEmulator, withSandbox).then(function (r) {
+    (prepare ? b.prepareCache() : b.start(withEmulator, withSandbox, withOffline)).then(function (r) {
       st.busy = false;
       if (!r || !r.ok) { st.error = fail(r); return; }
-      st.notice = r.status === 'started' ? 'Build started.' : view().say(r);
+      st.notice = r.status === 'started' ? (prepare ? 'Cache preparation started.' : 'Build started.') : view().say(r);
       return pollBuild();
-    }).then(repaint, function () { st.busy = false; st.error = 'The build could not be started.'; repaint(); });
+    }).then(repaint, function () { st.busy = false; st.error = prepare ? 'The cache preparation could not be started.' : 'The build could not be started.'; repaint(); });
   }
   // while a build runs the card re-reads its status every 2 seconds (only while Settings is open)
   setInterval(function () {
@@ -59,6 +59,9 @@
     else if (k === 'buildrun') startBuild(true, false);
     else if (k === 'sbuild') startBuild(false, true);
     else if (k === 'sbuildrun') startBuild(true, true);
+    else if (k === 'obuild') startBuild(false, true, true);
+    else if (k === 'obuildrun') startBuild(true, true, true);
+    else if (k === 'prepcache') startBuild(false, false, false, true);
     else if (k === 'cancelbuild') { var b0 = bapi(); if (b0) b0.cancel().then(function () { return pollBuild(); }).then(repaint); }
     else if (k === 'refresh') { refresh().then(repaint); }
   });

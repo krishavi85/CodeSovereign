@@ -169,7 +169,7 @@ module.exports = async (t) => {
     // ---- static guards ----
     const src = fs.readFileSync(path.join(APP, 'electron', 'lib', 'android-build', 'sandbox.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     t.ok('guards: the host module starts only WindowsSandbox.exe (one spawn), no shell, no exec of anything the Sandbox wrote, no network code', (src.match(/spawn\(/g) || []).length === 1 && /WindowsSandbox\.exe/.test(src) && !/shell\s*:\s*true|execSync|execFile|(^|[^.\w])exec\(|require\('(https?|net|dns)'\)|fetch\s*\(/.test(src));
-    const ps = fs.readFileSync(path.join(APP, 'scripts', 'android', 'sandbox', 'run-build.ps1'), 'utf8');
+    const ps = fs.readFileSync(path.join(APP, 'electron', 'lib', 'android-build', 'sandbox-driver', 'run-build.ps1'), 'utf8');
     t.ok('guards: the Sandbox driver is ASCII, runs exactly three Gradle commands (dependencies, assembleDebug, testDebugUnitTest), downloads nothing itself and evaluates no strings', /^[\x00-\x7F]*$/.test(ps) && (ps.match(/Invoke-Stage '/g) || []).length === 3 && /':app:dependencies', '--configuration', 'debugRuntimeClasspath'/.test(ps) && /@\('assembleDebug'\)/.test(ps) && /@\('testDebugUnitTest'\)/.test(ps) && !/Invoke-Expression|\biex\b|Invoke-WebRequest|\biwr\b|\bcurl\b|DownloadFile|Start-BitsTransfer|Invoke-RestMethod/i.test(ps));
     t.ok('guards: the driver keeps the process handle and never reports a missing exit code as success (a null ExitCode becomes -3)', /\$null = \$p\.Handle/.test(ps) && /-eq \$p\.ExitCode\) \{ -3 \}/.test(ps));
     await fail('a stage exit code of null (the PowerShell quirk) is a failure, never a pass', { stages: [stage('deps', null)] }, 'DEPENDENCY_RESOLUTION_FAILED', 'dependencyResolution');

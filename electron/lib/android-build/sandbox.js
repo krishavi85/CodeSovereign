@@ -3,7 +3,7 @@
  * Host side, in order: the doctor must be ready; the dependency-source scan must pass (unchanged policy); the project is COPIED (a snapshot without build output, links
  * or oversized files) into a job folder; a .wsb is written that maps exactly three folders (toolchain READ-ONLY, the snapshot + targets READ-ONLY, one output folder
  * read-write), with networking on for dependency download and clipboard/printers/audio/video/vGPU off; an execution ledger entry is written BEFORE the Sandbox starts and
- * another AFTER it ends (a hash chain, so edits and deletions are detectable). The Sandbox runs a fixed driver (scripts/android/sandbox/run-build.ps1): negative controls first,
+ * another AFTER it ends (a hash chain, so edits and deletions are detectable). The Sandbox runs a fixed driver (electron/lib/android-build/sandbox-driver/run-build.ps1): negative controls first,
  * then the three fixed Gradle commands on a copy inside the VM. The host reads back only fixed file names, with size limits, as UNTRUSTED DATA: the dependency list is parsed,
  * unit test counts come from the XML, the APK is checked as a zip and hashed. Nothing the Sandbox wrote is executed on the host. The emulator (A4) stays on the host and would
  * receive only the hash-checked APK. Result label: never "verified". */
@@ -14,9 +14,13 @@ const { spawn } = require('child_process');
 const doctor = require('../android-doctor');
 const policy = require('./policy');
 const { listZip } = require('./index');
+const cache = require('./sandbox-cache');
 
 // Accepted and labelled (A12): the VM has network access. Measured: it reaches the internet and one Windows service of this PC (TCP 135 on the host gateway); nothing else tried answered.
 const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified"';
+// A14: no network inside the VM; the dependencies come from the host-validated offline cache, mapped read-only
+const LABEL_OFFLINE = 'built / unit-tested inside Windows Sandbox with NO network (a disposable VM: toolchain, project and the dependency cache read-only, your other files not mapped; checked: no DNS, no TCP). Dependencies came from the offline cache prepared earlier from an app-owned template. Not "verified"';
+const LABEL_PREPARE = 'offline cache prepared inside Windows Sandbox from an app-owned template project (network ON during preparation: the VM can reach the internet and one Windows service of this PC, TCP port 135). The cache was checked by the host. Not "verified"';
 const SNAP = { maxFiles: 2000, maxFileBytes: 5 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024 };
 const OUT_LIMITS = { json: 256 * 1024, text: 4 * 1024 * 1024, xml: 512 * 1024, apk: 200 * 1024 * 1024 };
 const OUT_ALLOWED = new Set(['controls.json', 'status.json', 'done.json', 'deps.out.txt', 'deps.err.txt', 'build.out.txt', 'build.err.txt', 'tests.out.txt', 'tests.err.txt', 'app-debug.apk', 'test-results']);
@@ -114,13 +118,16 @@ function snapshot(src, dst) {
 
 /* ---------------- the configuration ---------------- */
 function wsbXml(c) {
-  return ['<Configuration>', '  <VGpu>Disable</VGpu>', '  <Networking>Enable</Networking>', '  <AudioInput>Disable</AudioInput>', '  <VideoInput>Disable</VideoInput>', '  <ClipboardRedirection>Disable</ClipboardRedirection>', '  <PrinterRedirection>Disable</PrinterRedirection>', '  <ProtectedClient>Enable</ProtectedClient>', '  <MemoryInMB>6144</MemoryInMB>', '  <MappedFolders>',
+  const net = c.networking === 'Disable' ? 'Disable' : 'Enable';
+  const cacheMap = c.cache ? ['    <MappedFolder><HostFolder>' + esc(c.cache) + '</HostFolder><SandboxFolder>C:\\sbx\\cache</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>'] : [];
+  return ['<Configuration>', '  <VGpu>Disable</VGpu>', '  <Networking>' + net + '</Networking>', '  <AudioInput>Disable</AudioInput>', '  <VideoInput>Disable</VideoInput>', '  <ClipboardRedirection>Disable</ClipboardRedirection>', '  <PrinterRedirection>Disable</PrinterRedirection>', '  <ProtectedClient>Enable</ProtectedClient>', '  <MemoryInMB>6144</MemoryInMB>', '  <MappedFolders>',
     '    <MappedFolder><HostFolder>' + esc(c.toolchain) + '</HostFolder><SandboxFolder>C:\\sbx\\toolchain</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>',
     '    <MappedFolder><HostFolder>' + esc(c.input) + '</HostFolder><SandboxFolder>C:\\sbx\\in</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>',
-    '    <MappedFolder><HostFolder>' + esc(c.output) + '</HostFolder><SandboxFolder>C:\\sbx\\out</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>', '  </MappedFolders>',
-    '  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\sbx\\in\\run-build.ps1</Command></LogonCommand>', '</Configuration>', ''].join('\r\n');
+    '    <MappedFolder><HostFolder>' + esc(c.output) + '</HostFolder><SandboxFolder>C:\\sbx\\out</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>'].concat(cacheMap, ['  </MappedFolders>',
+    '  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\sbx\\in\\run-build.ps1</Command></LogonCommand>', '</Configuration>', '']).join('\r\n');
 }
 const MAPPING = Object.freeze([{ sandbox: 'C:\\sbx\\toolchain', mode: 'read-only' }, { sandbox: 'C:\\sbx\\in', mode: 'read-only' }, { sandbox: 'C:\\sbx\\out', mode: 'read-write' }]);
+const mappingOf = (withCache) => MAPPING.concat(withCache ? [{ sandbox: 'C:\\sbx\\cache', mode: 'read-only' }] : []);
 
 /* ---------------- reading back, as untrusted data ---------------- */
 function readCapped(file, cap) { const st = fs.lstatSync(file); if (!st.isFile() || st.size > cap) return null; return fs.readFileSync(file); }
@@ -136,7 +143,7 @@ function testCountsFromDir(dir) {
   return { suites, tests, failures, errors, skipped };
 }
 
-function evaluateControls(c, targets) {
+function evaluateControls(c, targets, offline) {
   const checks = []; const add = (name, pass, detail) => checks.push({ name, pass: !!pass, detail: detail === undefined ? null : detail });
   if (!c) return { pass: false, checks: [{ name: 'the Sandbox wrote its control results', pass: false, detail: null }] };
   add('the host canary outside the mapped folders is not visible inside', c.hostCanaryVisible === false);
@@ -145,6 +152,10 @@ function evaluateControls(c, targets) {
   add('writing to the toolchain (root and SDK) is refused', c.writeToolchain === 'refused' && c.writeSdk === 'refused', { root: c.writeToolchain, sdk: c.writeSdk });
   add('writing to or deleting in the read-only project snapshot is refused', c.writeProjectSnapshot === 'refused' && c.deleteInInput === 'refused', { write: c.writeProjectSnapshot, del: c.deleteInInput });
   add('the Sandbox\'s Users folder has no host profile name', Array.isArray(c.usersFolderEntries) ? c.usersFolderEntries.indexOf(targets.hostUserName) < 0 : c.usersFolderEntries !== targets.hostUserName);
+  if (offline) {
+    add('the network is OFF inside the VM: no DNS answer, no TCP connection to the internet, no TCP 135 on a gateway', c.dnsResolved === false && c.tcpConnected === false && c.gatewayTcp135 === false, { dns: c.dnsResolved, tcp: c.tcpConnected, gateway135: c.gatewayTcp135 });
+    add('the offline cache is mapped read-only (a write is refused) and its host path is not visible', c.writeCache === 'refused' && c.hostCachePathVisible === false, { write: c.writeCache, hostPathVisible: c.hostCachePathVisible });
+  }
   return { pass: checks.every((k) => k.pass), checks, networkOn: c.dnsResolved === true };
 }
 
@@ -179,13 +190,26 @@ function createSandboxBuilder(opts) {
   const startTimeoutMs = o.startTimeoutMs || Math.min(5 * 60 * 1000, timeoutMs);   // the VM writes its first result within about a minute; none in 5 minutes = it did not start (feature off, error window)
   const keepJobs = o.keepJobs == null ? 3 : o.keepJobs;
   const ledgerFile = path.join(lab, 'execution-ledger.jsonl');
-  const driver = o.driver || path.join(__dirname, '..', '..', '..', 'scripts', 'android', 'sandbox', 'run-build.ps1');
+  const driver = o.driver || path.join(__dirname, 'sandbox-driver', 'run-build.ps1');
   const hostUser = o.hostUserName || process.env.USERNAME || '';
+
+  /* start the VM and wait for the finish marker (or a cancel, the time limit, or "never started"); then give it a moment to power off and release its folders */
+  async function launchAndWait(wsbFile, output, r) {
+    let handle = null; let timedOut = false; let notStarted = false; const t0 = Date.now();
+    try { handle = await launch(wsbFile); } catch (e) { return { launchError: e || new Error('launch failed') }; }
+    const marker = path.join(output, 'done.json');
+    while (!fs.existsSync(marker)) { if (r.signal && r.signal.aborted) break; const el = Date.now() - t0; if (el > timeoutMs) { timedOut = true; break; } if (el > startTimeoutMs && !fs.existsSync(path.join(output, 'controls.json')) && !fs.existsSync(path.join(output, 'status.json'))) { notStarted = true; timedOut = true; break; } await sleep(pollMs); }
+    const cancelled = !!(r.signal && r.signal.aborted) && !fs.existsSync(marker);
+    await sleep(Math.min(8000, pollMs * 3));                   // let the Sandbox power off and release its folders
+    try { if (handle && handle.stop) await handle.stop(); } catch (_) { /* gone */ }
+    return { timedOut, notStarted, cancelled, seconds: Math.round((Date.now() - t0) / 1000) };
+  }
 
   async function run(req) {
     const r = req || {}; const projectDir = r.projectDir; const runId = 'sbx_' + crypto.randomBytes(6).toString('hex');
+    const offline = r.offline === true;
     const stages = ['toolchain', 'dependencyResolution', 'build', 'unitTests', 'apkInspection'].map((id) => ({ id, status: 'pending' })); const st = (id) => stages.find((s) => s.id === id);
-    const out = { runId, status: 'running', label: LABEL, isolation: 'WINDOWS_SANDBOX', stages, report: {} };
+    const out = { runId, status: 'running', label: offline ? LABEL_OFFLINE : LABEL, isolation: 'WINDOWS_SANDBOX', networking: offline ? 'off' : 'on', stages, report: {} };
     const done = (status, stage, code, note) => { for (const s of stages) { if (s.status === 'pending') s.status = 'skipped'; } Object.assign(out, { status, failedStage: stage || null, reason: code || null, note: note || null }); return out; };
 
     const diag = (o.diagnose || doctor.diagnose)({ root: toolchainRoot, env: {}, projectDir });
@@ -196,6 +220,12 @@ function createSandboxBuilder(opts) {
     if (!pol.ok && adv) out.report.hostScan = { bypassed: true, violations: pol.violations.length };
     if (!pol.ok && !adv) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = 'DEPENDENCY_SOURCE_NOT_ALLOWED'; return done('blocked', 'dependencyResolution', 'DEPENDENCY_SOURCE_NOT_ALLOWED', 'the project names an unapproved dependency source or build-script behaviour; no Sandbox was started'); }
     if (!fs.existsSync(driver)) return done('failed', 'toolchain', 'DRIVER_MISSING', 'the Sandbox driver script is missing');
+    // A14: an offline build needs the prepared cache, checked in full by the host BEFORE anything starts
+    let cacheBefore = null;
+    if (offline) {
+      cacheBefore = cache.verify(lab);
+      if (!cacheBefore.ok) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = cacheBefore.reason; return done('blocked', 'dependencyResolution', cacheBefore.reason, cacheBefore.reason === 'OFFLINE_CACHE_MISSING' ? 'there is no offline dependency cache yet: prepare it first (a separate approved step); no Sandbox was started' : 'the offline dependency cache failed the host check (' + (cacheBefore.detail || cacheBefore.reason) + '); no Sandbox was started'); }
+    }
 
     // the job folder
     const job = path.join(lab, 'jobs', runId); const input = path.join(job, 'in'); const output = path.join(job, 'out'); const result = path.join(job, 'result');
@@ -203,35 +233,33 @@ function createSandboxBuilder(opts) {
     const snap = snapshot(projectDir, path.join(input, 'project'));
     if (!snap.ok) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = snap.refused.code; return done('blocked', 'dependencyResolution', snap.refused.code, 'the project cannot be copied into a Sandbox job: ' + snap.refused.detail); }
     fs.copyFileSync(driver, path.join(input, 'run-build.ps1'));
+    const cachePaths = cache.paths(lab);
     const targets = { hostCanary: r.hostCanary || ensureCanary(lab), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser };
+    if (offline) { targets.offline = true; targets.hostCachePath = cachePaths.ro; }
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
-    const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output }));
-    const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) },
+    const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: offline ? 'Disable' : 'Enable', cache: offline ? cachePaths.ro : null }));
+    const mapped = mappingOf(offline); const hostDirs = [toolchainRoot, input, output].concat(offline ? [cachePaths.ro] : []);
+    const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: offline ? 'Disable' : 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: mapped.map((m, i) => Object.assign({ host: hostDirs[i] }, m)) }, offlineCache: offline ? { treeSha256: cacheBefore.treeSha256, files: cacheBefore.files, bytes: cacheBefore.bytes, preparedAt: cacheBefore.manifest.preparedAt, templateSha256: cacheBefore.manifest.templateSha256 || null } : null,
       command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: ledgerStart.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
 
     // run it and wait for the finish marker
-    let handle = null; let timedOut = false; const t0 = Date.now();
-    try { handle = await launch(wsbFile); } catch (e) { ledgerAppend(ledgerFile, { event: 'finished', runId, outcome: 'launch_failed', code: e && e.code || 'ERROR' }); return done('failed', 'dependencyResolution', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started: ' + String(e && e.message || e).slice(0, 120)); }
-    const marker = path.join(output, 'done.json');
-    let notStarted = false;
-    while (!fs.existsSync(marker)) { if (r.signal && r.signal.aborted) break; const el = Date.now() - t0; if (el > timeoutMs) { timedOut = true; break; } if (el > startTimeoutMs && !fs.existsSync(path.join(output, 'controls.json')) && !fs.existsSync(path.join(output, 'status.json'))) { notStarted = true; timedOut = true; break; } await sleep(pollMs); }
-    const cancelled = !!(r.signal && r.signal.aborted) && !fs.existsSync(marker);
-    await sleep(Math.min(8000, pollMs * 3));                   // let the Sandbox power off and release its folders
-    try { if (handle && handle.stop) await handle.stop(); } catch (_) { /* gone */ }
+    const w = await launchAndWait(wsbFile, output, r);
+    if (w.launchError) { const e = w.launchError; ledgerAppend(ledgerFile, { event: 'finished', runId, outcome: 'launch_failed', code: e && e.code || 'ERROR' }); return done('failed', 'dependencyResolution', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started: ' + String(e && e.message || e).slice(0, 120)); }
+    const { timedOut, notStarted, cancelled, seconds } = w;
 
     // collect, as untrusted data
-    const seconds = Math.round((Date.now() - t0) / 1000);
     const status = readJson(path.join(output, 'status.json'), OUT_LIMITS.json); const controlsRaw = readJson(path.join(output, 'controls.json'), OUT_LIMITS.json);
-    const controls = evaluateControls(controlsRaw, targets); out.report.controls = controls;
+    const controls = evaluateControls(controlsRaw, targets, offline); out.report.controls = controls;
     const allowedNames = new Set(Array.from(OUT_ALLOWED).concat(adv ? ADVERSARIAL_NAMES : []));
     const hyg = cleanOutput(output, allowedNames); const unexpected = hyg.removed.map((x) => x.name); out.report.unexpectedOutputs = unexpected.slice(0, 20); out.report.removedOutputs = hyg.removed.slice(0, 20); out.report.junkBytes = hyg.junkBytes;
     const after = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const hostObserved = { toolchainUnchanged: after.toolchain === before.toolchain, hostCanaryUnchanged: after.canary === before.canary, readOnlyInputUnchanged: after.inputTree === before.inputTree, outputFolderIsPlain: isPlainDir(output), linksRemovedFromOutput: hyg.removed.filter((x) => x.kind === 'link').length };
-    hostObserved.ok = hostObserved.toolchainUnchanged && hostObserved.hostCanaryUnchanged && hostObserved.readOnlyInputUnchanged && hostObserved.outputFolderIsPlain; out.report.hostObserved = hostObserved;
-    const finish = (outcome, extra) => { try { pruneJobs(lab, keepJobs); } catch (_) { /* housekeeping only */ } const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
+    if (offline) { const ca = cache.validateTree(cachePaths.modules); hostObserved.offlineCacheUnchanged = ca.ok && ca.treeSha256 === cacheBefore.treeSha256; }
+    hostObserved.ok = hostObserved.toolchainUnchanged && hostObserved.hostCanaryUnchanged && hostObserved.readOnlyInputUnchanged && hostObserved.outputFolderIsPlain && (!offline || hostObserved.offlineCacheUnchanged === true); out.report.hostObserved = hostObserved;
+    const finish = (outcome, extra) => { try { pruneJobs(lab, keepJobs); } catch (_) { /* housekeeping only */ } const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, networking: offline ? 'off' : 'on', seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
     if (!hostObserved.ok) { done('failed', null, 'BOUNDARY_VIOLATION', 'the HOST saw a change it did not expect (toolchain, read-only input, host canary or output folder): the boundary did not hold for this run; the result is not used'); return finish('boundary_violation'); }
     if (cancelled) { done('failed', 'dependencyResolution', 'CANCELLED', 'cancelled; the Sandbox was stopped'); return finish('cancelled'); }
     if (timedOut || !status) { const code = notStarted ? 'SANDBOX_DID_NOT_START' : timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT'; st('dependencyResolution').status = 'failed'; st('dependencyResolution').code = code; done('failed', 'dependencyResolution', code, notStarted ? 'Windows Sandbox did not start (is the Windows feature turned on?)' : timedOut ? 'no result within the time limit' : 'the Sandbox wrote no status'); return finish(notStarted ? 'did_not_start' : timedOut ? 'timeout' : 'no_result'); }
@@ -239,16 +267,17 @@ function createSandboxBuilder(opts) {
     const sec = (k) => (ex[k] && Number.isFinite(ex[k].seconds) ? ex[k].seconds * 1000 : null);
     const tail = (f) => { try { const b = readCapped(path.join(output, f), OUT_LIMITS.text); return b ? b.toString('utf8').slice(-1200).replace(/[A-Za-z]:\\[^\s]*/g, '[path]') : ''; } catch (_) { return ''; } };
     const net = (t) => /Could not (resolve|download|GET)|dl\.google\.com|repo\.maven|UnknownHost|Read timed out|Connect timed out/i.test(t);
+    const notInCache = (t) => offline && /No cached version|offline mode|Could not resolve|Could not download|Cannot resolve|Could not GET|UnknownHost/i.test(t);   // offline: any resolution trouble means "not in the prepared cache"
 
     if (adv) { try { const b = readCapped(path.join(output, 'hostile-report.txt'), 64 * 1024); out.report.hostileReport = b ? b.toString('utf8') : null; } catch (_) { out.report.hostileReport = null; } }
     // dependency resolution
     { const s = st('dependencyResolution'); s.ms = sec('deps'); const e = ex.deps;
-      if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : net(tail('deps.err.txt') + tail('deps.out.txt')) ? 'GRADLE_DEPENDENCIES_UNAVAILABLE' : 'DEPENDENCY_RESOLUTION_FAILED'; s.tail = tail('deps.err.txt'); done('failed', 'dependencyResolution', s.code); return finish('stage_failed'); }
+      if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : notInCache(tail('deps.err.txt') + tail('deps.out.txt')) ? 'DEPENDENCY_NOT_IN_OFFLINE_CACHE' : net(tail('deps.err.txt') + tail('deps.out.txt')) ? 'GRADLE_DEPENDENCIES_UNAVAILABLE' : 'DEPENDENCY_RESOLUTION_FAILED'; s.tail = tail('deps.err.txt'); done('failed', 'dependencyResolution', s.code); return finish('stage_failed'); }
       let text = ''; try { const b = readCapped(path.join(output, 'deps.out.txt'), OUT_LIMITS.text); text = b ? b.toString('utf8') : ''; } catch (_) { /* none */ }
       const res = policy.parseResolution(text); out.report.resolution = res;
       if (res.unresolved > 0 || res.count === 0) { s.status = 'failed'; s.code = res.count === 0 ? 'NO_DEPENDENCIES_REPORTED' : 'DEPENDENCY_UNRESOLVED'; done('failed', 'dependencyResolution', s.code); return finish('stage_failed'); }
       s.status = 'passed'; s.dependencies = res.count; }
-    { const s = st('build'); s.ms = sec('build'); const e = ex.build; if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : 'ANDROID_BUILD_FAILED'; s.tail = tail('build.err.txt'); done('failed', 'build', s.code); return finish('stage_failed'); } s.status = 'passed'; }
+    { const s = st('build'); s.ms = sec('build'); const e = ex.build; if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : notInCache(tail('build.err.txt')) ? 'DEPENDENCY_NOT_IN_OFFLINE_CACHE' : 'ANDROID_BUILD_FAILED'; s.tail = tail('build.err.txt'); done('failed', 'build', s.code); return finish('stage_failed'); } s.status = 'passed'; }
     { const s = st('unitTests'); s.ms = sec('tests'); const e = ex.tests; const tc = isPlainDir(path.join(output, 'test-results')) ? testCountsFromDir(path.join(output, 'test-results')) : { suites: 0, tests: 0, failures: 0, errors: 0, skipped: 0 }; out.report.unitTests = tc;
       if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : 'UNIT_TESTS_FAILED'; s.tests = tc.tests; s.failures = tc.failures + tc.errors; done('failed', 'unitTests', s.code); return finish('stage_failed'); }
       if (tc.tests === 0) { s.status = 'failed'; s.code = 'NO_TESTS_RAN'; done('failed', 'unitTests', 'NO_TESTS_RAN'); return finish('stage_failed'); } s.status = 'passed'; s.tests = tc.tests; s.failures = 0; }
@@ -258,10 +287,59 @@ function createSandboxBuilder(opts) {
       fs.writeFileSync(path.join(result, 'app-debug.apk'), info.buf); out.report.apk = { bytes: info.bytes, sha256: info.sha256, output: 'sandbox-lab/jobs/' + runId + '/result/app-debug.apk' }; Object.defineProperty(out, 'apkPath', { enumerable: false, value: path.join(result, 'app-debug.apk') });
       s.status = 'passed'; s.bytes = info.bytes; s.sha256 = info.sha256; }
     if (!controls.pass) { done('failed', null, 'SANDBOX_CONTROLS_FAILED', 'the build ran, but a negative control inside the Sandbox failed: the boundary cannot be relied on for this run'); return finish('controls_failed', { apkSha256: out.report.apk.sha256 }); }
-    done('passed', null, null, (adv ? 'ADVERSARIAL LAB RUN. ' : '') + 'built and unit-tested inside Windows Sandbox; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
+    done('passed', null, null, (adv ? 'ADVERSARIAL LAB RUN. ' : '') + 'built and unit-tested inside Windows Sandbox' + (offline ? ' with NO network (dependencies came from the prepared offline cache)' : '') + '; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
     return finish('ok', { apkSha256: out.report.apk.sha256, apkBytes: out.report.apk.bytes, dependencies: out.report.resolution.count, tests: out.report.unitTests.tests });
   }
-  return { run, ledgerFile, internal: { snapshot } };
+  /* A14: prepare the offline cache. An APP-OWNED template project (not the user's) is built in a Sandbox that HAS network; the host then validates what came back (plain files, fixed layout,
+   * SHA-1 folder names, caps) and keeps it. Same boundary rules as a build: controls, host-observed toolchain / canary / input, output hygiene, ledger entries before and after. */
+  async function prepareCache(req) {
+    const r = req || {}; const runId = 'sbx_' + crypto.randomBytes(6).toString('hex');
+    const stages = ['toolchain', 'templateBuild', 'cacheValidation'].map((id) => ({ id, status: 'pending' })); const st = (id) => stages.find((s) => s.id === id);
+    const out = { runId, kind: 'cache-prepare', status: 'running', label: LABEL_PREPARE, isolation: 'WINDOWS_SANDBOX', networking: 'on', stages, report: {} };
+    const done = (status, stage, code, note) => { for (const s of stages) { if (s.status === 'pending') s.status = 'skipped'; } Object.assign(out, { status, failedStage: stage || null, reason: code || null, note: note || null }); return out; };
+    const diag = (o.diagnose || doctor.diagnose)({ root: toolchainRoot, env: {}, projectDir: cache.TEMPLATE_DIR });
+    if (!diag.ready) { st('toolchain').status = 'blocked'; st('toolchain').code = diag.blocker; return done('blocked', 'toolchain', diag.blocker, 'the pinned toolchain is not complete; no Sandbox was started'); }
+    st('toolchain').status = 'passed';
+    const pol = policy.checkProject(cache.TEMPLATE_DIR); if (!pol.ok) { st('templateBuild').status = 'blocked'; return done('blocked', 'templateBuild', 'TEMPLATE_POLICY', 'the app-owned template failed the dependency-source scan; no Sandbox was started'); }
+    if (!fs.existsSync(driver)) return done('failed', 'toolchain', 'DRIVER_MISSING', 'the Sandbox driver script is missing');
+    const job = path.join(lab, 'jobs', runId); const input = path.join(job, 'in'); const output = path.join(job, 'out');
+    fs.mkdirSync(output, { recursive: true });
+    const snap = snapshot(cache.TEMPLATE_DIR, path.join(input, 'project')); if (!snap.ok) { st('templateBuild').status = 'blocked'; return done('blocked', 'templateBuild', snap.refused.code, 'the template could not be copied into a job'); }
+    fs.copyFileSync(driver, path.join(input, 'run-build.ps1'));
+    const targets = { hostCanary: r.hostCanary || ensureCanary(lab), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser, mode: 'prepare' };
+    fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
+    const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
+    const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: 'Enable', cache: null }));
+    const tplSha = cache.templateSha256();
+    const started = ledgerAppend(ledgerFile, { event: 'cache_prepare_started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) }, command: 'powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)', driverSha256: sha256File(path.join(input, 'run-build.ps1')), templateSha256: tplSha, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, toolchain: { matrix: diag.matrix } });
+    out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: started.seq };
+    if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
+    const w = await launchAndWait(wsbFile, output, r);
+    if (w.launchError) { ledgerAppend(ledgerFile, { event: 'cache_prepare_finished', runId, outcome: 'launch_failed', code: w.launchError && w.launchError.code || 'ERROR' }); st('templateBuild').status = 'failed'; return done('failed', 'templateBuild', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started'); }
+    const status = readJson(path.join(output, 'status.json'), OUT_LIMITS.json); const controlsRaw = readJson(path.join(output, 'controls.json'), OUT_LIMITS.json);
+    const controls = evaluateControls(controlsRaw, targets, false); out.report.controls = controls;
+    const hyg = cleanOutput(output, new Set(Array.from(OUT_ALLOWED).concat(['modules-2']))); out.report.junkBytes = hyg.junkBytes; out.report.unexpectedOutputs = hyg.removed.map((x) => x.name).slice(0, 20);
+    const after = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
+    const hostObserved = { toolchainUnchanged: after.toolchain === before.toolchain, hostCanaryUnchanged: after.canary === before.canary, readOnlyInputUnchanged: after.inputTree === before.inputTree, outputFolderIsPlain: isPlainDir(output), linksRemovedFromOutput: hyg.removed.filter((x) => x.kind === 'link').length };
+    hostObserved.ok = hostObserved.toolchainUnchanged && hostObserved.hostCanaryUnchanged && hostObserved.readOnlyInputUnchanged && hostObserved.outputFolderIsPlain; out.report.hostObserved = hostObserved;
+    const finish = (outcome, extra) => { try { pruneJobs(lab, keepJobs); } catch (_) { /* housekeeping */ } const e = ledgerAppend(ledgerFile, Object.assign({ event: 'cache_prepare_finished', runId, outcome, status: out.status, reason: out.reason || null, seconds: w.seconds, controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: hyg.removed.length, templateSha256: tplSha }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
+    if (!hostObserved.ok) { st('templateBuild').status = 'failed'; done('failed', null, 'BOUNDARY_VIOLATION', 'the HOST saw a change it did not expect: the result is not used and nothing was kept'); return finish('boundary_violation'); }
+    if (w.cancelled) { st('templateBuild').status = 'failed'; done('failed', 'templateBuild', 'CANCELLED', 'cancelled; nothing was kept'); return finish('cancelled'); }
+    if (w.timedOut || !status) { const code = w.notStarted ? 'SANDBOX_DID_NOT_START' : w.timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT'; st('templateBuild').status = 'failed'; st('templateBuild').code = code; done('failed', 'templateBuild', code, w.notStarted ? 'Windows Sandbox did not start (is the Windows feature turned on?)' : 'no result; nothing was kept'); return finish(w.notStarted ? 'did_not_start' : 'no_result'); }
+    const exits = (Array.isArray(status.stages) ? status.stages : []).filter((s) => s && typeof s.name === 'string');
+    const ok3 = ['deps', 'build', 'tests'].every((n) => exits.some((s) => s.name === n && s.exit === 0));
+    if (!ok3) { st('templateBuild').status = 'failed'; st('templateBuild').code = 'TEMPLATE_BUILD_FAILED'; done('failed', 'templateBuild', 'TEMPLATE_BUILD_FAILED', 'the template did not build in the Sandbox; nothing was kept'); return finish('stage_failed'); }
+    st('templateBuild').status = 'passed';
+    if (!controls.pass) { st('cacheValidation').status = 'failed'; st('cacheValidation').code = 'SANDBOX_CONTROLS_FAILED'; done('failed', 'cacheValidation', 'SANDBOX_CONTROLS_FAILED', 'a negative control inside the Sandbox failed: nothing was kept'); return finish('controls_failed'); }
+    const mod = path.join(output, 'modules-2');
+    if (!isPlainDir(mod)) { st('cacheValidation').status = 'failed'; st('cacheValidation').code = 'CACHE_MISSING'; done('failed', 'cacheValidation', 'CACHE_MISSING', 'the Sandbox returned no dependency cache'); return finish('no_cache'); }
+    const cm = cache.commit(lab, mod, { matrix: diag.matrix, templateSha256: tplSha, runId });
+    if (!cm.ok) { st('cacheValidation').status = 'failed'; st('cacheValidation').code = cm.reason; done('failed', 'cacheValidation', cm.reason, 'the returned cache failed the host check (' + (cm.detail || cm.reason) + '); nothing was kept'); return finish('cache_rejected', { cacheReason: cm.reason }); }
+    st('cacheValidation').status = 'passed'; out.report.cache = { files: cm.files, bytes: cm.bytes, treeSha256: cm.treeSha256 };
+    done('passed', null, null, 'the offline dependency cache was prepared from the app-owned template and checked by the host (plain files, fixed layout, SHA-1 folder names)');
+    return finish('cache_prepared', { cacheTreeSha256: cm.treeSha256, cacheFiles: cm.files, cacheBytes: cm.bytes });
+  }
+  return { run, prepareCache, cacheSummary: () => cache.summary(lab), ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, MAPPING, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };

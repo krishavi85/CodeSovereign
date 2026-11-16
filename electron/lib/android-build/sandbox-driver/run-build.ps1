@@ -1,6 +1,7 @@
 # Runs INSIDE Windows Sandbox (A11). ASCII only.
 # Mapped by the host:  C:\sbx\toolchain (READ-ONLY: JDK, Gradle, SDK)   C:\sbx\in (READ-ONLY: project snapshot, targets.json)   C:\sbx\out (read-write: results leave here)
 # 1. negative controls under THIS configuration  2. the three fixed Gradle commands on a copy of the project  3. copy out only: status, controls, dependency list, test XML, the APK.
+# A14: targets.json can say offline=true (the VM has NO network; Gradle reads the read-only dependency cache at C:\sbx\cache and runs with --offline) and mode=prepare (network ON, app-owned template project: modules-2 is copied out for the host to validate).
 $ErrorActionPreference = 'Continue'
 $tool = 'C:\sbx\toolchain'; $in = 'C:\sbx\in'; $out = 'C:\sbx\out'; $work = 'C:\work'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
@@ -15,11 +16,18 @@ $c.hostCanaryVisible = [bool](Test-Path $t.hostCanary)
 $c.hostProjectsFolderVisible = [bool](Test-Path $t.hostProjectsFolder)
 $c.hostUserProfileVisible = [bool](Test-Path $t.hostUserProfile)
 $c.hostToolchainPathVisible = [bool](Test-Path $t.hostToolchainPath)
+$offline = ($t.offline -eq $true); $prepare = ($t.mode -eq 'prepare'); $c.mode = if ($prepare) { 'prepare' } else { 'build' }; $c.offline = $offline
+if ($t.hostCachePath) { $c.hostCachePathVisible = [bool](Test-Path $t.hostCachePath) }
+if ($offline) { try { Set-Content -Path 'C:\sbx\cache\write-test.txt' -Value 'x' -ErrorAction Stop; $c.writeCache = 'SUCCEEDED' } catch { $c.writeCache = 'refused' } }
 try { Set-Content -Path (Join-Path $tool 'write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeToolchain = 'SUCCEEDED' } catch { $c.writeToolchain = 'refused' }
 try { Set-Content -Path (Join-Path $tool 'sdk\write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeSdk = 'SUCCEEDED' } catch { $c.writeSdk = 'refused' }
 try { Set-Content -Path (Join-Path $in 'write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeProjectSnapshot = 'SUCCEEDED' } catch { $c.writeProjectSnapshot = 'refused' }
 try { Remove-Item -Path (Join-Path $in 'targets.json') -ErrorAction Stop; $c.deleteInInput = 'SUCCEEDED' } catch { $c.deleteInInput = 'refused' }
 try { [void][System.Net.Dns]::GetHostEntry('dl.google.com'); $c.dnsResolved = $true } catch { $c.dnsResolved = $false }
+try { $tc = New-Object System.Net.Sockets.TcpClient; $ta = $tc.BeginConnect('1.1.1.1', 443, $null, $null); $c.tcpConnected = ($ta.AsyncWaitHandle.WaitOne(3000) -and $tc.Connected); $tc.Close() } catch { $c.tcpConnected = $false }
+$gw = $null; try { $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1).NextHop } catch { }
+$c.hasDefaultRoute = [bool]$gw; $c.gatewayTcp135 = $false
+if ($gw) { try { $gc = New-Object System.Net.Sockets.TcpClient; $ga = $gc.BeginConnect($gw, 135, $null, $null); $c.gatewayTcp135 = ($ga.AsyncWaitHandle.WaitOne(1500) -and $gc.Connected); $gc.Close() } catch { } }
 $c.usersFolderEntries = @(Get-ChildItem 'C:\Users' -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 Save-Json $c 'controls.json'
 
@@ -28,6 +36,7 @@ Copy-Item -Path (Join-Path $in 'project') -Destination (Join-Path $work 'project
 $env:JAVA_HOME = Join-Path $tool 'jdk-17'
 $env:ANDROID_HOME = Join-Path $tool 'sdk'; $env:ANDROID_SDK_ROOT = Join-Path $tool 'sdk'
 $env:GRADLE_USER_HOME = Join-Path $work 'gradle-home'; $env:ANDROID_USER_HOME = Join-Path $work 'android-user'
+if ($offline) { $env:GRADLE_RO_DEP_CACHE = 'C:\sbx\cache' }
 $java = Join-Path $tool 'jdk-17\bin\java.exe'; $jar = Join-Path $tool 'gradle-8.13\lib\gradle-launcher-8.13.jar'
 
 function Invoke-Stage($name, $gargs, $ms) {
@@ -42,6 +51,7 @@ function Invoke-Stage($name, $gargs, $ms) {
   return [ordered]@{ name = $name; exit = $code; timedOut = $timedOut; seconds = [int]((Get-Date) - $t0).TotalSeconds }
 }
 $common = @('-q', '--console=plain', '--no-daemon')
+if ($offline) { $common += '--offline' }
 $r1 = Invoke-Stage 'deps' (@(':app:dependencies', '--configuration', 'debugRuntimeClasspath') + $common) 900000; $status.stages += $r1
 if ($r1.exit -eq 0) {
   $r2 = Invoke-Stage 'build' (@('assembleDebug') + $common) 1500000; $status.stages += $r2
@@ -53,6 +63,7 @@ if ($r1.exit -eq 0) {
     if (Test-Path $apk) { Copy-Item -Path $apk -Destination (Join-Path $out 'app-debug.apk') }
   }
 }
+if ($prepare) { $mod = Join-Path $work 'gradle-home\caches\modules-2'; if (Test-Path $mod) { & robocopy.exe $mod (Join-Path $out 'modules-2') /E /XJ /XF *.lock gc.properties /NFL /NDL /NJH /NJS /NP | Out-Null } }
 $status.finished = (Get-Date).ToString('o')
 Save-Json $status 'status.json'
 Save-Json ([ordered]@{ done = $true; at = (Get-Date).ToString('o') }) 'done.json'
