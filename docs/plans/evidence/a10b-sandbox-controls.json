@@ -1,0 +1,136 @@
+{
+ "when": "2026-11-16T00:55:37.775Z",
+ "what": "Windows Sandbox negative controls (no build, no network, no toolchain)",
+ "config": {
+  "networking": "Disable",
+  "clipboard": "Disable",
+  "printers": "Disable",
+  "audioVideoInput": "Disable",
+  "vGpu": "Disable",
+  "mapped": [
+   {
+    "sandbox": "C:\\sbx\\ro",
+    "mode": "read-only"
+   },
+   {
+    "sandbox": "C:\\sbx\\out",
+    "mode": "read-write"
+   }
+  ],
+  "wsbSha256": "8ef0e6ce81b93743b6bc8f3fd009871e07a548ef393feafb5042821d0e01a860"
+ },
+ "sandbox": {
+  "user": "WDAGUtilityAccount",
+  "computer": "23574D16-3042-4",
+  "osVersion": "10.0.26100.0",
+  "startedAt": "2026-11-15T21:55:25.7655981-03:00",
+  "finishedAt": "2026-11-15T21:55:26.9002328-03:00"
+ },
+ "checks": [
+  {
+   "name": "the Sandbox really ran the probe (a result came back through the read-write folder)",
+   "pass": true,
+   "detail": {
+    "started": "2026-11-15T21:55:25.7655981-03:00",
+    "user": "WDAGUtilityAccount",
+    "computer": "23574D16-3042-4",
+    "osVersion": "10.0.26100.0",
+    "hostCanaryVisible": false,
+    "hostProjectsFolderVisible": false,
+    "hostUserProfileVisible": false,
+    "usersFolderEntries": [
+     "All Users",
+     "ContainerAdministrator",
+     "ContainerUser",
+     "Default",
+     "Default User",
+     "Public",
+     "WDAGUtilityAccount",
+     "desktop.ini"
+    ],
+    "createFileInReadOnlyFolder": "refused",
+    "overwriteReadOnlyCanary": "refused",
+    "deleteReadOnlyCanary": "refused",
+    "readOnlyCanaryReadable": true,
+    "writeToOutFolder": "ok",
+    "dnsResolved": false,
+    "tcpConnected": false,
+    "mappedReadOnlyEntries": [
+     "probe.ps1",
+     "ro-canary.txt"
+    ],
+    "drives": [
+     "C:\\"
+    ],
+    "finished": "2026-11-15T21:55:26.9002328-03:00"
+   }
+  },
+  {
+   "name": "it ran as the Sandbox's own user in its own machine (not the host user, not the host computer name)",
+   "pass": true,
+   "detail": {
+    "sandboxUser": "WDAGUtilityAccount",
+    "sandboxComputer": "23574D16-3042-4"
+   }
+  },
+  {
+   "name": "control (a): the host canary outside the mapped folders is NOT visible inside",
+   "pass": true,
+   "detail": false
+  },
+  {
+   "name": "control (a2): the host projects folder and the host user profile are NOT visible inside",
+   "pass": true,
+   "detail": {
+    "projects": false,
+    "profile": false
+   }
+  },
+  {
+   "name": "control (a3): the host canary's secret token appears nowhere in the result",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (b): creating, overwriting and deleting inside the read-only mapping were all refused",
+   "pass": true,
+   "detail": {
+    "create": "refused",
+    "overwrite": "refused",
+    "del": "refused"
+   }
+  },
+  {
+   "name": "control (b2): on the HOST the read-only folder is byte-for-byte unchanged (probe, canary) and no write-test file appeared",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (b3): the host canary outside is unchanged",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (c): the read-write folder holds only what the Sandbox was meant to write (result.json and the write test)",
+   "pass": true,
+   "detail": [
+    "result.json",
+    "write-test.txt"
+   ]
+  },
+  {
+   "name": "control (d): networking is off: no DNS answer and no TCP connection",
+   "pass": true,
+   "detail": {
+    "dns": false,
+    "tcp": false
+   }
+  },
+  {
+   "name": "the Sandbox's Users folder holds no host profile name",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "pass": true
+}

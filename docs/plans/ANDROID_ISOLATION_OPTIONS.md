@@ -40,3 +40,13 @@ Prototype **A**, with the emulator kept on the host and fed only the APK. It is 
 
 ## Decision needed from the user
 Whether to enable Windows Sandbox (a Windows optional feature, requires administrator rights and probably a restart), so that a prototype of option A can be built and exercised. If the answer is no, the label "NOT isolated" simply stays, and the product still works as described in A0-A9.
+
+## Update (2026-11-15): the Sandbox boundary was exercised, negative controls only
+After the user enabled Windows Sandbox (and restarted) a prototype lab was run (`scripts/android/sandbox/sandbox-lab.js launch`, evidence `docs/plans/evidence/a10b-sandbox-controls.json`, **11/11 PASS**). Configuration: networking, clipboard, printers, audio/video input and vGPU disabled; one folder mapped read-only, one read-write, one host canary NOT mapped; the Sandbox ran a fixed probe script and powered itself off (57 s from launch to result).
+* The probe ran inside the Sandbox's own machine as `WDAGUtilityAccount` (not the host user or computer name).
+* The unmapped host canary, the host projects folder and the host user profile were not visible inside, and the canary's random token appears nowhere in the result.
+* Creating, overwriting and deleting inside the read-only mapping were refused, and on the host that folder is byte-for-byte unchanged; the unmapped canary is unchanged.
+* The read-write folder contained only the result and the write test.
+* With networking disabled there was no DNS answer and no TCP connection.
+**What this does NOT show:** no build ran inside the Sandbox; no toolchain was mapped; networking was OFF (a real build needs it ON for dependencies, which changes the exposure to "the whole internet from inside a VM"); no execution ledger exists yet; the output of a real build crossing back through the read-write folder was not exercised. "Verified" is still not used and the production gate is unchanged. A `WindowsSandboxServer.exe` host process was still listed shortly after the Sandbox powered off.
+**Next step if the user agrees:** map the toolchain read-only plus a project copy, enable networking, run the five build stages inside, read the APK and stage results back as untrusted data, write the execution ledger entry, and repeat the negative controls under that configuration.
