@@ -1,0 +1,91 @@
+{
+ "when": "2026-11-16T01:25:01.268Z",
+ "what": "the APK built inside Windows Sandbox, installed and run on the host emulator",
+ "label": "built and launched in an emulator, NOT isolated (the build and these tools ran with your user rights)",
+ "runId": "sbx_3c4c485e2f2c",
+ "apkSha256": "bcc946824558decf304ffb265f67994f856ec030031ac2c4c447fa999ed2c036",
+ "matchesLedger": true,
+ "status": "passed",
+ "reason": null,
+ "steps": [
+  {
+   "id": "gate",
+   "status": "passed",
+   "ms": 22
+  },
+  {
+   "id": "accel",
+   "status": "passed",
+   "ms": 157
+  },
+  {
+   "id": "avd",
+   "status": "passed",
+   "ms": 2603
+  },
+  {
+   "id": "boot",
+   "status": "passed",
+   "ms": 137057
+  },
+  {
+   "id": "install",
+   "status": "passed",
+   "ms": 2518
+  },
+  {
+   "id": "launch",
+   "status": "passed",
+   "ms": 3561
+  },
+  {
+   "id": "ui",
+   "status": "passed",
+   "ms": 21238
+  },
+  {
+   "id": "observe",
+   "status": "passed",
+   "ms": 391
+  },
+  {
+   "id": "shutdown",
+   "status": "passed",
+   "ms": 2238
+  }
+ ],
+ "ui": {
+  "elements": 14,
+  "textElements": 5,
+  "texts": [
+   "WorkoutLog",
+   "WorkoutLog — workouts",
+   "new workout",
+   "Add",
+   "first workout"
+  ],
+  "interaction": "typed one constant and tapped the first button",
+  "visibleEffect": true,
+  "typedSeen": true,
+  "reads": 1,
+  "textElementsAfter": 6,
+  "textsAfter": [
+   "WorkoutLog",
+   "WorkoutLog — workouts",
+   "new workout",
+   "Add",
+   "first workout",
+   "csprobe7"
+  ],
+  "tapAt": [
+   165,
+   517
+  ],
+  "screenshots": [
+   ".sovereign/mobile/launch.png",
+   ".sovereign/mobile/after-tap.png"
+  ]
+ },
+ "processAlive": true,
+ "crashed": false
+}

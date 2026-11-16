@@ -156,7 +156,12 @@ function createEmulatorRunner(opts) {
       const n1 = await dumpUi();
       if (!n1) { end(s, 'failed', { code: 'UI_DUMP_FAILED' }); return finish('failed', 'ui', 'UI_DUMP_FAILED', 'the screen content could not be read (uiautomator did not answer)'); }
       const m1 = mine(n1); const texts1 = m1.filter((n) => n.text).map((n) => n.text.slice(0, 60));
-      if (!m1.length) { end(s, 'failed', { code: 'APP_NOT_IN_FOREGROUND' }); return finish('failed', 'ui', 'APP_NOT_IN_FOREGROUND', 'the app\'s window is not what is on screen'); }
+      if (!m1.length) {
+        // say what IS on screen and what the log says, so the failure can be understood (a crash, a system dialog, the launcher)
+        const lcf = await adbq(['logcat', '-d', '-t', '800'], 15000); const escp = pkg.replace(/\./g, '\\.');
+        out.evidence.ui = { elements: 0, packagesSeen: Array.from(new Set(n1.map((n) => n.pkg).filter(Boolean))).slice(0, 8), textsSeen: n1.filter((n) => n.text).map((n) => n.text.slice(0, 60)).slice(0, 8), logcatTail: String(lcf.stdout || '').split('\n').filter((x) => new RegExp(escp + '|AndroidRuntime|FATAL|ANR in').test(x)).slice(-25).join('\n') };
+        shoot('ui-failed.png'); out.evidence.ui.screenshots = shots;
+        end(s, 'failed', { code: 'APP_NOT_IN_FOREGROUND' }); return finish('failed', 'ui', 'APP_NOT_IN_FOREGROUND', 'the app\'s window is not what is on screen'); }
       shoot('launch.png');
       const edit = m1.find((n) => /EditText$/.test(n.cls) && n.enabled && centre(n)); const button = m1.find((n) => /Button$/.test(n.cls) && n.clickable && n.enabled && centre(n));
       const ui = { elements: m1.length, textElements: texts1.length, texts: texts1.slice(0, 8), interaction: 'none', visibleEffect: null };
