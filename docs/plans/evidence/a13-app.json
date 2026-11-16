@@ -1,0 +1,184 @@
+{
+ "when": "2026-11-16T03:00:01.965Z",
+ "what": "CodeSovereign app started from source with Electron (not the packaged installer), throwaway profile, read-only",
+ "exe": "electron from source",
+ "checks": [
+  {
+   "name": "the bridge has exactly the six methods (plan, install, licencePrepare, packagesInstall, remove, adopt)",
+   "pass": true,
+   "detail": [
+    "adopt",
+    "install",
+    "licencePrepare",
+    "packagesInstall",
+    "plan",
+    "remove"
+   ]
+  },
+  {
+   "name": "the app sees the toolchain in the real folder: JDK, command-line tools and Gradle are installed",
+   "pass": true,
+   "detail": {
+    "status": "ok",
+    "ready": true,
+    "blockers": [],
+    "managed": true,
+    "items": [
+     "jdk:present",
+     "cmdline-tools:present",
+     "gradle:present"
+    ],
+    "licenceAccepted": true,
+    "packages": "present",
+    "emulator": "present"
+   }
+  },
+  {
+   "name": "the SDK licence is accepted and the build packages and the emulator set are installed",
+   "pass": true,
+   "detail": {
+    "status": "ok",
+    "ready": true,
+    "blockers": [],
+    "managed": true,
+    "items": [
+     "jdk:present",
+     "cmdline-tools:present",
+     "gradle:present"
+    ],
+    "licenceAccepted": true,
+    "packages": "present",
+    "emulator": "present"
+   }
+  },
+  {
+   "name": "the app reports the toolchain ready for a build (no blockers)",
+   "pass": true,
+   "detail": {
+    "status": "ok",
+    "ready": true,
+    "blockers": [],
+    "managed": true,
+    "items": [
+     "jdk:present",
+     "cmdline-tools:present",
+     "gradle:present"
+    ],
+    "licenceAccepted": true,
+    "packages": "present",
+    "emulator": "present"
+   }
+  },
+  {
+   "name": "the toolchain is managed by CodeSovereign (ledger from the approved installs)",
+   "pass": true,
+   "detail": {
+    "status": "ok",
+    "ready": true,
+    "blockers": [],
+    "managed": true,
+    "items": [
+     "jdk:present",
+     "cmdline-tools:present",
+     "gradle:present"
+    ],
+    "licenceAccepted": true,
+    "packages": "present",
+    "emulator": "present"
+   }
+  },
+  {
+   "name": "the plan the page receives carries no absolute path",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the guarded adopt is a no-op on a managed folder (no dialog, nothing changed)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A7: the build bridge has exactly status, start and cancel",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A7: status is idle before any run and carries no path",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A7: with no project open the build is refused before any dialog (NO_PROJECT)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A13: a Sandbox build with no project open is refused before any dialog (NO_PROJECT)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the Settings screen shows the \"Android toolchain\" card",
+   "pass": true,
+   "detail": "Android toolchain pinned versionsJDK 17, Gradle 8.13, the Android command-line tools and three SDK packages, installed into one CodeSovereign folder. Each download, the SDK licence and removal are app"
+  },
+  {
+   "name": "the card lists the three items as installed and says \"licence accepted\"",
+   "pass": true,
+   "detail": "Android toolchain pinned versionsJDK 17, Gradle 8.13, the Android command-line tools and three SDK packages, installed into one CodeSovereign folder. Each download, the SDK licence and removal are approved separately in a native window that shows the exact address, size and checksum. Nothing is installed in the background and no system setting is changed.ItemSizeFromStateTemurin JDK 17.0.21+9 (portable zip, no installer, no admin)182.3 MBgithub.cominstalledAndroid SDK command-line tools 15859902 (sdkmanager)148.4 MBdl.google.cominstalledGradle 8.13 (binary distribution)130.6 MBservices.gradle."
+  },
+  {
+   "name": "the card says ready: yes, names the five stages and the NOT-isolated label",
+   "pass": true,
+   "detail": "e before anything downloads.Ready for a build: yesA build runs in five stages: Toolchain check → Dependencies → Build → Unit tests → APK check. The first one stops everything when the toolchain is not complete.A build here means: built and unit-tested on this computer with your user rights. It is NOT isolated. Running the app in the emulator is a separate step; it only shows that the app installs and starts.Build the open project runs the project's own Gradle scripts with your user rights; you a"
+  },
+  {
+   "name": "A13: the card offers the Windows Sandbox build and says what the VM can and cannot see",
+   "pass": true,
+   "detail": "Android toolchain pinned versionsJDK 17, Gradle 8.13, the Android command-line tools and three SDK packages, installed into one CodeSovereign folder. Each download, the SDK licence and removal are app"
+  },
+  {
+   "name": "the card shows no path",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the buttons that remain are only licence reading, remove, refresh (the install buttons are gone because everything is present)",
+   "pass": true,
+   "detail": [
+    "licence",
+    "build",
+    "buildrun",
+    "sbuild",
+    "sbuildrun",
+    "remove",
+    "refresh"
+   ]
+  }
+ ],
+ "plan": {
+  "status": "ok",
+  "ready": true,
+  "blockers": [],
+  "managed": true,
+  "items": [
+   "jdk:present",
+   "cmdline-tools:present",
+   "gradle:present"
+  ],
+  "licenceAccepted": true,
+  "packages": "present",
+  "emulator": "present"
+ },
+ "cardText": "Android toolchain pinned versionsJDK 17, Gradle 8.13, the Android command-line tools and three SDK packages, installed into one CodeSovereign folder. Each download, the SDK licence and removal are approved separately in a native window that shows the exact address, size and checksum. Nothing is installed in the background and no system setting is changed.ItemSizeFromStateTemurin JDK 17.0.21+9 (portable zip, no installer, no admin)182.3 MBgithub.cominstalledAndroid SDK command-line tools 15859902 (sdkmanager)148.4 MBdl.google.cominstalledGradle 8.13 (binary distribution)130.6 MBservices.gradle.orginstalledSDK packages platform-tools, platforms;android-36, build-tools;35.0.0 (about 150 MB) installed licence acceptedInstalling them needs the command-line tools above. You read the licence first; accepting it is your own decision in a second native window. CodeSovereign never accepts it for you.Read the SDK licence Emulator (to run the app) the Android emulator and one system image (Android 36, Google APIs, x86_64); a large download, about 1500 MB installedNeeds the SDK packages above and the SDK licence already accepted. The first start also needs hardware acceleration; CodeSovereign checks it with the emulator itself and never changes Windows features. Its own approval shows the size before anything downloads.Ready for a build: yesA build runs in five stages: Toolchain check → Dependencies → Build → Unit tests → APK check. The first one stops everything when the toolchain is not complete.A build here means: built and unit-tested on this computer with your user rights. It is NOT isolated. Running the app in the emulator is a separate step; it only shows that the app installs and starts.Build the open project runs the project's own Gradle scripts with your user rights; you a",
+ "buttons": [
+  "licence",
+  "build",
+  "buildrun",
+  "sbuild",
+  "sbuildrun",
+  "remove",
+  "refresh"
+ ],
+ "pass": true
+}
