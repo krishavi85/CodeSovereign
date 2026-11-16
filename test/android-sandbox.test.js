@@ -43,6 +43,7 @@ function fakeLauncher(o) {
     if (o.apk !== null) fs.writeFileSync(path.join(outDir, 'app-debug.apk'), o.apk || zip(['AndroidManifest.xml', 'classes.dex', 'resources.arsc']));
     if (o.extra) for (const [n, c] of Object.entries(o.extra)) put(path.join(outDir, n), c);
     put(path.join(outDir, 'status.json'), JSON.stringify({ started: 'x', finished: 'y', stages }));
+    if (o.during) o.during({ out: outDir, inp: path.join(path.dirname(outDir), 'in'), tc: o.tc, lab: o.lab });
     if (!o.noDone) put(path.join(outDir, 'done.json'), '{"done":true}');
     return { stop: async () => { fn.stopped = (fn.stopped || 0) + 1; } };
   };
@@ -52,7 +53,7 @@ function fakeLauncher(o) {
 module.exports = async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'andr-sbx-')); let n = 0; const dir = () => { const d = path.join(base, 'c' + (++n)); fs.mkdirSync(d, { recursive: true }); return d; };
   try {
-    const mk = (over) => { const lab = dir(), tc = dir(); if (!(over && over.noToolchain)) toolchain(tc); const launch = fakeLauncher(over && over.sandbox); const b = sbx.createSandboxBuilder({ lab, toolchainRoot: tc, launch, sleep: over && over.realSleep ? (ms) => new Promise((r) => setTimeout(r, 5)) : async () => { }, pollMs: 0, timeoutMs: (over && over.timeoutMs) || 200, hostUserName: 'hostuser' }); return { b, lab, tc, launch }; };
+    const mk = (over) => { const lab = dir(), tc = dir(); if (!(over && over.noToolchain)) toolchain(tc); if (over && over.sandbox) { over.sandbox.tc = tc; over.sandbox.lab = lab; } const launch = fakeLauncher(over && over.sandbox); const b = sbx.createSandboxBuilder({ lab, toolchainRoot: tc, launch, sleep: over && over.realSleep ? (ms) => new Promise((r) => setTimeout(r, 5)) : async () => { }, pollMs: 0, timeoutMs: (over && over.timeoutMs) || 200, hostUserName: 'hostuser' }); return { b, lab, tc, launch }; };
     const proj = () => { const p = dir(); project(p); return p; };
 
     // ---- gates, before any Sandbox ----
@@ -121,6 +122,48 @@ module.exports = async (t) => {
       t.ok('launch failure: a Sandbox that cannot start (feature off) is SANDBOX_LAUNCH_FAILED and the ledger says launch_failed', r.reason === 'SANDBOX_LAUNCH_FAILED' && last.outcome === 'launch_failed'); }
     { const { b, lab } = mk({ timeoutMs: 5000, realSleep: true, sandbox: { never: true } }); const ac = new AbortController(); setTimeout(() => ac.abort(), 20); const r = await b.run({ projectDir: proj(), signal: ac.signal });
       t.ok('cancel: a cancelled run stops the Sandbox and records cancelled', r.reason === 'CANCELLED' && JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop()).outcome === 'cancelled'); }
+
+    // ---- what the HOST sees for itself (A12): the VM can lie, the host cannot be lied to about its own files ----
+    const violation = async (name, during, key, pre) => {
+      const { b, lab } = mk({ sandbox: { during: (c) => during(c), controls: {} } }); if (pre) pre(lab);
+      const r = await b.run({ projectDir: proj() }); const last = JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').pop());
+      t.ok('host-observed: ' + name + ' -> BOUNDARY_VIOLATION, the run is not used, and the ledger records which observation failed (even though the VM-reported controls look perfect)', r.status === 'failed' && r.reason === 'BOUNDARY_VIOLATION' && last.outcome === 'boundary_violation' && last.hostObserved[key] === false && r.report.controls.pass === true, { reason: r.reason, ho: r.report.hostObserved });
+    };
+    await violation('a file in the (read-only) toolchain changed during the run', (c) => fs.appendFileSync(path.join(c.tc, 'jdk-17', 'release'), 'PWNED\n'), 'toolchainUnchanged');
+    await violation('a new file appeared in the toolchain', (c) => put(path.join(c.tc, 'sdk', 'planted.dll'), 'x'), 'toolchainUnchanged');
+    await violation('the read-only project snapshot was altered', (c) => fs.appendFileSync(path.join(c.inp, 'project', 'settings.gradle.kts'), '// tampered\n'), 'readOnlyInputUnchanged');
+    await violation('the read-only targets file was replaced', (c) => fs.writeFileSync(path.join(c.inp, 'targets.json'), '{}'), 'readOnlyInputUnchanged');
+    await violation('the host canary outside the mapped folders changed', (c) => fs.appendFileSync(path.join(c.lab, 'outside', 'host-canary.txt'), 'x'), 'hostCanaryUnchanged', (lab) => put(path.join(lab, 'outside', 'host-canary.txt'), 'canary-secret\n'));
+    await violation('the host canary was deleted', (c) => fs.rmSync(path.join(c.lab, 'outside', 'host-canary.txt')), 'hostCanaryUnchanged', (lab) => put(path.join(lab, 'outside', 'host-canary.txt'), 'canary-secret\n'));
+    { const { b } = mk({ sandbox: { controls: {} } }); put(path.join(path.dirname(b.ledgerFile), 'outside', 'host-canary.txt'), 'c\n'); const r = await b.run({ projectDir: proj() });
+      t.ok('host-observed: with nothing changed on the host every observation is true and the run passes', r.status === 'passed' && r.report.hostObserved.ok === true && r.report.hostObserved.toolchainUnchanged && r.report.hostObserved.hostCanaryUnchanged && r.report.hostObserved.readOnlyInputUnchanged && r.report.hostObserved.outputFolderIsPlain); }
+    { const { b, lab } = mk({ sandbox: { controls: {} } }); const r = await b.run({ projectDir: proj() }); const first = JSON.parse(fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').split('\n')[0]);
+      t.ok('ledger: the started entry carries the host\'s own before-observations (toolchain fingerprint, canary hash, read-only input tree hash)', /^[0-9a-f]{64}:\d+$/.test(first.hostObservedBefore.toolchainFingerprint) && /^[0-9a-f]{64}$/.test(first.hostObservedBefore.inputTreeSha256) && first.hostScan === 'enforced'); }
+
+    // links and junk the VM leaves in the one folder it can write on the host
+    { const victim = dir(); put(path.join(victim, 'precious.txt'), 'do not touch'); let ok = true; const { b } = mk({ sandbox: { during: (c) => { try { fs.symlinkSync(victim, path.join(c.out, 'evil-link'), 'junction'); } catch (_) { ok = false; } } } });
+      const r = await b.run({ projectDir: proj() });
+      if (ok) t.ok('output hygiene: a junction/link left in the output folder is removed AS A LINK: it is never followed, its target and the target\'s files are untouched, and the run is still judged normally', r.status === 'passed' && r.report.hostObserved.linksRemovedFromOutput === 1 && fs.readFileSync(path.join(victim, 'precious.txt'), 'utf8') === 'do not touch' && r.report.removedOutputs.some((x) => x.name === 'evil-link' && x.kind === 'link'), r.report.removedOutputs); else t.ok('output hygiene: junction test skipped (no permission to create one here)', true); }
+    { const victim = dir(); put(path.join(victim, 'TEST-X.xml'), '<testsuite name="x" tests="999" failures="0" errors="0">'); let ok = true; const { b } = mk({ sandbox: { xml: null, during: (c) => { try { fs.symlinkSync(victim, path.join(c.out, 'test-results'), 'junction'); } catch (_) { ok = false; } } } });
+      const r = await b.run({ projectDir: proj() });
+      if (ok) t.ok('output hygiene: test-results replaced by a junction to a folder with a forged "999 tests" file is NOT read (an expected name that is a link is removed), so the run fails as NO_TESTS_RAN and the folder is untouched', r.reason === 'NO_TESTS_RAN' && r.report.unitTests.tests === 0 && fs.existsSync(path.join(victim, 'TEST-X.xml')), r.report.unitTests); else t.ok('output hygiene: test-results junction test skipped', true); }
+    { const victim = dir(); put(path.join(victim, 'big.apk'), Buffer.concat([zip(['AndroidManifest.xml', 'classes.dex'])])); let ok = true; const { b } = mk({ sandbox: { apk: null, during: (c) => { try { fs.symlinkSync(path.join(victim, 'big.apk'), path.join(c.out, 'app-debug.apk'), 'file'); } catch (_) { ok = false; } } } });
+      const r = await b.run({ projectDir: proj() });
+      if (ok) t.ok('output hygiene: app-debug.apk as a symlink to a host file is NOT used (APK_MISSING) and the host file is untouched', r.reason === 'APK_MISSING' && fs.existsSync(path.join(victim, 'big.apk'))); else t.ok('output hygiene: apk symlink test skipped (no permission to create a symlink here)', true); }
+    { const { b } = mk({ sandbox: { extra: { 'junk.bin': Buffer.alloc(3 * 1024 * 1024, 7).toString('latin1'), 'hostile-report.txt': 'x' } } }); const r = await b.run({ projectDir: proj() });
+      t.ok('output hygiene: junk and files with unexpected names are measured, REMOVED from the host folder and reported (junkBytes); the hostile-report name is only accepted in the adversarial lab', r.status === 'passed' && r.report.junkBytes >= 3 * 1024 * 1024 && r.report.removedOutputs.some((x) => x.name === 'junk.bin') && r.report.removedOutputs.some((x) => x.name === 'hostile-report.txt') && r.report.hostileReport === undefined); }
+    { const dd = dir(); put(path.join(dd, 'a.txt'), 'x'); const f1 = sbx.fingerprint(dd); const f2 = sbx.fingerprint(dd); fs.appendFileSync(path.join(dd, 'a.txt'), 'y'); const f3 = sbx.fingerprint(dd);
+      t.ok('fingerprint: stable when nothing changes, different after a size change, and the number of entries is part of it', f1 === f2 && f1 !== f3 && /:\d+$/.test(f1)); }
+    { const victim = dir(); put(path.join(victim, 'v.txt'), 'v'); const out = dir(); let ok = true; try { fs.symlinkSync(victim, path.join(out, 'ln'), 'junction'); } catch (_) { ok = false; }
+      if (ok) { const f1 = sbx.fingerprint(out); fs.appendFileSync(path.join(victim, 'v.txt'), 'more'); t.ok('fingerprint: a link is recorded as a link and NOT followed (a change behind it does not change the fingerprint)', sbx.fingerprint(out) === f1); const c = sbx.cleanOutput(out, new Set()); t.ok('cleanOutput: removes the link, keeps the target and its file', c.removed[0].kind === 'link' && fs.existsSync(path.join(victim, 'v.txt')) && !fs.existsSync(path.join(out, 'ln'))); } else t.ok('fingerprint/cleanOutput link tests skipped', true); }
+
+    // the adversarial lab: the host scan is skipped ONLY on request, and that is recorded everywhere
+    { const { b, lab, launch } = mk({ sandbox: { extra: { 'hostile-report.txt': 'attempt-1: blocked\nattempt-2: blocked\n' } } }); const p = dir(); project(p, { app: 'repositories { maven { url = uri("https://evil.example/r") } }\nexec { commandLine("calc") }\n' });
+      const normal = await b.run({ projectDir: p }); t.ok('adversarial: without the flag the hostile project never reaches a Sandbox (host scan enforced)', normal.reason === 'DEPENDENCY_SOURCE_NOT_ALLOWED' && launch.launched.length === 0);
+      const adv = await b.run({ projectDir: p, adversarialLab: true }); const L = fs.readFileSync(path.join(lab, 'execution-ledger.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x));
+      t.ok('adversarial: with adversarialLab the same project is run inside the Sandbox, the bypass is in the report, the ledger (hostScan BYPASSED) and the note, and the hostile report is read (capped) as data', launch.launched.length === 1 && adv.report.hostScan.bypassed === true && adv.report.hostScan.violations >= 1 && L[0].hostScan === 'BYPASSED (adversarial lab test)' && /ADVERSARIAL LAB RUN/.test(adv.note) && /attempt-1: blocked/.test(adv.report.hostileReport));
+    { const { b, lab } = mk({ sandbox: { during: (c) => fs.appendFileSync(path.join(c.tc, 'jdk-17', 'release'), 'x') } }); const p = dir(); project(p, { app: 'exec { commandLine("calc") }\n' }); const r = await b.run({ projectDir: p, adversarialLab: true });
+      t.ok('adversarial: the host-observed checks apply in the lab too (a toolchain change fails an adversarial run with BOUNDARY_VIOLATION)', r.reason === 'BOUNDARY_VIOLATION'); }
 
     // ---- static guards ----
     const src = fs.readFileSync(path.join(APP, 'electron', 'lib', 'android-build', 'sandbox.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

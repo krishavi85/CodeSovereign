@@ -19,6 +19,7 @@ const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: tool
 const SNAP = { maxFiles: 2000, maxFileBytes: 5 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024 };
 const OUT_LIMITS = { json: 256 * 1024, text: 4 * 1024 * 1024, xml: 512 * 1024, apk: 200 * 1024 * 1024 };
 const OUT_ALLOWED = new Set(['controls.json', 'status.json', 'done.json', 'deps.out.txt', 'deps.err.txt', 'build.out.txt', 'build.err.txt', 'tests.out.txt', 'tests.err.txt', 'app-debug.apk', 'test-results']);
+const ADVERSARIAL_NAMES = ['hostile-report.txt'];
 const SKIP = new Set(['build', '.gradle', '.sovereign', '.idea', '.git', 'node_modules']);
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const sha256File = (f) => sha256(fs.readFileSync(f));
@@ -44,6 +45,47 @@ function ledgerVerify(file) {
     prev = hash; n++;
   }
   return { ok: true, entries: n };
+}
+
+/* ---------------- what the HOST can see for itself ----------------
+ * Everything the Sandbox reports (controls.json, status.json, the hostile report...) can be written by the build's own code, so it can be forged. The facts below are read by the
+ * host, outside the VM, before and after the run: they are the authoritative evidence that the boundary held. */
+function fingerprint(root, cap) {
+  const h = crypto.createHash('sha256'); let n = 0; const limit = cap || 600000;
+  (function walk(d) {
+    let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+    ents.sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const e of ents) {
+      if (n++ > limit) return; const p = path.join(d, e.name); let st; try { st = fs.lstatSync(p); } catch (_) { continue; }
+      h.update(path.relative(root, p) + '|' + (st.isSymbolicLink() ? 'L' : st.isDirectory() ? 'D' : 'F') + '|' + st.size + '|' + Math.round(st.mtimeMs) + '\n');
+      if (st.isDirectory() && !st.isSymbolicLink()) walk(p);
+    }
+  })(root);
+  return h.digest('hex') + ':' + n;
+}
+const isPlainDir = (p) => { try { const st = fs.lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch (_) { return false; } };
+const fileShaOrNull = (p) => { try { const st = fs.lstatSync(p); return st.isFile() ? sha256File(p) : 'not-a-file'; } catch (_) { return null; } };
+function treeShaOf(dir) {
+  const files = [];
+  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory() && !e.isSymbolicLink()) walk(p); else if (e.isFile()) files.push({ rel: path.relative(dir, p).replace(/\\/g, '/'), sha: sha256File(p) }); else files.push({ rel: path.relative(dir, p).replace(/\\/g, '/'), sha: 'NON-FILE' }); } })(dir);
+  files.sort((a, b) => (a.rel < b.rel ? -1 : 1)); return sha256(files.map((x) => x.rel + ':' + x.sha).join('\n'));
+}
+/* the output folder is the one place the VM can write on the host: anything that is not an expected name is measured and REMOVED; a link or junction is removed as a link
+ * (never followed, never recursed into), so a link to a host folder can neither be read through nor used to delete its target */
+function cleanOutput(output, allowed) {
+  const removed = []; let junk = 0; let names = []; try { names = fs.readdirSync(output); } catch (_) { return { removed, junkBytes: 0 }; }
+  for (const name of names) {
+    const p = path.join(output, name); let st; try { st = fs.lstatSync(p); } catch (_) { continue; }
+    if (allowed.has(name) && !st.isSymbolicLink()) continue;          // an expected NAME that is a link is removed too: it would be followed on the host
+    const kind = st.isSymbolicLink() ? 'link' : st.isDirectory() ? 'folder' : 'file'; const bytes = kind === 'file' ? st.size : 0; junk += bytes;
+    removed.push({ name: String(name).slice(0, 60), kind, bytes });
+    try {
+      if (kind === 'link') { try { fs.unlinkSync(p); } catch (_) { fs.rmdirSync(p); } }
+      else if (kind === 'folder') fs.rmSync(p, { recursive: true, force: true });
+      else fs.unlinkSync(p);
+    } catch (_) { /* a file the VM still holds open: it stays and is reported */ }
+  }
+  return { removed, junkBytes: junk };
 }
 
 /* ---------------- the snapshot of the project ---------------- */
@@ -133,7 +175,9 @@ function createSandboxBuilder(opts) {
     if (!diag.ready) { st('toolchain').status = 'blocked'; st('toolchain').code = diag.blocker; return done('blocked', 'toolchain', diag.blocker, 'the pinned toolchain is not complete; no Sandbox was started'); }
     st('toolchain').status = 'passed';
     const pol = policy.checkProject(projectDir); out.report.dependencySources = { repositories: pol.repositories, violations: pol.violations };
-    if (!pol.ok) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = 'DEPENDENCY_SOURCE_NOT_ALLOWED'; return done('blocked', 'dependencyResolution', 'DEPENDENCY_SOURCE_NOT_ALLOWED', 'the project names an unapproved dependency source or build-script behaviour; no Sandbox was started'); }
+    const adv = r.adversarialLab === true;       // lab-only: the host scan is skipped so the VM boundary itself can be tested; it is recorded in the ledger and in the label
+    if (!pol.ok && adv) out.report.hostScan = { bypassed: true, violations: pol.violations.length };
+    if (!pol.ok && !adv) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = 'DEPENDENCY_SOURCE_NOT_ALLOWED'; return done('blocked', 'dependencyResolution', 'DEPENDENCY_SOURCE_NOT_ALLOWED', 'the project names an unapproved dependency source or build-script behaviour; no Sandbox was started'); }
     if (!fs.existsSync(driver)) return done('failed', 'toolchain', 'DRIVER_MISSING', 'the Sandbox driver script is missing');
 
     // the job folder
@@ -144,9 +188,10 @@ function createSandboxBuilder(opts) {
     fs.copyFileSync(driver, path.join(input, 'run-build.ps1'));
     const targets = { hostCanary: r.hostCanary || path.join(lab, 'outside', 'host-canary.txt'), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser };
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
+    const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output }));
     const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) },
-      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
+      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: ledgerStart.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
 
@@ -163,9 +208,13 @@ function createSandboxBuilder(opts) {
     const seconds = Math.round((Date.now() - t0) / 1000);
     const status = readJson(path.join(output, 'status.json'), OUT_LIMITS.json); const controlsRaw = readJson(path.join(output, 'controls.json'), OUT_LIMITS.json);
     const controls = evaluateControls(controlsRaw, targets); out.report.controls = controls;
-    let present = []; try { present = fs.readdirSync(output); } catch (_) { /* none */ }
-    const unexpected = present.filter((n) => !OUT_ALLOWED.has(n)); out.report.unexpectedOutputs = unexpected.slice(0, 20);
-    const finish = (outcome, extra) => { const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
+    const allowedNames = new Set(Array.from(OUT_ALLOWED).concat(adv ? ADVERSARIAL_NAMES : []));
+    const hyg = cleanOutput(output, allowedNames); const unexpected = hyg.removed.map((x) => x.name); out.report.unexpectedOutputs = unexpected.slice(0, 20); out.report.removedOutputs = hyg.removed.slice(0, 20); out.report.junkBytes = hyg.junkBytes;
+    const after = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
+    const hostObserved = { toolchainUnchanged: after.toolchain === before.toolchain, hostCanaryUnchanged: after.canary === before.canary, readOnlyInputUnchanged: after.inputTree === before.inputTree, outputFolderIsPlain: isPlainDir(output), linksRemovedFromOutput: hyg.removed.filter((x) => x.kind === 'link').length };
+    hostObserved.ok = hostObserved.toolchainUnchanged && hostObserved.hostCanaryUnchanged && hostObserved.readOnlyInputUnchanged && hostObserved.outputFolderIsPlain; out.report.hostObserved = hostObserved;
+    const finish = (outcome, extra) => { const e = ledgerAppend(ledgerFile, Object.assign({ event: 'finished', runId, outcome, status: out.status, reason: out.reason || null, seconds, stages: stages.map((s) => ({ id: s.id, status: s.status })), controlsPass: controls.pass, hostObserved, junkBytes: hyg.junkBytes, unexpectedOutputs: unexpected.length }, extra || {})); out.ledger.finishedSeq = e.seq; out.ledger.verified = ledgerVerify(ledgerFile).ok; return out; };
+    if (!hostObserved.ok) { done('failed', null, 'BOUNDARY_VIOLATION', 'the HOST saw a change it did not expect (toolchain, read-only input, host canary or output folder): the boundary did not hold for this run; the result is not used'); return finish('boundary_violation'); }
     if (cancelled) { done('failed', 'dependencyResolution', 'CANCELLED', 'cancelled; the Sandbox was stopped'); return finish('cancelled'); }
     if (timedOut || !status) { st('dependencyResolution').status = 'failed'; st('dependencyResolution').code = timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT'; done('failed', 'dependencyResolution', timedOut ? 'SANDBOX_TIMED_OUT' : 'NO_RESULT', timedOut ? 'no result within the time limit' : 'the Sandbox wrote no status'); return finish(timedOut ? 'timeout' : 'no_result'); }
     const ex = {}; for (const s of (Array.isArray(status.stages) ? status.stages : [])) { if (s && typeof s.name === 'string') ex[s.name] = s; }
@@ -173,6 +222,7 @@ function createSandboxBuilder(opts) {
     const tail = (f) => { try { const b = readCapped(path.join(output, f), OUT_LIMITS.text); return b ? b.toString('utf8').slice(-1200).replace(/[A-Za-z]:\\[^\s]*/g, '[path]') : ''; } catch (_) { return ''; } };
     const net = (t) => /Could not (resolve|download|GET)|dl\.google\.com|repo\.maven|UnknownHost|Read timed out|Connect timed out/i.test(t);
 
+    if (adv) { try { const b = readCapped(path.join(output, 'hostile-report.txt'), 64 * 1024); out.report.hostileReport = b ? b.toString('utf8') : null; } catch (_) { out.report.hostileReport = null; } }
     // dependency resolution
     { const s = st('dependencyResolution'); s.ms = sec('deps'); const e = ex.deps;
       if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : net(tail('deps.err.txt') + tail('deps.out.txt')) ? 'GRADLE_DEPENDENCIES_UNAVAILABLE' : 'DEPENDENCY_RESOLUTION_FAILED'; s.tail = tail('deps.err.txt'); done('failed', 'dependencyResolution', s.code); return finish('stage_failed'); }
@@ -181,7 +231,7 @@ function createSandboxBuilder(opts) {
       if (res.unresolved > 0 || res.count === 0) { s.status = 'failed'; s.code = res.count === 0 ? 'NO_DEPENDENCIES_REPORTED' : 'DEPENDENCY_UNRESOLVED'; done('failed', 'dependencyResolution', s.code); return finish('stage_failed'); }
       s.status = 'passed'; s.dependencies = res.count; }
     { const s = st('build'); s.ms = sec('build'); const e = ex.build; if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : 'ANDROID_BUILD_FAILED'; s.tail = tail('build.err.txt'); done('failed', 'build', s.code); return finish('stage_failed'); } s.status = 'passed'; }
-    { const s = st('unitTests'); s.ms = sec('tests'); const e = ex.tests; const tc = testCountsFromDir(path.join(output, 'test-results')); out.report.unitTests = tc;
+    { const s = st('unitTests'); s.ms = sec('tests'); const e = ex.tests; const tc = isPlainDir(path.join(output, 'test-results')) ? testCountsFromDir(path.join(output, 'test-results')) : { suites: 0, tests: 0, failures: 0, errors: 0, skipped: 0 }; out.report.unitTests = tc;
       if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : 'UNIT_TESTS_FAILED'; s.tests = tc.tests; s.failures = tc.failures + tc.errors; done('failed', 'unitTests', s.code); return finish('stage_failed'); }
       if (tc.tests === 0) { s.status = 'failed'; s.code = 'NO_TESTS_RAN'; done('failed', 'unitTests', 'NO_TESTS_RAN'); return finish('stage_failed'); } s.status = 'passed'; s.tests = tc.tests; s.failures = 0; }
     { const s = st('apkInspection'); const apk = path.join(output, 'app-debug.apk'); let info = null;
@@ -190,10 +240,10 @@ function createSandboxBuilder(opts) {
       fs.writeFileSync(path.join(result, 'app-debug.apk'), info.buf); out.report.apk = { bytes: info.bytes, sha256: info.sha256, output: 'sandbox-lab/jobs/' + runId + '/result/app-debug.apk' }; Object.defineProperty(out, 'apkPath', { enumerable: false, value: path.join(result, 'app-debug.apk') });
       s.status = 'passed'; s.bytes = info.bytes; s.sha256 = info.sha256; }
     if (!controls.pass) { done('failed', null, 'SANDBOX_CONTROLS_FAILED', 'the build ran, but a negative control inside the Sandbox failed: the boundary cannot be relied on for this run'); return finish('controls_failed', { apkSha256: out.report.apk.sha256 }); }
-    done('passed', null, null, 'built and unit-tested inside Windows Sandbox; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
+    done('passed', null, null, (adv ? 'ADVERSARIAL LAB RUN. ' : '') + 'built and unit-tested inside Windows Sandbox; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
     return finish('ok', { apkSha256: out.report.apk.sha256, apkBytes: out.report.apk.bytes, dependencies: out.report.resolution.count, tests: out.report.unitTests.tests });
   }
   return { run, ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { LABEL, MAPPING, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { fingerprint, treeShaOf, cleanOutput, LABEL, MAPPING, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
