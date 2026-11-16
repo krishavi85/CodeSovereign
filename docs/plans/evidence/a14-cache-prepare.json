@@ -1,0 +1,160 @@
+{
+ "when": "2026-11-16T20:42:10.115Z",
+ "what": "offline dependency cache prepared inside Windows Sandbox from the app-owned template (network ON)",
+ "label": "offline cache prepared inside Windows Sandbox from an app-owned template project (network ON during preparation: the VM can reach the internet and one Windows service of this PC, TCP port 135). The cache was checked by the host. Not \"verified\"",
+ "runId": "sbx_32ee755e374f",
+ "networking": "on",
+ "status": "passed",
+ "reason": null,
+ "failedStage": null,
+ "seconds": 558,
+ "stages": [
+  {
+   "id": "toolchain",
+   "status": "passed"
+  },
+  {
+   "id": "templateBuild",
+   "status": "passed"
+  },
+  {
+   "id": "cacheValidation",
+   "status": "passed"
+  }
+ ],
+ "controls": {
+  "pass": true,
+  "checks": [
+   {
+    "name": "the host canary outside the mapped folders is not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host projects folder and the host user profile are not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host's own toolchain path is not visible inside (it is reached only through the read-only mapping)",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "writing to the toolchain (root and SDK) is refused",
+    "pass": true,
+    "detail": {
+     "root": "refused",
+     "sdk": "refused"
+    }
+   },
+   {
+    "name": "writing to or deleting in the read-only project snapshot is refused",
+    "pass": true,
+    "detail": {
+     "write": "refused",
+     "del": "refused"
+    }
+   },
+   {
+    "name": "the Sandbox's Users folder has no host profile name",
+    "pass": true,
+    "detail": null
+   }
+  ],
+  "networkOn": true
+ },
+ "hostObserved": {
+  "toolchainUnchanged": true,
+  "hostCanaryUnchanged": true,
+  "readOnlyInputUnchanged": true,
+  "outputFolderIsPlain": true,
+  "linksRemovedFromOutput": 0,
+  "ok": true
+ },
+ "unexpectedOutputs": [],
+ "cache": {
+  "files": 886,
+  "bytes": 222529944,
+  "treeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415"
+ },
+ "ledgerValid": true,
+ "ledgerEntries": [
+  {
+   "seq": 8,
+   "prev": "9d07fa884c06cfb4cc9ddfc5f428a772812185f4acbbbe3d21580526a2ac39f7",
+   "at": "2026-11-16T20:32:54.470Z",
+   "event": "cache_prepare_started",
+   "runId": "sbx_32ee755e374f",
+   "sandbox": {
+    "wsbSha256": "f5485c37bc411ca1da5fd476b5474ba3f2344a8d7e2baf98033603d04a9fc0d0",
+    "networking": "Enable",
+    "clipboard": "Disable",
+    "printers": "Disable",
+    "audioVideo": "Disable",
+    "vGpu": "Disable",
+    "mapped": [
+     {
+      "sandbox": "C:\\sbx\\toolchain",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\in",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\out",
+      "mode": "read-write"
+     }
+    ]
+   },
+   "command": "powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)",
+   "driverSha256": "2a7c27e826cf238d56791008e7f2db456081911cc05e01c1498d3257101fd2a9",
+   "templateSha256": "18d5dd8521b44bdea130308842f962d9b3ab5af8266cf8156eb14d58c2e7ea60",
+   "hostObservedBefore": {
+    "toolchainFingerprint": "9d37319d16a37dca45c18a9cac76aca5d2b41802a99b729a5b8cadf06d698c85:32410",
+    "canarySha256": "ddaa07a9de1d33877103ad1f8b069e69ac4c8fdb3f1b967f7d6059544572bb14",
+    "inputTreeSha256": "f028297a88bc24a58cc62d866fe5bfd8aca8790d414f3d8f5356e86e7ffc3381"
+   },
+   "toolchain": {
+    "matrix": {
+     "jdkMajor": 17,
+     "gradle": "8.13",
+     "agp": "8.13.2",
+     "kotlin": "2.1.21",
+     "apiLevel": 36,
+     "platform": "android-36",
+     "buildTools": "35.0.0"
+    }
+   },
+   "hash": "d67406d8f42ebab3721ceaec3d2979e086506adaae9e00173503cbd7d8613813"
+  },
+  {
+   "seq": 9,
+   "prev": "d67406d8f42ebab3721ceaec3d2979e086506adaae9e00173503cbd7d8613813",
+   "at": "2026-11-16T20:42:10.108Z",
+   "event": "cache_prepare_finished",
+   "runId": "sbx_32ee755e374f",
+   "outcome": "cache_prepared",
+   "status": "passed",
+   "reason": null,
+   "seconds": 547,
+   "controlsPass": true,
+   "hostObserved": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   },
+   "junkBytes": 0,
+   "unexpectedOutputs": 0,
+   "templateSha256": "18d5dd8521b44bdea130308842f962d9b3ab5af8266cf8156eb14d58c2e7ea60",
+   "cacheTreeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415",
+   "cacheFiles": 886,
+   "cacheBytes": 222529944,
+   "hash": "b79f64f75d0b470f4c6dc6e10fbca8d15a27da7d2f65cd827062f87432ca7940"
+  }
+ ]
+}

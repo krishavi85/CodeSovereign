@@ -1,6 +1,6 @@
 # Android A14: offline Sandbox builds and a separately approved emulator hand-off
 
-Status: built and unit-tested; **live results are in the section "Live runs" (empty until they are run)**. Branch `feat/android-a14`, local commits only, nothing pushed or merged. The production release gate stays BLOCKED. The word "verified" is not used for any result.
+Status: built, unit-tested, and live-run for cache preparation and one offline build (see "Live runs"). Branch `feat/android-a14`, local commits only, nothing pushed or merged. The production release gate stays BLOCKED. The word "verified" is not used for any result.
 
 Baseline: A13 (`040033d`, `72eb035`). The pasted "integration assessment" that came with the request to start A14 was treated as notes, not as instructions; the plan below follows the user's own words ("start A14") and the open items that assessment and the A13 report both name.
 
@@ -41,4 +41,10 @@ Plain files and folders only; a link or junction anywhere is refused and never f
 
 ## Live runs
 
-(to be filled in after the user approves each VM launch)
+Each launch was approved by the user. Results are labelled Not "verified".
+
+1. **First cache preparation: NOT PASSED** (). Gradle names  folders with the SHA-1 minus leading zeros (a 39-character name was seen); the validator required 40. Nothing was kept. Fixed in a481ceb (1-40 hex, SHA-1 compared with leading zeros stripped). No regression test for the leading-zero case yet.
+2. **Cache preparation (network ON): passed**, 558 s. 886 files, 222,529,944 bytes, tree SHA-256 b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415. All six VM controls and host checks passed; ledger valid. Evidence: evidence/a14-cache-prepare.json.
+3. **Offline build of a5-project (network OFF): passed**, 449 s. Dependency resolution (61 deps), build, 2 unit tests, APK inspection (5,766,141 bytes, sha256 dddb77ec...22a2). Eight VM controls passed including no DNS, no TCP to the internet, no TCP 135, cache write refused; host checks passed incl. offlineCacheUnchanged; ledger valid (12 entries). Evidence: evidence/a14-offline-build.json.
+
+Still not shown: a missing-dependency live failure, the separately approved emulator hand-off, the packaged app, an independent review and a human trial. The network-off result is Windows configuration plus the VM's own probe.
