@@ -45,7 +45,7 @@ function fake(root, o) {
     if (/^adb/.test(base)) {
       if (has('getprop')) { polls++; return { code: 0, stdout: polls >= (o.bootAfter || 2) && !o.neverBoot ? '1\n' : '\n', stderr: '' }; }
       if (has('uiautomator')) { if (o.uiDumpFail) return { code: 1, stdout: '', stderr: 'ERROR: could not get idle state.' }; return { code: 0, stdout: 'UI hierarchy dumped to: /data/local/tmp/cs-ui.xml', stderr: '' }; }
-      if (has('cat')) { const afterTap = ui.tapped && (!o.leaveAfterTap); return { code: 0, stdout: screenXml('com.example.workoutlog', ui.tapped && ui.typed, { launcher: o.launcher || (o.leaveAfterTap && ui.tapped), noEffect: o.noEffect }), stderr: '' }; }
+      if (has('cat')) { if (ui.tapped) ui.catsAfterTap = (ui.catsAfterTap || 0) + 1; const shown = ui.tapped && ui.typed && ui.catsAfterTap >= (o.effectOnRead || 1); return { code: 0, stdout: screenXml('com.example.workoutlog', shown, { launcher: o.launcher || (o.leaveAfterTap && ui.tapped), noEffect: o.noEffect }), stderr: '' }; }
       if (has('input')) { ui.inputs.push(args.slice(args.indexOf('input') + 1)); if (has('text')) ui.typed = true; if (has('tap') && ui.typed) ui.tapped = true; return { code: 0, stdout: '', stderr: '' }; }
       if (has('install')) return o.install || { code: 0, stdout: 'Performing Streamed Install\nSuccess\n', stderr: '' };
       if (has('monkey')) return o.monkey || { code: 0, stdout: 'Events injected: 1\n', stderr: '' };
@@ -112,6 +112,8 @@ module.exports = async (t) => {
       t.ok('ui: the only input commands are a tap at the field centre, the constant csprobe7, and a tap at the button centre (integers only)', JSON.stringify(f.ui.inputs) === JSON.stringify([['tap', '420', '350'], ['text', 'csprobe7'], ['tap', '930', '350']]));
       t.ok('ui: two screenshots (before and after the tap) were taken and are named in the evidence with relative paths', shots.length === 2 && u.screenshots.join() === '.sovereign/mobile/launch.png,.sovereign/mobile/after-tap.png' && fs.existsSync(path.join(proj, '.sovereign', 'mobile', 'after-tap.png')));
       t.ok('ui: the pass message says smoke check, NOT a test of behaviour, NOT isolated', /smoke check/.test(r.note) && /NOT a test of its behaviour/.test(r.note) && /NOT isolated/.test(r.note)); }
+    { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { effectOnRead: 3 }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
+      t.ok('ui: a list that redraws late is read again (up to three times): the effect shows on the third read and is reported true', r.status === 'passed' && r.evidence.ui.visibleEffect === true && r.evidence.ui.reads === 3); }
     { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { noEffect: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });
       t.ok('ui: a tap with no visible effect is REPORTED (visibleEffect false), not turned into a failure: other apps look different', r.status === 'passed' && r.evidence.ui.visibleEffect === false); }
     { const root = dir(), proj = dir(); toolchain(root); const apk = projectWith(proj, 'com.example.workoutlog'); const f = fake(root, { uiDumpFail: true }); const r = await mk(root, f).run({ root, projectDir: proj, apkPath: apk, env: {} });

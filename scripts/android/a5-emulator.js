@@ -87,6 +87,7 @@ async function confirm(q) {
       const r = await createEmulatorRunner({ bootTimeoutMs: bootMin * 60000 }).run({ projectDir: proj, apkPath: b.apkPath, apkSha256: b.report.apk.sha256, onStep: (s) => process.stdout.write('\r' + s.steps.map((x) => x.id + ':' + x.status).join(' ') + '   ') });
       console.log('\nemulator run:', r.status, r.reason || '', r.note || '');
       out.phases.emulator = { status: r.status, failedStep: r.failedStep, reason: r.reason, seconds: Math.round((Date.now() - t1) / 1000), steps: r.steps.map((s) => ({ id: s.id, status: s.status, ms: s.ms, code: s.code, tail: s.tail })), accel: r.evidence.accel, applicationId: r.evidence.applicationId, processAlive: r.evidence.processAlive, crashed: r.evidence.crashed, logcatTail: r.evidence.logcatTail, ui: r.evidence.ui };
+      try { const shots = path.join(proj, '.sovereign', 'mobile'); for (const n of fs.readdirSync(shots)) { if (/\.png$/.test(n)) fs.copyFileSync(path.join(shots, n), path.join(path.dirname(outFile), 'a5-' + n)); } } catch (_) { /* no screenshots */ }
     } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* temp cleaner */ } }
   }
   save(); console.log('\nevidence written to', outFile);

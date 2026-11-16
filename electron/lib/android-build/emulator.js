@@ -162,11 +162,15 @@ function createEmulatorRunner(opts) {
       const ui = { elements: m1.length, textElements: texts1.length, texts: texts1.slice(0, 8), interaction: 'none', visibleEffect: null };
       if (edit && button) {
         const ce = centre(edit); await adbq(['shell', 'input', 'tap', String(ce[0]), String(ce[1])], 10000); await adbq(['shell', 'input', 'text', PROBE], 10000);
-        const nMid = (await dumpUi()) || n1; const b2 = mine(nMid).find((n) => /Button$/.test(n.cls) && n.clickable && n.enabled && centre(n) && n.id === button.id) || button; const cb = centre(b2);
-        await adbq(['shell', 'input', 'tap', String(cb[0]), String(cb[1])], 10000); await sleep(Math.min(1500, pollMs));
-        const n2 = await dumpUi(); ui.interaction = 'typed one constant and tapped the first button';
+        const nMid = (await dumpUi()) || n1; ui.typedSeen = mine(nMid).some((n) => /EditText$/.test(n.cls) && n.text.indexOf(PROBE) >= 0); const b2 = mine(nMid).find((n) => /Button$/.test(n.cls) && n.clickable && n.enabled && centre(n) && n.id === button.id) || button; const cb = centre(b2);
+        await adbq(['shell', 'input', 'tap', String(cb[0]), String(cb[1])], 10000); let n2 = null; ui.reads = 0;
+        for (let k = 0; k < 3; k++) {                      // the list may need a moment to redraw: read up to three times before calling it "no visible effect"
+          await sleep(Math.min(1500, pollMs)); n2 = await dumpUi(); ui.reads++;
+          if (!n2 || mine(n2).some((n) => n.text.indexOf(PROBE) >= 0 && !/EditText$/.test(n.cls))) break;
+        }
+        ui.interaction = 'typed one constant and tapped the first button';
         if (!n2 || !mine(n2).length) { out.evidence.ui = ui; end(s, 'failed', { code: 'APP_LEFT_FOREGROUND_AFTER_TAP' }); return finish('failed', 'ui', 'APP_LEFT_FOREGROUND_AFTER_TAP', 'after the tap the app\'s window was no longer on screen (it may have crashed or closed)'); }
-        ui.visibleEffect = mine(n2).some((n) => n.text.indexOf(PROBE) >= 0 && !/EditText$/.test(n.cls)); ui.textElementsAfter = mine(n2).filter((n) => n.text).length; shoot('after-tap.png');
+        ui.visibleEffect = mine(n2).some((n) => n.text.indexOf(PROBE) >= 0 && !/EditText$/.test(n.cls)); ui.textElementsAfter = mine(n2).filter((n) => n.text).length; ui.textsAfter = mine(n2).filter((n) => n.text).map((n) => n.text.slice(0, 60)).slice(0, 8); ui.tapAt = cb; shoot('after-tap.png');
       }
       ui.screenshots = shots; out.evidence.ui = ui; out.evidence.screenshot = shots[0] || out.evidence.screenshot;
       end(s, 'passed', { elements: ui.elements, effect: ui.visibleEffect });

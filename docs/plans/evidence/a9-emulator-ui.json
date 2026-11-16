@@ -1,0 +1,126 @@
+{
+ "when": "2026-11-16T00:14:16.366Z",
+ "label": "built and launched in an emulator, NOT isolated",
+ "phases": {
+  "build": {
+   "status": "passed",
+   "reason": null,
+   "stages": [
+    {
+     "id": "toolchain",
+     "status": "passed",
+     "ms": 5
+    },
+    {
+     "id": "dependencyResolution",
+     "status": "passed",
+     "ms": 18495
+    },
+    {
+     "id": "build",
+     "status": "passed",
+     "ms": 26395
+    },
+    {
+     "id": "unitTests",
+     "status": "passed",
+     "ms": 25705
+    },
+    {
+     "id": "apkInspection",
+     "status": "passed",
+     "ms": 13
+    }
+   ]
+  },
+  "emulator": {
+   "status": "passed",
+   "failedStep": null,
+   "reason": null,
+   "seconds": 162,
+   "steps": [
+    {
+     "id": "gate",
+     "status": "passed",
+     "ms": 13
+    },
+    {
+     "id": "accel",
+     "status": "passed",
+     "ms": 152
+    },
+    {
+     "id": "avd",
+     "status": "passed",
+     "ms": 2457
+    },
+    {
+     "id": "boot",
+     "status": "passed",
+     "ms": 124539
+    },
+    {
+     "id": "install",
+     "status": "passed",
+     "ms": 3118
+    },
+    {
+     "id": "launch",
+     "status": "passed",
+     "ms": 4303
+    },
+    {
+     "id": "ui",
+     "status": "passed",
+     "ms": 19208
+    },
+    {
+     "id": "observe",
+     "status": "passed",
+     "ms": 370
+    },
+    {
+     "id": "shutdown",
+     "status": "passed",
+     "ms": 2010
+    }
+   ],
+   "accel": "accel: 0 WHPX(10.0.26300) is installed and usable. accel ",
+   "applicationId": "com.codesovereign.workoutlog",
+   "processAlive": true,
+   "crashed": false,
+   "logcatTail": "11-15 21:18:06.271   704  2703 E ActivityManager:   27% 1813/com.codesovereign.workoutlog: 6.5% user + 21% kernel / faults: 2133 minor 7 major\r\n11-15 21:18:06.991   704  2703 E ActivityManager:   27% 1813/com.codesovereign.workoutlog: 6.5% user + 21% kernel / faults: 2133 minor 7 major\r",
+   "ui": {
+    "elements": 14,
+    "textElements": 5,
+    "texts": [
+     "WorkoutLog",
+     "WorkoutLog — workouts",
+     "new workout",
+     "Add",
+     "first workout"
+    ],
+    "interaction": "typed one constant and tapped the first button",
+    "visibleEffect": true,
+    "typedSeen": true,
+    "textElementsAfter": 6,
+    "textsAfter": [
+     "WorkoutLog",
+     "WorkoutLog — workouts",
+     "new workout",
+     "Add",
+     "first workout",
+     "csprobe7"
+    ],
+    "tapAt": [
+     165,
+     517
+    ],
+    "screenshots": [
+     ".sovereign/mobile/launch.png",
+     ".sovereign/mobile/after-tap.png"
+    ]
+   }
+  }
+ }
+}
