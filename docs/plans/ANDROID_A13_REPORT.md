@@ -24,3 +24,17 @@ Branch `feat/android-a13` (from `feat/android-a12`). Local only; nothing pushed 
 
 ## Next
 A14 candidates: rebuild the packaged app and repeat the checks; the offline-cache design (network OFF inside the VM) to remove the exposure; an independent review of `sandbox.js`, `run-build.ps1` and `session.js`; a human trial of the approval and result screens.
+
+## Addendum: the first in-app Sandbox runs, and the bug they found
+
+The user started the Sandbox build from the app's own button on 2026-11-16 (three runs, all passed: 492 s, about 9 min, about 9 min; ledger entries 0-5, chain valid).
+
+**Bug found by that trial (not by the tests):** the card stayed on "running" after the VM finished. Cause: the finished status carried `summary.sandbox.ledger.file`; the IPC path-leak guard rejects any key named `file`, so every status read after a finished Sandbox run returned BAD_RESPONSE, and the card ignored the error and kept the old view. The A13 unit tests used fakes and did not go through the IPC handler.
+
+**Fix (commit 040033d):** the ledger summary no longer carries `file`; a regression test sends a finished Sandbox status through the real handler; the card shows a message when a status read fails instead of staying silent; during a Sandbox run the card shows the Sandbox label (network ON, not "verified") instead of the non-Sandbox "NOT isolated" line.
+
+**After the fix:** the user ran a third Sandbox build in the fixed app; the card showed five stages passed, the host-check box (toolchain, read-only input, canary unchanged, results folder plain), "Execution record: entries 4 and 5, hash chain valid", and the Sandbox label. The APK hash on the card equals the ledger's.
+
+**Lesson recorded:** a UI path that crosses the IPC guard needs a test that goes through the real handler, not only the session with fakes.
+
+Still open: a Sandbox build followed by the emulator step has not been started from the UI; the packaged build was not rebuilt after A13 or this fix; the label stays "NOT verified" until an independent review and a human trial.
