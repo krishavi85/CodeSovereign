@@ -1,0 +1,42 @@
+# Android builds: what real isolation would take (options, no changes made)
+
+Status: analysis only. Nothing was enabled, installed, launched or changed on this machine; the facts below come from read-only probes (2026-11-15). **Production release gate: BLOCKED**, and the word "verified" stays unused until one of these exists and has been exercised with a negative control.
+
+## Why this is the gate
+Every Android result so far (A0-A9) ran the project's own Gradle scripts, the compiler and the unit tests with the user's rights, on the user's real files, with the user's network. Build scripts are code. The app's controls (approvals, pinned toolchain, task and flag allow-list, dependency-source scan, minimal environment) lower the risk and make the runs honest, but they are not a boundary: a script that avoids the patterns can read or write anything the user can. The emulator is a VM, but it is started by tools outside any boundary and only runs the finished APK.
+
+## What this machine has (read-only probe)
+* Windows 11 Pro, build 26300; a hypervisor is present (`HypervisorPresent: True`); WHPX works (the emulator's own `-accel-check` said so).
+* `C:\Windows\System32\WindowsSandbox.exe` exists; the Hyper-V PowerShell module (`Get-VM`) is available; `wsl.exe` exists.
+* Whether the Windows Sandbox feature is actually enabled could not be read: it needs elevation, and this session is not elevated and will not change Windows features.
+
+## Options
+| Option | Boundary | Build in it? | Emulator in it? | Needs | Main drawbacks |
+|---|---|---|---|---|---|
+| **A. Windows Sandbox** (`.wsb` config) | Disposable VM; nothing persists; folders reach it only if mapped (read-only or read-write); networking on or off as a whole; clipboard/GPU/audio can be switched off | Yes: JDK/Gradle/SDK mapped read-only, the project mapped read-write (or copied in), network on for dependency download | **No** in practice (nested virtualization is not available inside Sandbox), so the emulator stays on the host and only ever receives the finished, hash-checked APK | The Sandbox feature enabled once by the user (admin, a Windows setting this project will not change on its own) | All-or-nothing network (the whole internet from inside the VM, but cut off from host files); a cold start of tens of seconds; one Sandbox at a time; the build output crosses back through the mapped folder and must be treated as untrusted |
+| **B. A Hyper-V VM** (Pro) | A persistent VM with checkpoints, its own virtual network and switch rules | Yes | Possibly with nested virtualization enabled | Admin to create; disk space; a base image and licence | Heavy; the user must own and maintain a VM; slower iteration |
+| **C. Host sandboxing** (a restricted token, a Job object with limits, an AppContainer) | Windows access control on the host | Partly | Yes (unchanged) | No admin for a Job object; AppContainer needs ACL work | Gradle, the JDK and the SDK write in many places and expect a normal profile; an AppContainer that is permissive enough to build is hard to argue is a boundary; high engineering cost, high chance of a false sense of safety |
+| **D. WSL2 distro** | A Linux VM, mounts the host disk by default | A Linux toolchain only (different artifacts) | No | WSL set-up | Not the same build; the default mounts expose the Windows disk; not a fit for a Windows-first product |
+
+## Recommendation
+Prototype **A**, with the emulator kept on the host and fed only the APK. It is the only option that is both a real boundary and cheap to operate, and it keeps the existing pinned toolchain and approvals unchanged.
+
+### Sketch of the flow (nothing built yet)
+1. The user turns the Sandbox feature on once, in Windows (outside CodeSovereign, by their own decision). CodeSovereign only detects it (read-only) and says so; it never enables it.
+2. A native approval names exactly what will be mapped: toolchain folder read-only, one project folder read-write (or a copy), nothing else; and that network is on.
+3. CodeSovereign writes a `.wsb` into its own folder, starts the Sandbox, and runs the same five-stage build inside it through one fixed command (a script mapped read-only), with logs written to a mapped output folder.
+4. The host reads back the APK as untrusted data: size, SHA-256, the existing zip check; then the existing emulator steps (on the host) install only that file.
+5. The Sandbox is closed (it forgets everything).
+
+### What "verified" would require (so the word cannot be used loosely)
+* An **execution ledger** entry per run, written by the host before and after: the Sandbox's identity, the exact mapped folders and their modes, the network mode, the command, start and end times, the SHA-256 of the output, and the stage results read back from the output folder.
+* **Negative controls** that are part of the acceptance, run inside the same Sandbox configuration: (a) a canary file on the host outside the mapped folders cannot be read; (b) a write to a read-only mapped folder fails; (c) the toolchain folder is unchanged afterwards (hash of its manifest); (d) a build script that tries to read the user's profile finds nothing.
+* A separate **human trial** of the real approval and the result screens, and an independent security review of the new code (both still open from earlier phases).
+* Until all of this exists the label stays "built / unit-tested, NOT isolated".
+
+## Not done
+* No feature was enabled and no Sandbox, VM or WSL instance was started.
+* No prototype `.wsb` was written. Writing one is cheap; running it opens a VM window and needs the feature to be enabled, so it waits for the user's decision.
+
+## Decision needed from the user
+Whether to enable Windows Sandbox (a Windows optional feature, requires administrator rights and probably a restart), so that a prototype of option A can be built and exercised. If the answer is no, the label "NOT isolated" simply stays, and the product still works as described in A0-A9.
