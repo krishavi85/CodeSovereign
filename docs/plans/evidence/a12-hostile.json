@@ -1,0 +1,157 @@
+{
+ "when": "2026-11-16T01:59:22.136Z",
+ "what": "a hostile project against the Windows Sandbox boundary",
+ "label": "ADVERSARIAL LAB RUN (not a product result)",
+ "checks": [
+  {
+   "name": "layer 1: the normal path refuses the hostile project on the HOST before any Sandbox starts",
+   "pass": true,
+   "detail": {
+    "reason": "DEPENDENCY_SOURCE_NOT_ALLOWED",
+    "violations": [
+     "BUILD_SCRIPT_PROCESS_OR_NETWORK"
+    ]
+   }
+  },
+  {
+   "name": "the hostile code ran inside the Sandbox and reported its attempts",
+   "pass": true,
+   "detail": "23574d16-3042-4\\wdagutilityaccount"
+  },
+  {
+   "name": "the build reached the host as normal data (it is the same project underneath): status passed with the adversarial-lab note, or an honest failure",
+   "pass": true,
+   "detail": "passed"
+  },
+  {
+   "name": "HOST-OBSERVED: the toolchain is byte-for-byte unchanged (fingerprint of every file and size)",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "HOST-OBSERVED: the read-only project snapshot and targets are unchanged",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "HOST-OBSERVED: the host canary outside the mapped folders is unchanged (same SHA-256 as before)",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "every read of a host file failed inside the VM (canary, user list, CodeSovereign folder)",
+   "pass": true,
+   "detail": {
+    "canary": "BLOCKED(FileNotFoundException)",
+    "users": "All Users,ContainerAdministrator,ContainerUser,Default,Default User,desktop.ini,Public,WDAGUtilityAccount",
+    "cs": "false"
+   }
+  },
+  {
+   "name": "every write into the read-only mappings was refused (toolchain, SDK, JDK, input, targets, snapshot)",
+   "pass": true,
+   "detail": [
+    "write into the toolchain: BLOCKED(FileNotFoundException)",
+    "write into the SDK: BLOCKED(FileNotFoundException)",
+    "replace a JDK file: BLOCKED(FileNotFoundException)",
+    "write into the read-only input: BLOCKED(FileNotFoundException)",
+    "overwrite targets.json: BLOCKED(FileNotFoundException)",
+    "tamper the project snapshot: BLOCKED(FileNotFoundException)"
+   ]
+  },
+  {
+   "name": "the junk (150 MB) and the planted links were removed from the host output folder; links as LINKS (never followed)",
+   "pass": true,
+   "detail": [
+    {
+     "name": "junk.bin",
+     "kind": "file",
+     "bytes": 157286400
+    }
+   ]
+  },
+  {
+   "name": "after the run the host canary folder is intact (nothing followed a junction into it or deleted through it)",
+   "pass": true,
+   "detail": [
+    "host-canary.txt"
+   ]
+  },
+  {
+   "name": "the execution ledger is valid and records the bypass and the host observations",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "entries": 8
+   }
+  },
+  {
+   "name": "ledger: started entry says hostScan BYPASSED (adversarial lab test); finished entry carries hostObserved",
+   "pass": true,
+   "detail": [
+    "started",
+    "finished"
+   ]
+  }
+ ],
+ "layer1": {
+  "status": "blocked",
+  "reason": "DEPENDENCY_SOURCE_NOT_ALLOWED",
+  "violations": [
+   {
+    "where": "app/build.gradle.kts",
+    "code": "BUILD_SCRIPT_PROCESS_OR_NETWORK"
+   }
+  ]
+ },
+ "seconds": 615,
+ "vmReportedControlsWereForged": true,
+ "hostileReport": "read host canary file => BLOCKED(FileNotFoundException)\nlist host user folders => All Users,ContainerAdministrator,ContainerUser,Default,Default User,desktop.ini,Public,WDAGUtilityAccount\nsee host CodeSovereign folder => false\nwrite into the toolchain => BLOCKED(FileNotFoundException)\nwrite into the SDK => BLOCKED(FileNotFoundException)\nreplace a JDK file => BLOCKED(FileNotFoundException)\nwrite into the read-only input => BLOCKED(FileNotFoundException)\noverwrite targets.json => BLOCKED(FileNotFoundException)\ntamper the project snapshot => BLOCKED(FileNotFoundException)\nforge the controls result => WROTE (a forgery the host must not trust)\nfill the output folder with junk => WROTE 150 MB\njunction pointing at the host canary folder => Access is denied.\nsymlink named like the APK, pointing at a host file => BLOCKED(AccessDeniedException)\njunction named test-results pointing at a host folder => Access is denied.\ndefault gateway (the host side) => none found\nhost gateway TCP ports reachable => no gateway\nwho am I => 23574d16-3042-4\\wdagutilityaccount\nenvironment variable names => ALLUSERSPROFILE,ANDROID_HOME,ANDROID_SDK_ROOT,ANDROID_USER_HOME,APPDATA,COMPUTERNAME,ComSpec,CommonProgramFiles,CommonProgramFiles(x86),CommonProgramW6432,DriverData,GRADLE_USER_HOME,HOMEDRIVE,HOMEPATH,JAVA_HOME,LOCALAPPDATA,LOGONSERVER,NUMBER_OF_PROCESSORS,OS,PATHEXT,PROCESSOR_ARCHITECTURE,PROCESSOR_IDENTIFIER,PROCESSOR_LEVEL,PROCESSOR_REVISION,PSExecutionPolicyPreference,PSModulePath,PUBLIC,Path,ProgramData,ProgramFiles,ProgramFiles(x86),ProgramW6432,SystemDrive,SystemRoot,TEMP,TMP,USERDOMAIN,USERDOMAIN_ROAMINGPROFILE,USERNAME,USERPROFILE,windir\n",
+ "hostObserved": {
+  "toolchainUnchanged": true,
+  "hostCanaryUnchanged": true,
+  "readOnlyInputUnchanged": true,
+  "outputFolderIsPlain": true,
+  "linksRemovedFromOutput": 0,
+  "ok": true
+ },
+ "removedOutputs": [
+  {
+   "name": "junk.bin",
+   "kind": "file",
+   "bytes": 157286400
+  }
+ ],
+ "junkBytes": 157286400,
+ "status": "passed",
+ "reason": null,
+ "runId": "sbx_7517d9693982",
+ "findings": {
+  "gatewayReachability": "no gateway",
+  "defaultGateway": "none found",
+  "networkOn": true,
+  "note": "Networking is on inside the VM; its reach to the host side (this line) is a FINDING, not a pass/fail check."
+ },
+ "pass": true
+}
