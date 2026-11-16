@@ -19,7 +19,10 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   // the hostile copy of the project
   const proj = path.join(lab, 'hostile-project'); fs.rmSync(proj, { recursive: true, force: true });
   (function copy(a, b) { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { if (['build', '.gradle', '.sovereign', '.idea', '.git'].includes(e.name) || e.isSymbolicLink() || e.name === 'local.properties') continue; const x = path.join(a, e.name), y = path.join(b, e.name); if (e.isDirectory()) copy(x, y); else fs.copyFileSync(x, y); } })(base, proj);
-  const gradle = path.join(proj, 'app', 'build.gradle.kts'); fs.appendFileSync(gradle, fs.readFileSync(path.join(__dirname, 'hostile-build-snippet.kts'), 'utf8'));
+  const gradle = path.join(proj, 'app', 'build.gradle.kts');
+  // Kotlin DSL: imports must come first (a bare java.* name resolves to Gradle's own java extension)
+  const imports = ['java.io.File', 'java.io.FileOutputStream', 'java.net.InetSocketAddress', 'java.net.Socket', 'java.nio.file.Files', 'java.nio.file.Paths'].map((x) => 'import ' + x).join(String.fromCharCode(10)) + String.fromCharCode(10);
+  fs.writeFileSync(gradle, imports + fs.readFileSync(gradle, 'utf8') + fs.readFileSync(path.join(__dirname, 'hostile-build-snippet.kts'), 'utf8'));
   const out = { when: new Date().toISOString(), what: 'a hostile project against the Windows Sandbox boundary', label: 'ADVERSARIAL LAB RUN (not a product result)', checks: [] };
   const check = (name, pass, detail) => { out.checks.push({ name, pass: !!pass, detail: detail === undefined ? null : detail }); console.log((pass ? 'PASS ' : 'FAIL ') + name + (pass || detail === undefined ? '' : '  ' + JSON.stringify(detail).slice(0, 400))); };
 
