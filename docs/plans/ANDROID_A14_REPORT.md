@@ -43,7 +43,7 @@ Plain files and folders only; a link or junction anywhere is refused and never f
 
 Each launch was approved by the user. Results are labelled Not "verified".
 
-1. **First cache preparation: NOT PASSED** (). Gradle names  folders with the SHA-1 minus leading zeros (a 39-character name was seen); the validator required 40. Nothing was kept. Fixed in a481ceb (1-40 hex, SHA-1 compared with leading zeros stripped). No regression test for the leading-zero case yet.
+1. **First cache preparation: NOT PASSED** (`CACHE_BAD_HASH_FOLDER`). Gradle names `files-2.1` folders with the SHA-1 minus leading zeros (a 39-character name was seen); the validator required 40. Nothing was kept. Fixed in a481ceb (1-40 hex, SHA-1 compared with leading zeros stripped). No regression test for the leading-zero case yet.
 2. **Cache preparation (network ON): passed**, 558 s. 886 files, 222,529,944 bytes, tree SHA-256 b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415. All six VM controls and host checks passed; ledger valid. Evidence: evidence/a14-cache-prepare.json.
 3. **Offline build of a5-project (network OFF): passed**, 449 s. Dependency resolution (61 deps), build, 2 unit tests, APK inspection (5,766,141 bytes, sha256 dddb77ec...22a2). Eight VM controls passed including no DNS, no TCP to the internet, no TCP 135, cache write refused; host checks passed incl. offlineCacheUnchanged; ledger valid (12 entries). Evidence: evidence/a14-offline-build.json.
 
