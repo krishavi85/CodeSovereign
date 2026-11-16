@@ -12,7 +12,7 @@ const crypto = require('crypto');
 
 const CAP = Object.freeze({ files: 80000, bytes: 4 * 1024 * 1024 * 1024, depth: 12 });
 const NAME = /^[A-Za-z0-9_.\-+$@~=,]{1,200}$/;
-const SHA1DIR = /^[0-9a-f]{40}$/;
+const SHA1DIR = /^[0-9a-f]{1,40}$/; // Gradle names the folder with BigInteger.toString(16), which drops leading zeros
 const META = /^metadata-2\.\d{1,4}$/;
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -49,7 +49,7 @@ function validateTree(modules2, caps) {
       if (zone === 'files' && depth !== 5) { bad = fail('CACHE_FILE_AT_WRONG_DEPTH', r); return; }
       if (++files > lim.files || (bytes += s.size) > lim.bytes) { bad = fail('CACHE_TOO_LARGE', String(files)); return; }
       const buf = fs.readFileSync(p);
-      if (zone === 'files' && crypto.createHash('sha1').update(buf).digest('hex') !== path.basename(path.dirname(p))) { bad = fail('CACHE_HASH_MISMATCH', r); return; }
+      if (zone === 'files' && crypto.createHash('sha1').update(buf).digest('hex').replace(/^0+(?=.)/, '') !== path.basename(path.dirname(p))) { bad = fail('CACHE_HASH_MISMATCH', r); return; }
       lines.push(r + '|' + s.size + '|' + sha256(buf));
     }
   }
