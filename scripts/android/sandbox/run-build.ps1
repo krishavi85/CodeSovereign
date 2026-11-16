@@ -34,9 +34,11 @@ function Invoke-Stage($name, $gargs, $ms) {
   $argl = @('-Xmx64m', '-Xms64m', '-Dorg.gradle.appname=gradle', '-classpath', $jar, 'org.gradle.launcher.GradleMain') + $gargs
   $t0 = Get-Date
   $p = Start-Process -FilePath $java -ArgumentList $argl -WorkingDirectory (Join-Path $work 'project') -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $out ($name + '.out.txt')) -RedirectStandardError (Join-Path $out ($name + '.err.txt'))
+  $null = $p.Handle   # keep the process handle: without it Windows PowerShell 5.1 returns a null ExitCode after WaitForExit(ms)
   $timedOut = $false
   if (-not $p.WaitForExit($ms)) { $timedOut = $true; try { & taskkill.exe /F /T /PID $p.Id | Out-Null } catch { } }
-  $code = if ($timedOut) { -2 } else { $p.ExitCode }
+  if (-not $timedOut) { $p.WaitForExit() }
+  $code = if ($timedOut) { -2 } elseif ($null -eq $p.ExitCode) { -3 } else { [int]$p.ExitCode }
   return [ordered]@{ name = $name; exit = $code; timedOut = $timedOut; seconds = [int]((Get-Date) - $t0).TotalSeconds }
 }
 $common = @('-q', '--console=plain', '--no-daemon')
