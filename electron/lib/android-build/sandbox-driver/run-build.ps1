@@ -19,8 +19,12 @@ $c.hostToolchainPathVisible = [bool](Test-Path $t.hostToolchainPath)
 $offline = ($t.offline -eq $true); $prepare = ($t.mode -eq 'prepare'); $c.mode = if ($prepare) { 'prepare' } else { 'build' }; $c.offline = $offline
 if ($t.hostCachePath) { $c.hostCachePathVisible = [bool](Test-Path $t.hostCachePath) }
 if ($offline) { try { Set-Content -Path 'C:\sbx\cache\write-test.txt' -Value 'x' -ErrorAction Stop; $c.writeCache = 'SUCCEEDED' } catch { $c.writeCache = 'refused' } }
-try { Set-Content -Path (Join-Path $tool 'write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeToolchain = 'SUCCEEDED' } catch { $c.writeToolchain = 'refused' }
-try { Set-Content -Path (Join-Path $tool 'sdk\write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeSdk = 'SUCCEEDED' } catch { $c.writeSdk = 'refused' }
+# A15 (review A1): the VM gets only narrow read-only parts, not the whole toolchain folder. Writing into every part must be refused, and the VM must see nothing else of the host's toolchain folder.
+$c.writeToolchain = 'refused'; foreach ($p in @('jdk-17', 'gradle-8.13')) { try { Set-Content -Path (Join-Path $tool ($p + '\write-test.txt')) -Value 'x' -ErrorAction Stop; $c.writeToolchain = 'SUCCEEDED' } catch { } }
+$c.writeSdk = 'refused'; foreach ($p in @('platforms', 'build-tools', 'platform-tools', 'licenses')) { try { Set-Content -Path (Join-Path $tool ('sdk\' + $p + '\write-test.txt')) -Value 'x' -ErrorAction Stop; $c.writeSdk = 'SUCCEEDED' } catch { } }
+$c.toolchainEntries = @(Get-ChildItem $tool -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$c.sdkEntries = @(Get-ChildItem (Join-Path $tool 'sdk') -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$c.excludedPathsVisible = @(@('android-user', 'android-user\adbkey', 'android-user\debug.keystore', 'avd', 'gradle-home', '_downloads', '_staging', 'provision-ledger.json', 'sdk\emulator', 'sdk\system-images', 'sdk\cmdline-tools', 'sdk\.temp', 'sdk\.knownPackages') | Where-Object { Test-Path (Join-Path $tool $_) })
 try { Set-Content -Path (Join-Path $in 'write-test.txt') -Value 'x' -ErrorAction Stop; $c.writeProjectSnapshot = 'SUCCEEDED' } catch { $c.writeProjectSnapshot = 'refused' }
 try { Remove-Item -Path (Join-Path $in 'targets.json') -ErrorAction Stop; $c.deleteInInput = 'SUCCEEDED' } catch { $c.deleteInInput = 'refused' }
 try { [void][System.Net.Dns]::GetHostEntry('dl.google.com'); $c.dnsResolved = $true } catch { $c.dnsResolved = $false }

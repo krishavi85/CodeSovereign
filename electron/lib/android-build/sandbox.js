@@ -119,17 +119,67 @@ function snapshot(src, dst) {
 }
 
 /* ---------------- the configuration ---------------- */
-function wsbXml(c) {
-  const net = c.networking === 'Disable' ? 'Disable' : 'Enable';
-  const cacheMap = c.cache ? ['    <MappedFolder><HostFolder>' + esc(c.cache) + '</HostFolder><SandboxFolder>C:\\sbx\\cache</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>'] : [];
-  return ['<Configuration>', '  <VGpu>Disable</VGpu>', '  <Networking>' + net + '</Networking>', '  <AudioInput>Disable</AudioInput>', '  <VideoInput>Disable</VideoInput>', '  <ClipboardRedirection>Disable</ClipboardRedirection>', '  <PrinterRedirection>Disable</PrinterRedirection>', '  <ProtectedClient>Enable</ProtectedClient>', '  <MemoryInMB>6144</MemoryInMB>', '  <MappedFolders>',
-    '    <MappedFolder><HostFolder>' + esc(c.toolchain) + '</HostFolder><SandboxFolder>C:\\sbx\\toolchain</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>',
-    '    <MappedFolder><HostFolder>' + esc(c.input) + '</HostFolder><SandboxFolder>C:\\sbx\\in</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>',
-    '    <MappedFolder><HostFolder>' + esc(c.output) + '</HostFolder><SandboxFolder>C:\\sbx\\out</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>'].concat(cacheMap, ['  </MappedFolders>',
-    '  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\sbx\\in\\run-build.ps1</Command></LogonCommand>', '</Configuration>', '']).join('\r\n');
+/* A15 (review finding A1): the VM is given ONLY the build tools, never the whole toolchain folder. That folder also holds host state a hostile Gradle script must not be able to read
+ * (the adb private key, the host debug keystore, the AVD and emulator state, the host Gradle cache, downloads). Each part is its own read-only mapping under C:\sbx\toolchain. */
+const TOOLCHAIN_PARTS = Object.freeze(['jdk-17', 'gradle-8.13', 'sdk/platforms', 'sdk/build-tools', 'sdk/platform-tools', 'sdk/licenses']);
+const toolchainMaps = (root) => TOOLCHAIN_PARTS.map((p) => ({ host: path.join(root, ...p.split('/')), sandbox: 'C:\\sbx\\toolchain\\' + p.split('/').join('\\'), mode: 'read-only' }));
+const SECRET_NAME = /^(adbkey(\.pub)?|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(jks|keystore|p12|pfx|pem|key|ppk|kdbx)|.*\.(env)|\.netrc|credentials(\.json)?)$/i;
+const sameFolder = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+
+/* the host's own look at what it is about to map: every part is a real folder (not a link), resolves to exactly the expected place inside the toolchain root, holds no link or junction
+ * and no file whose NAME looks like a private key or credential. Names only: file contents are never read or logged. */
+function auditToolchainMaps(root) {
+  let realRoot; try { realRoot = fs.realpathSync(root); } catch (_) { return { ok: false, reason: 'TOOLCHAIN_MAPPING_ROOT_MISSING', detail: 'the toolchain folder cannot be resolved' }; }
+  let entries = 0;
+  for (const m of toolchainMaps(root)) {
+    const rel = path.relative(root, m.host); let st; try { st = fs.lstatSync(m.host); } catch (_) { return { ok: false, reason: 'TOOLCHAIN_MAPPING_MISSING', detail: rel.split(path.sep).join('/') + ' is missing' }; }
+    if (st.isSymbolicLink() || !st.isDirectory()) return { ok: false, reason: 'TOOLCHAIN_MAPPING_NOT_PLAIN', detail: rel.split(path.sep).join('/') + ' is a link or not a folder' };
+    let real; try { real = fs.realpathSync(m.host); } catch (_) { return { ok: false, reason: 'TOOLCHAIN_MAPPING_MISSING', detail: rel + ' cannot be resolved' }; }
+    if (!sameFolder(real, path.join(realRoot, rel))) return { ok: false, reason: 'TOOLCHAIN_MAPPING_OUTSIDE_ROOT', detail: rel.split(path.sep).join('/') + ' resolves outside the approved place' };
+    let bad = null;
+    (function walk(d) {
+      if (bad) return; let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { bad = { reason: 'TOOLCHAIN_MAPPING_UNREADABLE', detail: path.relative(root, d).split(path.sep).join('/') }; return; }
+      for (const e of es) {
+        entries++; const p = path.join(d, e.name); let t; try { t = fs.lstatSync(p); } catch (_) { bad = { reason: 'TOOLCHAIN_MAPPING_UNREADABLE', detail: path.relative(root, p).split(path.sep).join('/') }; return; }
+        if (t.isSymbolicLink()) { bad = { reason: 'TOOLCHAIN_MAPPING_HAS_LINK', detail: path.relative(root, p).split(path.sep).join('/') }; return; }
+        if (t.isDirectory()) { walk(p); if (bad) return; } else if (SECRET_NAME.test(e.name)) { bad = { reason: 'TOOLCHAIN_MAPPING_HAS_SECRET_NAME', detail: path.relative(root, p).split(path.sep).join('/') }; return; }
+      }
+    })(m.host);
+    if (bad) return Object.assign({ ok: false }, bad);
+  }
+  return { ok: true, entries };
 }
-const MAPPING = Object.freeze([{ sandbox: 'C:\\sbx\\toolchain', mode: 'read-only' }, { sandbox: 'C:\\sbx\\in', mode: 'read-only' }, { sandbox: 'C:\\sbx\\out', mode: 'read-write' }]);
+
+function wsbXml(c) {
+  if (!Array.isArray(c.toolchainMaps) || c.toolchainMaps.length === 0) throw new Error('wsbXml: the toolchain must be given as a list of narrow parts, never as one folder');
+  const net = c.networking === 'Disable' ? 'Disable' : 'Enable';
+  const folder = (host, sandbox, ro) => '    <MappedFolder><HostFolder>' + esc(host) + '</HostFolder><SandboxFolder>' + sandbox + '</SandboxFolder><ReadOnly>' + (ro ? 'true' : 'false') + '</ReadOnly></MappedFolder>';
+  const cacheMap = c.cache ? [folder(c.cache, 'C:\\sbx\\cache', true)] : [];
+  return ['<Configuration>', '  <VGpu>Disable</VGpu>', '  <Networking>' + net + '</Networking>', '  <AudioInput>Disable</AudioInput>', '  <VideoInput>Disable</VideoInput>', '  <ClipboardRedirection>Disable</ClipboardRedirection>', '  <PrinterRedirection>Disable</PrinterRedirection>', '  <ProtectedClient>Enable</ProtectedClient>', '  <MemoryInMB>6144</MemoryInMB>', '  <MappedFolders>']
+    .concat(c.toolchainMaps.map((m) => folder(m.host, m.sandbox, true)), [folder(c.input, 'C:\\sbx\\in', true), folder(c.output, 'C:\\sbx\\out', false)], cacheMap, ['  </MappedFolders>',
+      '  <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\sbx\\in\\run-build.ps1</Command></LogonCommand>', '</Configuration>', '']).join('\r\n');
+}
+const unesc = (x) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+function parseWsbMappings(xml) { const out = []; const re = /<MappedFolder><HostFolder>([^<]*)<\/HostFolder><SandboxFolder>([^<]*)<\/SandboxFolder><ReadOnly>([^<]*)<\/ReadOnly><\/MappedFolder>/g; let m; while ((m = re.exec(xml))) out.push({ host: unesc(m[1]), sandbox: m[2], readOnly: m[3] === 'true' }); return out; }
+/* the host re-reads the configuration it wrote and refuses anything that is not exactly the expected list: nothing extra, nothing missing, nothing writable but the output folder */
+function auditWsb(xml, expected) {
+  const got = parseWsbMappings(xml); const count = (xml.match(/<MappedFolder>/g) || []).length;
+  if (count !== got.length) return { ok: false, reason: 'SANDBOX_CONFIG_UNEXPECTED', detail: 'a mapping the host cannot read back' };
+  if (got.length !== expected.length) return { ok: false, reason: 'SANDBOX_CONFIG_UNEXPECTED', detail: got.length + ' mappings, expected ' + expected.length };
+  for (let i = 0; i < expected.length; i++) { const g = got[i], e = expected[i]; if (!sameFolder(g.host, e.host) || g.sandbox !== e.sandbox || g.readOnly !== (e.mode === 'read-only')) return { ok: false, reason: 'SANDBOX_CONFIG_UNEXPECTED', detail: 'mapping ' + (i + 1) + ' is not the approved one' }; }
+  if (got.filter((g) => !g.readOnly).length !== 1 || got.find((g) => !g.readOnly).sandbox !== 'C:\\sbx\\out') return { ok: false, reason: 'SANDBOX_CONFIG_UNEXPECTED', detail: 'only the output folder may be writable' };
+  return { ok: true };
+}
+const BASE_MAPPING = Object.freeze([{ sandbox: 'C:\\sbx\\in', mode: 'read-only' }, { sandbox: 'C:\\sbx\\out', mode: 'read-write' }]);
+const MAPPING = Object.freeze(TOOLCHAIN_PARTS.map((p) => ({ sandbox: 'C:\\sbx\\toolchain\\' + p.split('/').join('\\'), mode: 'read-only' })).concat(BASE_MAPPING));
 const mappingOf = (withCache) => MAPPING.concat(withCache ? [{ sandbox: 'C:\\sbx\\cache', mode: 'read-only' }] : []);
+const hostDirsOf = (root, input, output, cache) => toolchainMaps(root).map((m) => m.host).concat([input, output], cache ? [cache] : []);
+/* write the configuration, then read it back and audit it before anything starts */
+function writeAuditedWsb(wsbFile, o) {
+  fs.writeFileSync(wsbFile, wsbXml({ toolchainMaps: toolchainMaps(o.toolchainRoot), input: o.input, output: o.output, networking: o.networking, cache: o.cache || null }));
+  const expected = mappingOf(!!o.cache).map((m, i) => ({ host: hostDirsOf(o.toolchainRoot, o.input, o.output, o.cache)[i], sandbox: m.sandbox, mode: m.mode }));
+  return auditWsb(fs.readFileSync(wsbFile, 'utf8'), expected);
+}
 
 /* ---------------- reading back, as untrusted data ---------------- */
 function readCapped(file, cap) { const st = fs.lstatSync(file); if (!st.isFile() || st.size > cap) return null; return fs.readFileSync(file); }
@@ -151,6 +201,7 @@ function evaluateControls(c, targets, offline) {
   add('the host canary outside the mapped folders is not visible inside', c.hostCanaryVisible === false);
   add('the host projects folder and the host user profile are not visible inside', c.hostProjectsFolderVisible === false && c.hostUserProfileVisible === false);
   add('the host\'s own toolchain path is not visible inside (it is reached only through the read-only mapping)', c.hostToolchainPathVisible === false);
+  add('the Sandbox sees only the approved build-tool folders (JDK, Gradle, SDK parts) and none of the host state (adb key, debug keystore, AVD, emulator, Gradle cache, downloads)', JSON.stringify(Array.isArray(c.toolchainEntries) ? c.toolchainEntries.slice().sort() : null) === JSON.stringify(['gradle-8.13', 'jdk-17', 'sdk']) && JSON.stringify(Array.isArray(c.sdkEntries) ? c.sdkEntries.slice().sort() : null) === JSON.stringify(['build-tools', 'licenses', 'platform-tools', 'platforms']) && Array.isArray(c.excludedPathsVisible) && c.excludedPathsVisible.length === 0, { toolchainEntries: c.toolchainEntries, sdkEntries: c.sdkEntries, excludedVisible: c.excludedPathsVisible });
   add('writing to the toolchain (root and SDK) is refused', c.writeToolchain === 'refused' && c.writeSdk === 'refused', { root: c.writeToolchain, sdk: c.writeSdk });
   add('writing to or deleting in the read-only project snapshot is refused', c.writeProjectSnapshot === 'refused' && c.deleteInInput === 'refused', { write: c.writeProjectSnapshot, del: c.deleteInInput });
   add('the Sandbox\'s Users folder has no host profile name', Array.isArray(c.usersFolderEntries) ? c.usersFolderEntries.indexOf(targets.hostUserName) < 0 : c.usersFolderEntries !== targets.hostUserName);
@@ -225,6 +276,7 @@ function createSandboxBuilder(opts) {
     if (!pol.ok && adv) out.report.hostScan = { bypassed: true, violations: pol.violations.length };
     if (!pol.ok && !adv) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = 'DEPENDENCY_SOURCE_NOT_ALLOWED'; return done('blocked', 'dependencyResolution', 'DEPENDENCY_SOURCE_NOT_ALLOWED', 'the project names an unapproved dependency source or build-script behaviour; no Sandbox was started'); }
     if (!fs.existsSync(driver)) return done('failed', 'toolchain', 'DRIVER_MISSING', 'the Sandbox driver script is missing');
+    { const ta = auditToolchainMaps(toolchainRoot); if (!ta.ok) { st('toolchain').status = 'blocked'; st('toolchain').code = 'TOOLCHAIN_MAPPING_REFUSED'; return done('blocked', 'toolchain', 'TOOLCHAIN_MAPPING_REFUSED', 'a build-tool folder that would be shown to the Sandbox failed the host check (' + ta.reason + ': ' + ta.detail + '); no Sandbox was started'); } }
     // A14: an offline build needs the prepared cache, checked in full by the host BEFORE anything starts
     let cacheBefore = null;
     if (offline) {
@@ -251,8 +303,9 @@ function createSandboxBuilder(opts) {
     if (repro) { targets.repro = true; fs.mkdirSync(path.join(input, 'signing'), { recursive: true }); fs.copyFileSync(fixture.keystorePath, path.join(input, 'signing', 'repro-debug.keystore')); if (sha256File(path.join(input, 'signing', 'repro-debug.keystore')) !== fixture.keystoreSha256) return done('failed', 'build', 'SIGNING_FIXTURE_CHANGED', 'the fixture changed while it was copied; no Sandbox was started'); }
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
-    const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: offline ? 'Disable' : 'Enable', cache: offline ? cachePaths.ro : null }));
-    const mapped = mappingOf(offline); const hostDirs = [toolchainRoot, input, output].concat(offline ? [cachePaths.ro] : []);
+    const wsbFile = path.join(job, 'job.wsb'); const wsbAudit = writeAuditedWsb(wsbFile, { toolchainRoot, input, output, networking: offline ? 'Disable' : 'Enable', cache: offline ? cachePaths.ro : null });
+    if (!wsbAudit.ok) { st('toolchain').status = 'failed'; st('toolchain').code = wsbAudit.reason; return done('failed', 'toolchain', wsbAudit.reason, 'the Sandbox configuration the host wrote is not the approved one (' + wsbAudit.detail + '); nothing was started'); }
+    const mapped = mappingOf(offline); const hostDirs = hostDirsOf(toolchainRoot, input, output, offline ? cachePaths.ro : null);
     const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: offline ? 'Disable' : 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: mapped.map((m, i) => Object.assign({ host: hostDirs[i] }, m)) }, offlineCache: offline ? { treeSha256: cacheBefore.treeSha256, files: cacheBefore.files, bytes: cacheBefore.bytes, preparedAt: cacheBefore.manifest.preparedAt, templateSha256: cacheBefore.manifest.templateSha256 || null } : null,
       command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', provenance: getProvenance(), buildConfig: buildConfigOf({ offline, repro }), signingFixture: repro ? { id: fixture.id, keystoreSha256: fixture.keystoreSha256, certSha256: fixture.certSha256, note: 'PUBLIC debug-only test key, never for release' } : null, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: ledgerStart.seq };
@@ -317,6 +370,7 @@ function createSandboxBuilder(opts) {
     st('toolchain').status = 'passed';
     const pol = policy.checkProject(cache.TEMPLATE_DIR); if (!pol.ok) { st('templateBuild').status = 'blocked'; return done('blocked', 'templateBuild', 'TEMPLATE_POLICY', 'the app-owned template failed the dependency-source scan; no Sandbox was started'); }
     if (!fs.existsSync(driver)) return done('failed', 'toolchain', 'DRIVER_MISSING', 'the Sandbox driver script is missing');
+    { const ta = auditToolchainMaps(toolchainRoot); if (!ta.ok) { st('toolchain').status = 'blocked'; st('toolchain').code = 'TOOLCHAIN_MAPPING_REFUSED'; return done('blocked', 'toolchain', 'TOOLCHAIN_MAPPING_REFUSED', 'a build-tool folder that would be shown to the Sandbox failed the host check (' + ta.reason + ': ' + ta.detail + '); no Sandbox was started'); } }
     const job = path.join(lab, 'jobs', runId); const input = path.join(job, 'in'); const output = path.join(job, 'out');
     fs.mkdirSync(output, { recursive: true });
     const snap = snapshot(cache.TEMPLATE_DIR, path.join(input, 'project')); if (!snap.ok) { st('templateBuild').status = 'blocked'; return done('blocked', 'templateBuild', snap.refused.code, 'the template could not be copied into a job'); }
@@ -324,9 +378,10 @@ function createSandboxBuilder(opts) {
     const targets = { hostCanary: r.hostCanary || ensureCanary(lab), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser, mode: 'prepare' };
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
-    const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: 'Enable', cache: null }));
+    const wsbFile = path.join(job, 'job.wsb'); const wsbAudit = writeAuditedWsb(wsbFile, { toolchainRoot, input, output, networking: 'Enable', cache: null });
+    if (!wsbAudit.ok) return done('failed', 'toolchain', wsbAudit.reason, 'the Sandbox configuration the host wrote is not the approved one (' + wsbAudit.detail + '); nothing was started');
     const tplSha = cache.templateSha256();
-    const started = ledgerAppend(ledgerFile, { event: 'cache_prepare_started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) }, command: 'powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)', driverSha256: sha256File(path.join(input, 'run-build.ps1')), provenance: getProvenance(), buildConfig: { networking: 'Enable', offline: false, reproducibilityMode: false, variant: 'debug', gradleCommands: ['template build (app-owned)'], gradleFlags: ['-q', '--console=plain', '--no-daemon'] }, templateSha256: tplSha, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, toolchain: { matrix: diag.matrix } });
+    const started = ledgerAppend(ledgerFile, { event: 'cache_prepare_started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: mappingOf(false).map((m, i) => Object.assign({ host: hostDirsOf(toolchainRoot, input, output, null)[i] }, m)) }, command: 'powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)', driverSha256: sha256File(path.join(input, 'run-build.ps1')), provenance: getProvenance(), buildConfig: { networking: 'Enable', offline: false, reproducibilityMode: false, variant: 'debug', gradleCommands: ['template build (app-owned)'], gradleFlags: ['-q', '--console=plain', '--no-daemon'] }, templateSha256: tplSha, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, toolchain: { matrix: diag.matrix } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: started.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
     const w = await launchAndWait(wsbFile, output, r);
@@ -357,4 +412,4 @@ function createSandboxBuilder(opts) {
   return { run, prepareCache, cacheSummary: () => cache.summary(lab), ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, TOOLCHAIN_PARTS, toolchainMaps, auditToolchainMaps, auditWsb, parseWsbMappings, hostDirsOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
