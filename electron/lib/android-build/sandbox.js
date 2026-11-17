@@ -16,6 +16,7 @@ const policy = require('./policy');
 const { listZip } = require('./index');
 const cache = require('./sandbox-cache');
 const signing = require('./signing');
+const provenance = require('./provenance');
 
 // Accepted and labelled (A12): the VM has network access. Measured: it reaches the internet and one Windows service of this PC (TCP 135 on the host gateway); nothing else tried answered.
 const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified"';
@@ -193,6 +194,9 @@ function createSandboxBuilder(opts) {
   const ledgerFile = path.join(lab, 'execution-ledger.jsonl');
   const driver = o.driver || path.join(__dirname, 'sandbox-driver', 'run-build.ps1');
   const hostUser = o.hostUserName || process.env.USERNAME || '';
+  let provMemo = null; const getProvenance = () => { if (provMemo) return provMemo; const p = o.provenance; provMemo = typeof p === 'function' ? (() => { try { return p(); } catch (e) { return { error: 'provenance failed' }; } })() : p || provenance.safeCollect({}); return provMemo; };
+  /* the build configuration as the ledger records it: the three fixed Gradle commands, debug variant only */
+  const buildConfigOf = (x) => ({ networking: x.offline ? 'Disable' : 'Enable', offline: !!x.offline, reproducibilityMode: !!x.repro, variant: 'debug', gradleCommands: ['dependencies --configuration debugRuntimeClasspath', 'assembleDebug', 'testDebugUnitTest'], gradleFlags: ['-q', '--console=plain', '--no-daemon'].concat(x.offline ? ['--offline'] : []) });
 
   /* start the VM and wait for the finish marker (or a cancel, the time limit, or "never started"); then give it a moment to power off and release its folders */
   async function launchAndWait(wsbFile, output, r) {
@@ -250,7 +254,7 @@ function createSandboxBuilder(opts) {
     const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: offline ? 'Disable' : 'Enable', cache: offline ? cachePaths.ro : null }));
     const mapped = mappingOf(offline); const hostDirs = [toolchainRoot, input, output].concat(offline ? [cachePaths.ro] : []);
     const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: offline ? 'Disable' : 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: mapped.map((m, i) => Object.assign({ host: hostDirs[i] }, m)) }, offlineCache: offline ? { treeSha256: cacheBefore.treeSha256, files: cacheBefore.files, bytes: cacheBefore.bytes, preparedAt: cacheBefore.manifest.preparedAt, templateSha256: cacheBefore.manifest.templateSha256 || null } : null,
-      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', signingFixture: repro ? { id: fixture.id, keystoreSha256: fixture.keystoreSha256, certSha256: fixture.certSha256, note: 'PUBLIC debug-only test key, never for release' } : null, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
+      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', provenance: getProvenance(), buildConfig: buildConfigOf({ offline, repro }), signingFixture: repro ? { id: fixture.id, keystoreSha256: fixture.keystoreSha256, certSha256: fixture.certSha256, note: 'PUBLIC debug-only test key, never for release' } : null, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: ledgerStart.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
 
@@ -322,7 +326,7 @@ function createSandboxBuilder(opts) {
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: 'Enable', cache: null }));
     const tplSha = cache.templateSha256();
-    const started = ledgerAppend(ledgerFile, { event: 'cache_prepare_started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) }, command: 'powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)', driverSha256: sha256File(path.join(input, 'run-build.ps1')), templateSha256: tplSha, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, toolchain: { matrix: diag.matrix } });
+    const started = ledgerAppend(ledgerFile, { event: 'cache_prepare_started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: MAPPING.map((m, i) => Object.assign({ host: [toolchainRoot, input, output][i] }, m)) }, command: 'powershell -File C:\\sbx\\in\\run-build.ps1 (mode=prepare)', driverSha256: sha256File(path.join(input, 'run-build.ps1')), provenance: getProvenance(), buildConfig: { networking: 'Enable', offline: false, reproducibilityMode: false, variant: 'debug', gradleCommands: ['template build (app-owned)'], gradleFlags: ['-q', '--console=plain', '--no-daemon'] }, templateSha256: tplSha, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, toolchain: { matrix: diag.matrix } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: started.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
     const w = await launchAndWait(wsbFile, output, r);
