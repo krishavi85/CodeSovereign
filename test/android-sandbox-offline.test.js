@@ -48,7 +48,7 @@ function fakeLauncher(o) {
     const outDir = /<HostFolder>([^<]*)<\/HostFolder><SandboxFolder>C:\\sbx\\out/.exec(x)[1].replace(/&lt;/g, '<').replace(/&amp;/g, '&');
     fn.wsbText = x; fn.targets = JSON.parse(fs.readFileSync(path.join(path.dirname(outDir), 'in', 'targets.json'), 'utf8'));
     put(path.join(outDir, 'controls.json'), JSON.stringify(Object.assign({}, o.offline ? OFFLINE_C : ONLINE_C, o.controls || {})));
-    put(path.join(outDir, 'deps.out.txt'), TREE); put(path.join(outDir, 'deps.err.txt'), o.depsErr || ''); put(path.join(outDir, 'build.err.txt'), o.buildErr || '');
+    put(path.join(outDir, 'deps.out.txt'), o.depsOut || TREE); put(path.join(outDir, 'deps.err.txt'), o.depsErr || ''); put(path.join(outDir, 'build.err.txt'), o.buildErr || '');
     put(path.join(outDir, 'test-results', 'TEST-T.xml'), XML); fs.writeFileSync(path.join(outDir, 'app-debug.apk'), zip(['AndroidManifest.xml', 'classes.dex']));
     if (o.modules) o.modules(path.join(outDir, 'modules-2'));
     put(path.join(outDir, 'status.json'), JSON.stringify({ started: 'x', finished: 'y', stages: o.stages || [stage('deps', 0), stage('build', 0), stage('tests', 0)] }));
@@ -127,6 +127,8 @@ module.exports = async (t) => {
       t.ok('offline: if the cache on the HOST changed while the VM ran, the run is BOUNDARY_VIOLATION and not used, and the ledger says the cache observation failed', r.status === 'failed' && r.reason === 'BOUNDARY_VIOLATION' && r.report.hostObserved.offlineCacheUnchanged === false && fin.outcome === 'boundary_violation' && fin.hostObserved.offlineCacheUnchanged === false); }
     { const { b, lab } = mk({ offline: true, stages: [stage('deps', 1)], depsErr: 'Could not resolve androidx.foo:foo:9.9.9. No cached version available for offline mode' }); withCache(lab); const r = await b.run({ projectDir: proj(), offline: true });
       t.ok('offline: a dependency that is not in the cache fails as DEPENDENCY_NOT_IN_OFFLINE_CACHE at the dependency stage (nothing was fetched)', r.status === 'failed' && r.reason === 'DEPENDENCY_NOT_IN_OFFLINE_CACHE' && r.failedStage === 'dependencyResolution'); }
+    { const { b, lab } = mk({ offline: true, depsOut: TREE + '+--- com.squareup.okhttp3:okhttp:4.12.0 FAILED\n' }); withCache(lab); const r = await b.run({ projectDir: proj(), offline: true });
+      t.ok('offline: a dependency the report lists as FAILED (exit 0) is DEPENDENCY_NOT_IN_OFFLINE_CACHE with a plain note, and the build is skipped', r.reason === 'DEPENDENCY_NOT_IN_OFFLINE_CACHE' && r.failedStage === 'dependencyResolution' && /not in the offline cache/.test(r.note) && r.stages.find((x) => x.id === 'build').status === 'skipped'); }
     { const { b, lab } = mk({ offline: true, stages: [stage('deps', 0), stage('build', 1)], buildErr: 'Could not download kotlin-stdlib: no cached version in offline mode' }); withCache(lab); const r = await b.run({ projectDir: proj(), offline: true });
       t.ok('offline: a build stage that needs something outside the cache is also DEPENDENCY_NOT_IN_OFFLINE_CACHE', r.reason === 'DEPENDENCY_NOT_IN_OFFLINE_CACHE' && r.failedStage === 'build'); }
     { const { b, launch } = mk({}); const r = await b.run({ projectDir: proj() });
