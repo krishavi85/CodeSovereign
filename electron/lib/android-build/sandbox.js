@@ -15,6 +15,7 @@ const doctor = require('../android-doctor');
 const policy = require('./policy');
 const { listZip } = require('./index');
 const cache = require('./sandbox-cache');
+const signing = require('./signing');
 
 // Accepted and labelled (A12): the VM has network access. Measured: it reaches the internet and one Windows service of this PC (TCP 135 on the host gateway); nothing else tried answered.
 const LABEL = 'built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped). Network is ON inside it: the VM can reach the internet and one Windows service of this PC (TCP port 135). Not "verified"';
@@ -227,6 +228,13 @@ function createSandboxBuilder(opts) {
       if (!cacheBefore.ok) { st('dependencyResolution').status = 'blocked'; st('dependencyResolution').code = cacheBefore.reason; return done('blocked', 'dependencyResolution', cacheBefore.reason, cacheBefore.reason === 'OFFLINE_CACHE_MISSING' ? 'there is no offline dependency cache yet: prepare it first (a separate approved step); no Sandbox was started' : 'the offline dependency cache failed the host check (' + (cacheBefore.detail || cacheBefore.reason) + '); no Sandbox was started'); }
     }
 
+    // A15: the explicit reproducibility option signs with a fixed PUBLIC debug test key; refused for release variants and for projects that do their own signing
+    const repro = r.repro === true; let fixture = null;
+    if (repro) {
+      if (r.variant && r.variant !== 'debug') { st('build').status = 'blocked'; st('build').code = 'REPRO_DEBUG_ONLY'; return done('blocked', 'build', 'REPRO_DEBUG_ONLY', 'the reproducibility signing key is for disposable debug builds only; no Sandbox was started'); }
+      fixture = signing.loadFixture(r.signingFixtureDir); if (!fixture.ok) { st('build').status = 'blocked'; st('build').code = fixture.reason; return done('blocked', 'build', fixture.reason, 'the reproducibility signing fixture failed the host check (' + fixture.reason + '); no Sandbox was started'); }
+      const sp = signing.checkProjectForSigning(projectDir); if (!sp.ok) { st('build').status = 'blocked'; st('build').code = 'REPRO_PROJECT_HAS_SIGNING'; return done('blocked', 'build', 'REPRO_PROJECT_HAS_SIGNING', 'the project defines its own signing or keystore settings, so the public test key is not used; no Sandbox was started'); }
+    }
     // the job folder
     const job = path.join(lab, 'jobs', runId); const input = path.join(job, 'in'); const output = path.join(job, 'out'); const result = path.join(job, 'result');
     fs.mkdirSync(output, { recursive: true }); fs.mkdirSync(result, { recursive: true });
@@ -236,12 +244,13 @@ function createSandboxBuilder(opts) {
     const cachePaths = cache.paths(lab);
     const targets = { hostCanary: r.hostCanary || ensureCanary(lab), hostProjectsFolder: r.hostProjectsFolder || path.dirname(lab), hostUserProfile: r.hostUserProfile || process.env.USERPROFILE || 'C:\\Users\\' + hostUser, hostToolchainPath: toolchainRoot, hostUserName: hostUser };
     if (offline) { targets.offline = true; targets.hostCachePath = cachePaths.ro; }
+    if (repro) { targets.repro = true; fs.mkdirSync(path.join(input, 'signing'), { recursive: true }); fs.copyFileSync(fixture.keystorePath, path.join(input, 'signing', 'repro-debug.keystore')); if (sha256File(path.join(input, 'signing', 'repro-debug.keystore')) !== fixture.keystoreSha256) return done('failed', 'build', 'SIGNING_FIXTURE_CHANGED', 'the fixture changed while it was copied; no Sandbox was started'); }
     fs.writeFileSync(path.join(input, 'targets.json'), JSON.stringify(targets));
     const before = { toolchain: fingerprint(toolchainRoot), canary: fileShaOrNull(targets.hostCanary), inputTree: treeShaOf(input) };
     const wsbFile = path.join(job, 'job.wsb'); fs.writeFileSync(wsbFile, wsbXml({ toolchain: toolchainRoot, input, output, networking: offline ? 'Disable' : 'Enable', cache: offline ? cachePaths.ro : null }));
     const mapped = mappingOf(offline); const hostDirs = [toolchainRoot, input, output].concat(offline ? [cachePaths.ro] : []);
     const ledgerStart = ledgerAppend(ledgerFile, { event: 'started', runId, sandbox: { wsbSha256: sha256File(wsbFile), networking: offline ? 'Disable' : 'Enable', clipboard: 'Disable', printers: 'Disable', audioVideo: 'Disable', vGpu: 'Disable', mapped: mapped.map((m, i) => Object.assign({ host: hostDirs[i] }, m)) }, offlineCache: offline ? { treeSha256: cacheBefore.treeSha256, files: cacheBefore.files, bytes: cacheBefore.bytes, preparedAt: cacheBefore.manifest.preparedAt, templateSha256: cacheBefore.manifest.templateSha256 || null } : null,
-      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
+      command: 'powershell -File C:\\sbx\\in\\run-build.ps1', driverSha256: sha256File(path.join(input, 'run-build.ps1')), hostScan: adv ? 'BYPASSED (adversarial lab test)' : 'enforced', signingFixture: repro ? { id: fixture.id, keystoreSha256: fixture.keystoreSha256, certSha256: fixture.certSha256, note: 'PUBLIC debug-only test key, never for release' } : null, hostObservedBefore: { toolchainFingerprint: before.toolchain, canarySha256: before.canary, inputTreeSha256: before.inputTree }, project: { name: path.basename(projectDir), files: snap.files, bytes: snap.bytes, treeSha256: snap.treeSha256 }, toolchain: { matrix: diag.matrix, provisionLedgerSha256: (() => { try { return sha256File(path.join(toolchainRoot, 'provision-ledger.json')); } catch (_) { return null; } })() } });
     out.ledger = { file: path.relative(lab, ledgerFile), startedSeq: ledgerStart.seq };
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
 
@@ -284,11 +293,13 @@ function createSandboxBuilder(opts) {
     { const s = st('apkInspection'); const apk = path.join(output, 'app-debug.apk'); let info = null;
       try { const stt = fs.lstatSync(apk); if (!stt.isFile() || stt.size < 1024 || stt.size > OUT_LIMITS.apk) info = { ok: false, code: 'APK_SIZE_IMPLAUSIBLE' }; else { const buf = fs.readFileSync(apk); const z = listZip(buf); if (!z.ok) info = { ok: false, code: 'APK_NOT_A_VALID_ZIP' }; else { const miss = ['AndroidManifest.xml', 'classes.dex'].filter((n) => z.names.indexOf(n) < 0); info = { ok: miss.length === 0, code: miss.length ? 'APK_INCOMPLETE' : null, bytes: stt.size, sha256: sha256(buf), buf }; } } } catch (_) { info = { ok: false, code: 'APK_MISSING' }; }
       if (!info.ok) { s.status = 'failed'; s.code = info.code; done('failed', 'apkInspection', info.code); return finish('stage_failed'); }
+      const sig = signing.apkSigningInfo(info.buf); out.report.signing = sig.ok ? { certSha256: sig.certSha256 || null, signingBlockSha256: sig.block.sha256, contentDigest: sig.contentDigest || null, schemes: sig.schemes, fixtureId: repro ? fixture.id : null, matchesFixture: repro ? sig.certSha256 === fixture.certSha256 : null } : { ok: false, reason: sig.reason };
+      if (repro && !(sig.ok && sig.certSha256 === fixture.certSha256)) { s.status = 'failed'; s.code = 'SIGNING_FIXTURE_MISMATCH'; done('failed', 'apkInspection', 'SIGNING_FIXTURE_MISMATCH', 'the APK was not signed with the reproducibility test key; the result is not used'); return finish('stage_failed', { signingCertSha256: sig.ok ? sig.certSha256 || null : null }); }
       fs.writeFileSync(path.join(result, 'app-debug.apk'), info.buf); out.report.apk = { bytes: info.bytes, sha256: info.sha256, output: 'sandbox-lab/jobs/' + runId + '/result/app-debug.apk' }; Object.defineProperty(out, 'apkPath', { enumerable: false, value: path.join(result, 'app-debug.apk') });
       s.status = 'passed'; s.bytes = info.bytes; s.sha256 = info.sha256; }
     if (!controls.pass) { done('failed', null, 'SANDBOX_CONTROLS_FAILED', 'the build ran, but a negative control inside the Sandbox failed: the boundary cannot be relied on for this run'); return finish('controls_failed', { apkSha256: out.report.apk.sha256 }); }
-    done('passed', null, null, (adv ? 'ADVERSARIAL LAB RUN. ' : '') + 'built and unit-tested inside Windows Sandbox' + (offline ? ' with NO network (dependencies came from the prepared offline cache)' : '') + '; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
-    return finish('ok', { apkSha256: out.report.apk.sha256, apkBytes: out.report.apk.bytes, dependencies: out.report.resolution.count, tests: out.report.unitTests.tests });
+    done('passed', null, null, (adv ? 'ADVERSARIAL LAB RUN. ' : '') + 'built and unit-tested inside Windows Sandbox' + (offline ? ' with NO network (dependencies came from the prepared offline cache)' : '') + (repro ? ' [reproducibility experiment: signed with the PUBLIC debug test key, which proves nothing about who built it]' : '') + '; the APK was read back as untrusted data and hash-checked; this is NOT a test of the app\'s behaviour');
+    return finish('ok', { apkSha256: out.report.apk.sha256, apkBytes: out.report.apk.bytes, dependencies: out.report.resolution.count, tests: out.report.unitTests.tests, signingCertSha256: out.report.signing.certSha256 || null, signingBlockSha256: out.report.signing.signingBlockSha256 || null, apkContentDigest: out.report.signing.contentDigest || null, signingFixtureId: repro ? fixture.id : null });
   }
   /* A14: prepare the offline cache. An APP-OWNED template project (not the user's) is built in a Sandbox that HAS network; the host then validates what came back (plain files, fixed layout,
    * SHA-1 folder names, caps) and keeps it. Same boundary rules as a build: controls, host-observed toolchain / canary / input, output hygiene, ledger entries before and after. */

@@ -37,6 +37,8 @@ $env:JAVA_HOME = Join-Path $tool 'jdk-17'
 $env:ANDROID_HOME = Join-Path $tool 'sdk'; $env:ANDROID_SDK_ROOT = Join-Path $tool 'sdk'
 $env:GRADLE_USER_HOME = Join-Path $work 'gradle-home'; $env:ANDROID_USER_HOME = Join-Path $work 'android-user'
 if ($offline) { $env:GRADLE_RO_DEP_CACHE = 'C:\sbx\cache' }
+# A15: the explicit reproducibility option: the PUBLIC debug test key (read-only input, outside the project) becomes Android's default debug keystore in this VM, so every build is signed with the same key
+if ($t.repro -eq $true) { New-Item -ItemType Directory -Force -Path $env:ANDROID_USER_HOME | Out-Null; Copy-Item -Path (Join-Path $in 'signing\repro-debug.keystore') -Destination (Join-Path $env:ANDROID_USER_HOME 'debug.keystore') -Force }
 $java = Join-Path $tool 'jdk-17\bin\java.exe'; $jar = Join-Path $tool 'gradle-8.13\lib\gradle-launcher-8.13.jar'
 
 function Invoke-Stage($name, $gargs, $ms) {
