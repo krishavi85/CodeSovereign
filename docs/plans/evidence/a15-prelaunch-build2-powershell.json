@@ -1,0 +1,103 @@
+{
+ "when": "2026-11-17T05:31:52.621Z",
+ "context": {
+  "node": "v24.22.0",
+  "pid": 39988,
+  "shell": "PowerShell-family environment",
+  "cwd": "C:\\RecoveredProjects\\CodeSovereign"
+ },
+ "toolchainRoot": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android",
+ "wholeFolder": "d6ae5a24f7747f208ba834957472ae2ac13081bb5b33e1f66e7ff86137d9f822:32410",
+ "project": {
+  "name": "a5-project",
+  "files": 16,
+  "listSha256": "b53a0a72d088c50a0c9fdddbf6cc93d8980fecda2bc3ae7a35c19788394e8b0e"
+ },
+ "cache": {
+  "present": true,
+  "files": 886,
+  "bytes": 222529944,
+  "preparedAt": "2026-11-16T20:42:10.085Z",
+  "treeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415"
+ },
+ "signingFixture": {
+  "id": "codesovereign-repro-debug-v1",
+  "keystoreSha256": "a10be0074986bb3683d0e9d1d4ebe9728c071004b6ad4b6f6ae3ed1978dcd7ea",
+  "certSha256": "6d01f2659f214765919403ab40c44de38afb8ba174d308c888d86cdeeeda0321"
+ },
+ "buildConfig": {
+  "networking": "Disable",
+  "offline": true,
+  "repro": true,
+  "variant": "debug",
+  "commands": [
+   "dependencies --configuration debugRuntimeClasspath",
+   "assembleDebug",
+   "testDebugUnitTest"
+  ],
+  "gradleFlags": [
+   "-q",
+   "--console=plain",
+   "--no-daemon",
+   "--offline"
+  ],
+  "toolchain": {
+   "jdkMajor": 17,
+   "gradle": "8.13",
+   "agp": "8.13.2",
+   "kotlin": "2.1.21",
+   "apiLevel": 36,
+   "platform": "android-36",
+   "buildTools": "35.0.0"
+  }
+ },
+ "contentFingerprints": {
+  "algorithm": "SHA-256 over sorted lines: \"rel|D\" and \"rel|F|size|sha256(bytes)\"; links \"rel|L\" not followed; no exclusions inside the listed folders",
+  "parts": {
+   "jdk-17": {
+    "sha256": "c45a6382b16d5bb2445c6b975c700ca0a739d245c9eb7ad171d8f1548452badf",
+    "entries": 579,
+    "files": 492,
+    "bytes": 318034993,
+    "unreadable": 0
+   },
+   "gradle-8.13": {
+    "sha256": "8d743fac800960119dbcdcd7a6049d24e2c529575af84e1233ac0f0243805a8f",
+    "entries": 318,
+    "files": 313,
+    "bytes": 151645130,
+    "unreadable": 0
+   },
+   "sdk/platform-tools": {
+    "sha256": "1e0a487153636ecadc7701b16717c1cd075a3f485ba2aec4eb96048ceec8262f",
+    "entries": 15,
+    "files": 15,
+    "bytes": 17548112,
+    "unreadable": 0
+   },
+   "sdk/platforms/android-36": {
+    "sha256": "ece39549265ea67b7ede756470194b5217c627850a8ca2c67df69f393eca8297",
+    "entries": 14198,
+    "files": 11343,
+    "bytes": 106196138,
+    "unreadable": 0
+   },
+   "sdk/build-tools/35.0.0": {
+    "sha256": "13f409f0374494b3299ed40fff6e53b4a7825431a46b3b2a4a2e4e786447dfe3",
+    "entries": 197,
+    "files": 170,
+    "bytes": 144869620,
+    "unreadable": 0
+   },
+   "sdk/cmdline-tools": {
+    "sha256": "25cc3d213f5c64ebc37fd1f7ec3da717f5e0713afae9ada13dccfe4e328b3cab",
+    "entries": 330,
+    "files": 141,
+    "bytes": 179901603,
+    "unreadable": 0
+   }
+  }
+ },
+ "mode": "pre",
+ "failures": []
+}

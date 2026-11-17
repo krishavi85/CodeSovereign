@@ -78,3 +78,25 @@ Evidence (full entry lists dumped in both contexts, 0 read errors in either, no 
 **Proposal (not applied; needs the user's decision).** Keep the whole-folder fingerprint as extra evidence, and add a separate build-input fingerprint over the files the build actually reads: the JDK, the Gradle distribution and the SDK packages (`platforms`, `build-tools`, `platform-tools`, `cmdline-tools`), excluding the host's `gradle-home`, `avd`, `android-user`, `_downloads`, `_staging` and the emulator. Compute it from file content hashes, not modification times, in the process that launches the VM. Record it in the ledger. Do not change the Build 1 baseline.
 
 Build 2 has not been run; the Build 1 baseline is unchanged. Pre-launch values for Build 2 must be compared in the PowerShell context. As of this investigation the PowerShell value equals Build 1's.
+
+## Build 2 of 2 and the comparison: byte-identical (under these exact conditions)
+
+**Pre-launch checks (PowerShell context, `scripts/android/sandbox/a15-fingerprints.js pre`, all passed before any Sandbox started):** whole-toolchain fingerprint `d6ae5a24f7747f208ba834957472ae2ac13081bb5b33e1f66e7ff86137d9f822:32410` = Build 1's; project file list hash `b53a0a72...`, offline cache `b635e1c7...c9415` (886 files), signing fixture (id, keystore hash, certificate `6d01f265...a0321`), build configuration and tool-version matrix all equal Build 1's record. New content fingerprints (SHA-256 over sorted `path|D` / `path|F|size|sha256(bytes)` lines, links not followed, no exclusions inside the folders): `jdk-17` `c45a6382...` (579 entries, 318,034,993 bytes), `gradle-8.13` `8d743fac...` (318), `sdk/platform-tools` `1e0a4871...` (15), `sdk/platforms/android-36` `ece39549...` (14,198), `sdk/build-tools/35.0.0` `13f409f0...` (197), `sdk/cmdline-tools` `25cc3d21...` (330). Full values in `evidence/a15-prelaunch-build2-powershell.json`. There is no Build 1 content fingerprint (it did not exist then), so these are a new baseline checked before and after Build 2 only.
+
+**Build 2** (`scripts/android/sandbox/a15-build2.ps1`, run `sbx_d5a78ea12033`, ledger entries 26-27, user-authorized in chat, CLI path with no native dialog): passed; networking off; dependencies 61 in 178 s, build 204 s, 2 unit tests in 106 s, APK inspection passed; the 8 VM controls passed (including no DNS, no TCP to the internet, no TCP 135, a refused write to the read-only cache); host checks all true (toolchain, canary, read-only input, plain output folder, offline cache unchanged); ledger valid over 28 entries. **Post-run recheck: all content fingerprints, the whole-folder fingerprint, project, cache and fixture unchanged** (`evidence/a15-postlaunch-build2-powershell.json`). Evidence: `evidence/a15-repro-build2.json`. APK copies are kept outside the lab at `%LOCALAPPDATA%\CodeSovereign\a15-evidence\build1-app-debug.apk` and `build2-app-debug.apk`.
+
+**Comparison of the two complete APK files:**
+
+| | Build 1 | Build 2 |
+|---|---|---|
+| size (bytes) | 5,766,141 | 5,766,141 |
+| SHA-256 | `2f0215bff686cddb076268ff9594fc22fcd4e9e5cad16c7ed771f6f611f46182` | identical |
+| signer certificate | `6d01f265...` (the fixture) | identical |
+| Signing Block SHA-256 | `4f49f80a6b66061798c7646361d9aeabaef8f452747a9d31d4780e5a164bbfa6` | identical |
+| v2 content digest | `47fcdbeb...5dedd` | identical |
+
+Byte-for-byte: 0 differing bytes (`Buffer.equals` true). ZIP: 882 entries each, names, order, timestamps, CRCs, sizes, compression, attributes and extra fields identical, all decompressed contents identical. Ledger start entries for the two runs agree on the offline cache, driver hash, project record, toolchain record, signing fixture, toolchain fingerprint and input-tree hash; Build 2's finish entry records the same signer, Signing Block hash and content digest as the file. The Build 1 evidence was not altered.
+
+**Result:** with the fixed public debug key, two offline Windows Sandbox builds of the same project, from the same cache, toolchain, driver and inputs, on this machine, produced **byte-identical debug APKs** (reproducible debug APK under the tested A15 configuration). This closes the A14 observation: the changing debug certificate was the only source of difference in that pair.
+
+**What this does not show:** reproducibility on another machine, Windows version, toolchain or Gradle version, at another time or with a different cache; reproducibility of release or production-signed builds (the fixture is a public test key and proves nothing about who built the APK); that the build is correct or the app behaves correctly; independent verification of the network restriction (the VM's own probe plus Windows configuration only); any security review. Only two builds were made (one pair). The unresolved PowerShell/Bash file-system-view discrepancy documented above remains unexplained; the comparison used PowerShell-context values, the same context as Build 1. Run with `-ExecutionPolicy Bypass` for that one PowerShell process only (no Windows setting was changed). The release gate stays BLOCKED; no further build is authorized.
