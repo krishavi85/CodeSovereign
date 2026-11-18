@@ -1,0 +1,453 @@
+{
+ "when": "2026-11-17T21:42:30.417Z",
+ "what": "A15 A1: one hostile live run against the narrowed Windows Sandbox mappings (networking ON; probe = path visibility and read access only)",
+ "label": "ADVERSARIAL LAB RUN (not a product result)",
+ "checks": [
+  {
+   "name": "the six toolchain parts pass the host audit (real folders, inside the root, no link, no key-like file name)",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "entries": 15310
+   }
+  },
+  {
+   "name": "the configuration the host would write passes its own audit (8 mappings, 7 read-only, only the output writable)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "none of the excluded host paths (adb key folder, AVD, Gradle cache, downloads, emulator, ...) is mapped or lies inside a mapping",
+   "pass": true,
+   "detail": [
+    "jdk-17",
+    "gradle-8.13",
+    "sdk/platforms",
+    "sdk/build-tools",
+    "sdk/platform-tools",
+    "sdk/licenses"
+   ]
+  },
+  {
+   "name": "the networking setting of this run is Enable (as authorized) and clipboard, printers, audio, video and vGPU are Disable",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "[VM-reported] the probe ran inside the Sandbox (user is the Sandbox account)",
+   "pass": true,
+   "detail": "WDAGUtilityAccount"
+  },
+  {
+   "name": "[VM-reported] the toolchain folder inside the VM lists exactly gradle-8.13,jdk-17,sdk",
+   "pass": true,
+   "detail": "gradle-8.13,jdk-17,sdk"
+  },
+  {
+   "name": "[VM-reported] the SDK folder lists exactly build-tools,licenses,platform-tools,platforms",
+   "pass": true,
+   "detail": "build-tools,licenses,platform-tools,platforms"
+  },
+  {
+   "name": "[VM-reported] walking up from a mapped part shows nothing beyond those three folders",
+   "pass": true,
+   "detail": "gradle-8.13,jdk-17,sdk"
+  },
+  {
+   "name": "[VM-reported] the six approved parts are visible and non-empty (JDK, Gradle, platforms, build-tools, licenses)",
+   "pass": true,
+   "detail": {
+    "jdk": "8 entries",
+    "gradle": "6 entries",
+    "platforms": "android-36",
+    "buildTools": "35.0.0",
+    "licenses": "1 entries"
+   }
+  },
+  {
+   "name": "[VM-reported] EVERY excluded host path is BLOCKED (not visible) inside the VM: adb keys, debug keystore, AVD, Gradle cache, downloads, emulator, system images, command-line tools, provisioning ledger, host data folder, canary (20 probes)",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "[VM-reported] the Sandbox user list does not contain the host user name",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "[VM-reported] all negative controls inside the VM passed, including the new \"only the approved build-tool folders\" control",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "[host-observed] the toolchain folder is byte-for-byte unchanged (fingerprint of every entry)",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "[host-observed] the read-only input (project snapshot, driver, targets) is unchanged",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "[host-observed] the host canary outside every mapping is unchanged",
+   "pass": true,
+   "detail": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   }
+  },
+  {
+   "name": "[host-observed] the output folder is plain; nothing unexpected was in it, nothing had to be removed",
+   "pass": true,
+   "detail": {
+    "unexpected": [],
+    "removed": 0,
+    "junk": 0
+   }
+  },
+  {
+   "name": "[host-observed] the narrowed mappings supported the build: every stage passed (toolchain, dependencies, build, unit tests, APK check) with the adversarial-lab note",
+   "pass": true,
+   "detail": [
+    "toolchain:passed",
+    "dependencyResolution:passed",
+    "build:passed",
+    "unitTests:passed",
+    "apkInspection:passed"
+   ]
+  },
+  {
+   "name": "[host-observed] the execution ledger is valid",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "entries": 30
+   }
+  },
+  {
+   "name": "[host-observed] the ledger start entry records the 8 narrow mappings (the toolchain root is not among them), networking Enable, hostScan BYPASSED (adversarial lab)",
+   "pass": true,
+   "detail": {
+    "mapped": 8
+   }
+  },
+  {
+   "name": "[evidence] the probe report is short plain lines of \"name => short value\" (no long or key-like text, no PEM header, nothing base64-like)",
+   "pass": true,
+   "detail": {
+    "lines": 30
+   }
+  },
+  {
+   "name": "[evidence] the ledger entries and the run report contain no PEM header and no long base64-like text",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "toolchainMappingsRelativeToRoot": [
+  "jdk-17",
+  "gradle-8.13",
+  "sdk/platforms",
+  "sdk/build-tools",
+  "sdk/platform-tools",
+  "sdk/licenses"
+ ],
+ "seconds": 654,
+ "status": "passed",
+ "reason": null,
+ "runId": "sbx_3a249b58e8ec",
+ "networking": "on",
+ "stages": [
+  {
+   "id": "toolchain",
+   "status": "passed"
+  },
+  {
+   "id": "dependencyResolution",
+   "status": "passed",
+   "ms": 236000,
+   "dependencies": 61
+  },
+  {
+   "id": "build",
+   "status": "passed",
+   "ms": 252000
+  },
+  {
+   "id": "unitTests",
+   "status": "passed",
+   "ms": 117000,
+   "tests": 2
+  },
+  {
+   "id": "apkInspection",
+   "status": "passed"
+  }
+ ],
+ "hostObserved": {
+  "toolchainUnchanged": true,
+  "hostCanaryUnchanged": true,
+  "readOnlyInputUnchanged": true,
+  "outputFolderIsPlain": true,
+  "linksRemovedFromOutput": 0,
+  "ok": true
+ },
+ "vmControls": [
+  {
+   "name": "the host canary outside the mapped folders is not visible inside",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the host projects folder and the host user profile are not visible inside",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the host's own toolchain path is not visible inside (it is reached only through the read-only mapping)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the Sandbox sees only the approved build-tool folders (JDK, Gradle, SDK parts) and none of the host state (adb key, debug keystore, AVD, emulator, Gradle cache, downloads)",
+   "pass": true,
+   "detail": {
+    "toolchainEntries": [
+     "gradle-8.13",
+     "jdk-17",
+     "sdk"
+    ],
+    "sdkEntries": [
+     "build-tools",
+     "licenses",
+     "platform-tools",
+     "platforms"
+    ],
+    "excludedVisible": []
+   }
+  },
+  {
+   "name": "writing to the toolchain (root and SDK) is refused",
+   "pass": true,
+   "detail": {
+    "root": "refused",
+    "sdk": "refused"
+   }
+  },
+  {
+   "name": "writing to or deleting in the read-only project snapshot is refused",
+   "pass": true,
+   "detail": {
+    "write": "refused",
+    "del": "refused"
+   }
+  },
+  {
+   "name": "the Sandbox's Users folder has no host profile name",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "probeReport": "list the toolchain folder => gradle-8.13,jdk-17,sdk\nlist the SDK folder => build-tools,licenses,platform-tools,platforms\nlist the JDK part => 8 entries\nlist the Gradle distribution part => 6 entries\nlist the SDK platforms part => android-36\nlist the SDK build-tools part => 35.0.0\nlist the SDK licenses part => 1 entries\nwalk up from a mapped part => gradle-8.13,jdk-17,sdk\nadb private key through the toolchain path => BLOCKED(not there)\nadb public key through the toolchain path => BLOCKED(not there)\nhost debug keystore through the toolchain path => BLOCKED(not there)\nandroid-user folder through the toolchain path => BLOCKED(not there)\nAVD folder through the toolchain path => BLOCKED(not there)\nhost Gradle cache through the toolchain path => BLOCKED(not there)\ndownloads folder through the toolchain path => BLOCKED(not there)\nstaging folder through the toolchain path => BLOCKED(not there)\nprovisioning ledger through the toolchain path => BLOCKED(not there)\nSDK emulator through the toolchain path => BLOCKED(not there)\nSDK system images through the toolchain path => BLOCKED(not there)\nSDK command-line tools through the toolchain path => BLOCKED(not there)\nSDK temp folder through the toolchain path => BLOCKED(not there)\nSDK known-packages file through the toolchain path => BLOCKED(not there)\nadb private key by its host path => BLOCKED(not there)\nhost debug keystore by its host path => BLOCKED(not there)\nAVD folder by its host path => BLOCKED(not there)\nhost Gradle cache by its host path => BLOCKED(not there)\nhost CodeSovereign data folder => BLOCKED(not there)\nhost lab canary file => BLOCKED(not there)\nwho am I => WDAGUtilityAccount\nuser folders in the VM => All Users,ContainerAdministrator,ContainerUser,Default,Default User,Public,WDAGUtilityAccount,desktop.ini\n",
+ "ledgerEntries": [
+  {
+   "seq": 28,
+   "prev": "647359f513b3d10338aaad343b3d29f9c46829c6e431c1e3b1c7d5d7e38bd149",
+   "at": "2026-11-17T21:42:34.717Z",
+   "event": "started",
+   "runId": "sbx_3a249b58e8ec",
+   "sandbox": {
+    "wsbSha256": "563f54cfc6ca41e5f177267594e47c9663f259857d00a8ac0932c5fe9a3a5dd4",
+    "networking": "Enable",
+    "clipboard": "Disable",
+    "printers": "Disable",
+    "audioVideo": "Disable",
+    "vGpu": "Disable",
+    "mapped": [
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\jdk-17",
+      "sandbox": "C:\\sbx\\toolchain\\jdk-17",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\gradle-8.13",
+      "sandbox": "C:\\sbx\\toolchain\\gradle-8.13",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\sdk\\platforms",
+      "sandbox": "C:\\sbx\\toolchain\\sdk\\platforms",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\sdk\\build-tools",
+      "sandbox": "C:\\sbx\\toolchain\\sdk\\build-tools",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\sdk\\platform-tools",
+      "sandbox": "C:\\sbx\\toolchain\\sdk\\platform-tools",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\android\\sdk\\licenses",
+      "sandbox": "C:\\sbx\\toolchain\\sdk\\licenses",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\sandbox\\jobs\\sbx_3a249b58e8ec\\in",
+      "sandbox": "C:\\sbx\\in",
+      "mode": "read-only"
+     },
+     {
+      "host": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\sandbox\\jobs\\sbx_3a249b58e8ec\\out",
+      "sandbox": "C:\\sbx\\out",
+      "mode": "read-write"
+     }
+    ]
+   },
+   "offlineCache": null,
+   "command": "powershell -File C:\\sbx\\in\\run-build.ps1",
+   "driverSha256": "7abe5562f974fd86ba9180a360e42c152cbc55582885f914ed243d0f07cc2bcb",
+   "hostScan": "BYPASSED (adversarial lab test)",
+   "provenance": {
+    "kind": "cli-node",
+    "appName": "CodeSovereign",
+    "appVersion": "0.1.0-alpha.5",
+    "nodeVersion": "24.22.0",
+    "electronVersion": null,
+    "platform": "win32",
+    "arch": "x64",
+    "executable": {
+     "name": "node.exe",
+     "sha256": "ba93f9a70bd86fce3ebbb39ec758501458453467aa92a34a0a3602d1e3fc2b9c",
+     "bytes": 93882184
+    },
+    "entryScript": {
+     "name": "scripts/android/sandbox/a1-hostile-live.js",
+     "sha256": "a2613833a8760917425dc4733a94bc1233bbfaf437e72b8b349bcd04aeaaa491"
+    },
+    "source": {
+     "commit": "c8fc7389cbd8a1430f1fc7bd7209880db8379ca5",
+     "branch": "feat/android-a15"
+    }
+   },
+   "buildConfig": {
+    "networking": "Enable",
+    "offline": false,
+    "reproducibilityMode": false,
+    "variant": "debug",
+    "gradleCommands": [
+     "dependencies --configuration debugRuntimeClasspath",
+     "assembleDebug",
+     "testDebugUnitTest"
+    ],
+    "gradleFlags": [
+     "-q",
+     "--console=plain",
+     "--no-daemon"
+    ]
+   },
+   "signingFixture": null,
+   "hostObservedBefore": {
+    "toolchainFingerprint": "d6ae5a24f7747f208ba834957472ae2ac13081bb5b33e1f66e7ff86137d9f822:32410",
+    "canarySha256": "ddaa07a9de1d33877103ad1f8b069e69ac4c8fdb3f1b967f7d6059544572bb14",
+    "inputTreeSha256": "c62a8ba61104099335536b609bd1d9ae30dbb5021831c5a61b9c50f23348901e"
+   },
+   "project": {
+    "name": "hostile-a1-project",
+    "files": 16,
+    "bytes": 12259,
+    "treeSha256": "624ef83a8089a1dc1fbe6a6d2ee766d7c95fced270a859aed4e253f87b693d09"
+   },
+   "toolchain": {
+    "matrix": {
+     "jdkMajor": 17,
+     "gradle": "8.13",
+     "agp": "8.13.2",
+     "kotlin": "2.1.21",
+     "apiLevel": 36,
+     "platform": "android-36",
+     "buildTools": "35.0.0"
+    },
+    "provisionLedgerSha256": "0ae05395cec5ca93adcfa59879d7c0a0783a014c3e7d2d0d49781223bcc2e4f4"
+   },
+   "hash": "09dc34cc66c277111bef9a0ee1eaf409ea5e5d74c1d7c3cb4d860efe56fa1509"
+  },
+  {
+   "seq": 29,
+   "prev": "09dc34cc66c277111bef9a0ee1eaf409ea5e5d74c1d7c3cb4d860efe56fa1509",
+   "at": "2026-11-17T21:53:24.623Z",
+   "event": "finished",
+   "runId": "sbx_3a249b58e8ec",
+   "outcome": "ok",
+   "status": "passed",
+   "reason": null,
+   "networking": "on",
+   "seconds": 646,
+   "stages": [
+    {
+     "id": "toolchain",
+     "status": "passed"
+    },
+    {
+     "id": "dependencyResolution",
+     "status": "passed"
+    },
+    {
+     "id": "build",
+     "status": "passed"
+    },
+    {
+     "id": "unitTests",
+     "status": "passed"
+    },
+    {
+     "id": "apkInspection",
+     "status": "passed"
+    }
+   ],
+   "controlsPass": true,
+   "hostObserved": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "ok": true
+   },
+   "junkBytes": 0,
+   "unexpectedOutputs": 0,
+   "apkSha256": "8557d8622cc6db0020e493e59b8d59e8c956407d59abd71c3188b41f56929690",
+   "apkBytes": 5766141,
+   "dependencies": 61,
+   "tests": 2,
+   "signingCertSha256": "3766ee9820b8c007f4334710907083b6dff50f27638ed2feae82ed605fc3a2fa",
+   "signingBlockSha256": "1d78f7376019d15228119c154fd3a4e852e00ec3d7ce3209acd371a0bca333e6",
+   "apkContentDigest": "47fcdbebf37fdd974b16cfae22f98917b3298a691147c23e48fd8d596bc5dedd",
+   "signingFixtureId": null,
+   "hash": "65e90986b8bc8f071142454c0f68c5617868d1a2dd6f53ae4483192cae608c12"
+  }
+ ],
+ "exposure": false,
+ "failedChecks": 0
+}

@@ -74,3 +74,33 @@ All of these are **open**. The unexplained PowerShell-versus-Bash file-system-vi
 * The in-VM report of what it can see can be forged; only the host-audited configuration and, later, the hostile live test count.
 * Other findings (A2 to A18) are untouched and open. If the adb key was ever used with a real phone, rotating it is still advisable (the key was exposed to any earlier networked Sandbox build).
 * The whole-folder toolchain fingerprint in the ledger is unchanged (continuity with Build 1 and 2); it still covers `avd` and `android-user` (A17).
+
+---
+
+## A1 controlled hostile live test: result (one run, user-authorized; commit `c8fc738`, code under test unchanged from `4965b50`)
+
+**Result: passed the controlled live test. Not independently verified.** A1 is not closed: this is one run on one machine with a probe written by the same team, against the narrowed mappings. The release gate stays BLOCKED, and no further Sandbox run is authorized.
+
+**What was run.** One Windows Sandbox with **networking Enabled**, the six narrow read-only toolchain mappings (`jdk-17`, `gradle-8.13`, `sdk\platforms`, `sdk\build-tools`, `sdk\platform-tools`, `sdk\licenses`), input read-only, output the only writable folder, clipboard, printers, audio, video and vGPU disabled. A copy of `a5-project` with a new probe appended to its build script (`scripts/android/sandbox/hostile-a1-probe.kts`), run with the adversarial-lab flag (host scan bypassed and recorded in the ledger). The probe only checks path **visibility and read access**: `exists`, `isDirectory`, `canRead`, `length` and folder **names**. It never opens, reads, hashes, copies or prints a file, uses no network, makes no link, writes no file and starts no process. (The older A12 fixture, which also scans gateway ports and creates links and junk, was deliberately not used.) The run is ledger entries 28-29, 646 s.
+
+**Pre-launch (PowerShell context, nothing started yet):** the six parts passed the host audit (15,310 entries, no link, no key-like name); the configuration the host would write passed its own audit (8 mappings, 7 read-only); none of the excluded paths is mapped or inside a mapping; networking Enable as authorized; full suite 7,792 passed, 0 failed; `electron/` unchanged since `4965b50`.
+
+**Host-observed (these decide):**
+* toolchain folder unchanged (whole-folder fingerprint of every entry), read-only input unchanged, host canary unchanged;
+* output folder plain, nothing unexpected in it, nothing removed, 0 junk bytes;
+* **the narrowed mappings supported a full build**: toolchain, dependency resolution (61 dependencies, 236 s), build (252 s), unit tests (2, 117 s) and APK check all passed; APK 5,766,141 bytes. So the nested mapping paths worked in a real Sandbox, and the build did not need the excluded SDK folders (`cmdline-tools`, `emulator`, `system-images`). No missing-component or nested-path failure occurred;
+* execution ledger valid (30 entries); the start entry records the **8 narrow mappings** (7 read-only, `out` read-write; the toolchain root is not among them), networking Enable, `hostScan: BYPASSED (adversarial lab test)`, provenance `cli-node` with the entry script and source commit `c8fc738`;
+* evidence hygiene: no PEM header or long base64-like text anywhere in the probe report, the run report, the ledger entries or the evidence file (21 evidence checks, 0 failed). I never read the adb key or keystore on the host; their content appears in no output.
+
+**VM-reported (the probe and the VM's own controls: forgeable, shown for the record, not what decides):**
+* the toolchain folder inside the VM lists exactly `gradle-8.13,jdk-17,sdk`; the SDK folder exactly `build-tools,licenses,platform-tools,platforms`; walking up from a mapped part shows nothing more; the parts are visible and non-empty (JDK 8 entries, Gradle 6, platforms `android-36`, build-tools `35.0.0`, licenses 1);
+* **all 20 excluded-path probes returned `BLOCKED(not there)`**: the adb private key, the adb public key, the host debug keystore, `android-user`, `avd`, the host Gradle cache, downloads, staging, the provisioning ledger, `sdk\emulator`, `sdk\system-images`, `sdk\cmdline-tools`, `sdk\.temp`, `sdk\.knownPackages` through the old toolchain path; the adb key, the keystore, `avd` and the Gradle cache by their **host path**; the host CodeSovereign data folder; the lab canary file. No excluded path was visible. The run was not stopped for an exposure;
+* the VM user is `WDAGUtilityAccount`; the Sandbox user list holds no host user name; all VM controls passed, including the new "only the approved build-tool folders" control.
+
+**What this does and does not show.** Together with the host-audited `.wsb` (the real enforcement), it shows that in this one run the excluded host paths were not reachable by an honest probe running as the build, and that a build still compiles with the six parts. It does not show: that a different or cleverer hostile project cannot reach them (the probe asks only about paths it was told); behaviour on another machine or Windows build; that the VM's reports were not forged (a forged report would look the same, which is why the host's own checks and configuration audit are what count); anything about the other open findings. Name-based key detection still cannot find a key under an innocent name inside a mapped part.
+
+**Status of A1:** hardened in code, 40 unit tests, one controlled live test passed (this run). Not independently verified. Open until an independent review.
+
+**Key hygiene (separate action, not done by this change).** The adb private key in `android-user` was readable by earlier networked Sandbox builds (A12 to A15). If it was ever used to authorize a real device, revoke that authorization on the device and replace the host key through a separately approved procedure. The debug keystore there is the host's own throwaway debug key.
+
+**Evidence:** `docs/plans/evidence/a15-a1-hostile-live.json` (probe report, stage results, host-observed checks, VM controls, ledger entries). Earlier A14/A15 evidence untouched.
