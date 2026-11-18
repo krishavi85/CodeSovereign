@@ -26,11 +26,29 @@ function createBuildSession(deps) {
     return { granted: !!r && typeof r === 'object' && r.granted === true, evidence: (r && r.evidence) || {} };
   }
 
-  // the last finished run is kept in the project (.sovereign/android-build-last.json, relative facts only) so a closed app does not lose the result
-  const LAST = path.join('.sovereign', 'android-build-last.json');
-  function saveLast(dir, snap) { try { fs.mkdirSync(path.join(dir, '.sovereign'), { recursive: true }); fs.writeFileSync(path.join(dir, LAST), JSON.stringify(snap, null, 1)); } catch (_) { /* optional */ } }
+  // A15 (review A5): the last finished run is kept in APP DATA, keyed by the project folder, never inside the project: a project is untrusted and used to be able to ship a fake
+  // "passed, Sandbox, network off" record that the card showed as a previous run. What is read back is re-validated field by field and rebuilt from a whitelist; it is labelled as a
+  // saved record from this computer, and anything that does not fit is ignored.
+  const LAST_STATUS = ['passed', 'failed', 'blocked', 'cancelled', 'partial'];
+  const lastStoreDir = () => d.lastStoreDir || path.join(path.dirname(require('../android-doctor').sandboxLab()), 'android-last');
+  const lastKey = (dir) => crypto.createHash('sha256').update(path.resolve(String(dir)).toLowerCase()).digest('hex').slice(0, 32);
+  const lastFile = (dir) => path.join(lastStoreDir(), lastKey(dir) + '.json');
+  // a record that claims a Sandbox run must be backed by the host-owned execution ledger (A5)
+  const ledgerConfirm = d.ledgerConfirm || ((rec) => require('./sandbox').confirmSandboxRecord(d.ledgerFile || path.join(require('../android-doctor').sandboxLab(), 'execution-ledger.jsonl'), rec));
+  function validLast(j, dir) {
+    if (!j || typeof j !== 'object' || Array.isArray(j) || j.state !== 'finished' || typeof j.runId !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(j.runId)) return null;
+    if (j.projectKey !== lastKey(dir)) return null;
+    const r = j.result; if (!r || typeof r !== 'object' || typeof r.status !== 'string' || LAST_STATUS.indexOf(r.status) < 0) return null;
+    const out = pick(j, ['state', 'runId', 'kind', 'project', 'startedAt', 'finishedAt', 'emulatorRequested', 'isolation', 'network', 'phase', 'stages', 'emulatorSteps', 'label', 'offlineCache', 'summary', 'result']);
+    if (JSON.stringify(out).length > 64 * 1024) return null;
+    if (typeof out.project === 'string' && out.project.length > 200) return null;
+    out.previous = true; out.savedByThisComputer = true; return out;
+  }
+  function saveLast(dir, snap) {
+    try { const f = lastFile(dir); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(Object.assign({}, snap, { projectKey: lastKey(dir) }), null, 1)); } catch (_) { /* optional */ }
+  }
   function loadLast() {
-    try { const dir = typeof d.getRoot === 'function' ? d.getRoot() : null; if (!dir) return null; const j = JSON.parse(fs.readFileSync(path.join(dir, LAST), 'utf8')); if (!j || j.state !== 'finished' || typeof j.runId !== 'string') return null; j.previous = true; return j; } catch (_) { return null; }
+    try { const dir = typeof d.getRoot === 'function' ? d.getRoot() : null; if (!dir) return null; const st = fs.lstatSync(lastFile(dir)); if (!st.isFile() || st.size > 256 * 1024) return null; const rec = validLast(JSON.parse(fs.readFileSync(lastFile(dir), 'utf8')), dir); if (!rec) return null; if (rec.isolation === 'windows-sandbox' && !ledgerConfirm(rec)) return null; return rec; } catch (_) { return null; }
   }
   // A14: what the page may know about the offline cache: facts only (no path; note the IPC guard rejects keys named file/files/path)
   function cacheView() {

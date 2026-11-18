@@ -234,6 +234,28 @@ function evaluateControls(c, targets, offline) {
   return { pass: checks.every((k) => k.pass), checks, networkOn: c.dnsResolved === true };
 }
 
+/* A15 (review A5): a saved result that CLAIMS to come from a Windows Sandbox run is shown again only if the host-owned execution ledger backs it: the chain verifies, the start and finish
+ * entries it names exist for one run, the outcome agrees with the claimed status, the network setting agrees, and (for a build that passed) the APK hash agrees. A record that merely looks
+ * right (right keys, plausible values) but has no matching ledger evidence is refused. The ledger itself is only tamper-evident (finding A13), so this is a consistency check, not a proof. */
+function confirmSandboxRecord(ledgerFile, j) {
+  try {
+    const v = ledgerVerify(ledgerFile); if (!v || !v.ok) return false;
+    const sb = j && j.summary && j.summary.sandbox && j.summary.sandbox.ledger; if (!sb || !Number.isInteger(sb.startedSeq) || !Number.isInteger(sb.finishedSeq)) return false;
+    const isCache = j.kind === 'cache-prepare';
+    const E = fs.readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const st = E.find((e) => e.seq === sb.startedSeq), fi = E.find((e) => e.seq === sb.finishedSeq);
+    if (!st || !fi || st.runId !== fi.runId || fi.seq <= st.seq) return false;
+    if (st.event !== (isCache ? 'cache_prepare_started' : 'started') || fi.event !== (isCache ? 'cache_prepare_finished' : 'finished')) return false;
+    const passed = !!(j.result && j.result.status === 'passed'); if (passed !== (fi.outcome === 'ok')) return false;
+    if (!isCache) {
+      if (typeof j.project === 'string' && st.project && typeof st.project.name === 'string' && st.project.name !== j.project) return false;   // the record belongs to the project the ledger says was built
+      if (j.network && fi.networking && j.network !== fi.networking) return false;
+      const apk = j.summary && j.summary.apk && j.summary.apk.sha256; if (passed && (!apk || fi.apkSha256 !== apk)) return false;
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
 /* ---------------- the builder ---------------- */
 function defaultLaunch(wsbFile) {
   const exe = 'C:\\Windows\\System32\\WindowsSandbox.exe';
@@ -438,4 +460,4 @@ function createSandboxBuilder(opts) {
   return { run, prepareCache, cacheSummary: () => cache.summary(lab), ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, safeReadFile, sandboxProcessNames, TOOLCHAIN_PARTS, toolchainMaps, auditToolchainMaps, auditWsb, parseWsbMappings, hostDirsOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, confirmSandboxRecord, safeReadFile, sandboxProcessNames, TOOLCHAIN_PARTS, toolchainMaps, auditToolchainMaps, auditWsb, parseWsbMappings, hostDirsOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
