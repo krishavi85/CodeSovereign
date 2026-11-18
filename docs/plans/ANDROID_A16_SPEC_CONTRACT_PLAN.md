@@ -49,6 +49,10 @@ For `target: android` the existing contract now: types the product as `android_a
 ## Tests (no VM)
 Prompt corpus (expense tracker, calculator, notes, habit tracker, login + API, photo app, an iOS request, a web request, ambiguous and contradictory prompts): platform, buckets, entities, screens, dependency flags. Traceability tests (claim without marker fails). Schema tests for the spec and for model replies (malformed, oversized, injected instructions). Mutation tests on the verifier. Model-assisted tests use recorded replies, so the suite runs offline and deterministically.
 
+## Progress
+* **Milestone 1 (capability catalogue and spec schema): done in code, unit-tested, no model, build or generator change.** `dist/engine.androidspec.js` (`Engine.AndroidSpec`): a 16-capability catalogue (detection, needs, generator support, evidence files, unsupported reason and planned phase, acceptance checks), the offline dependency allow-list, a typed spec schema and a strict validator that enforces the honesty rules (no implemented claim without source files and acceptance items; every unsupported capability reported; dependencies on the allow-list; references resolve; navigation graph reachable; hostile keys, oversized or path-like values refused). `Engine.Contract` reads the catalogue (an inline fallback remains, guarded by a drift test). Tests: `test/android-catalogue-spec.test.js` (94). Three deliberate mutations were caught.
+* Milestones 2 to 6 below are not started.
+
 ## Milestones inside A16
 1. Capability catalogue and the spec schema (data only) + tests.
 2. Rule-based platform classifier and spec builder (no model) with buckets.

@@ -589,9 +589,11 @@
   var ANDROID_WEB_ONLY_REQ = /REST API|REST API surface|database schema with migrations|GraphQL|CORS|Dockerfile|Docker|Compose|HTTP|endpoint/i;
   function applyAndroidTruth(contract, prompt) {
     if (!contract || contract.target !== 'android') return contract;
-    var requested = ANDROID_FEATURES.filter(function (f) { return f[2].test(prompt); });
+    // the catalogue (engine.androidspec.js) is the single source of truth; the inline list below is only a fallback when that script is not loaded (a test checks the two never drift)
+    var A = Engine.AndroidSpec; var featureSrc = A ? A.featureList() : ANDROID_FEATURES; var capSrc = A ? A.generatorCaps() : ANDROID_GENERATOR_CAPS;
+    var requested = featureSrc.filter(function (f) { return f[2].test(prompt); });
     var unsup = [], supported = [];
-    requested.forEach(function (f) { (ANDROID_GENERATOR_CAPS[f[0]] ? supported : unsup).push(f); });
+    requested.forEach(function (f) { (capSrc[f[0]] ? supported : unsup).push(f); });
     contract.product = Object.assign({}, contract.product, { type: 'android_application', platform: 'android' });
     contract.storage = { choice: 'device-local', reason: 'Android app: data stays on the device (framework SQLite when the generator supports persistence); the web-app database default (Postgres) does not apply' };
     contract.supportedStack = { platform: 'android', language: 'kotlin', ui: 'android-views-xml', database: 'device-local', backend: 'none', api: null, build: 'gradle (offline, Windows Sandbox)', output: 'debug APK',
@@ -609,11 +611,11 @@
     // one requirement per requested capability, with the honest status
     var base = contract.requirements.length;
     requested.forEach(function (f, i) {
-      var ok = !!ANDROID_GENERATOR_CAPS[f[0]];
+      var ok = !!capSrc[f[0]];
       // same shape as every other requirement; implementationFiles stays EMPTY until the generator really emits source for the capability (never marked implemented without that evidence)
       contract.requirements.push({ id: 'REQ-AND-' + String(base + i + 1).padStart(3, '0'), statement: 'The Android app provides ' + f[1] + '.', category: 'functional', priority: 'mandatory', acceptanceCriteria: [], dependsOn: [], implementationFiles: [], traceIds: [], status: ok ? 'planned' : 'unsupported', source: 'android-rules', capability: f[0], generatorSupport: ok ? 'supported' : 'unsupported' });
     });
-    contract.unsupported = (contract.unsupported || []).concat(unsup.map(function (f) { return { id: 'UNS-AND-' + f[0], request: f[1], reason: 'the Android generator does not build this yet; it is NOT silently replaced by a generic screen' }; }));
+    contract.unsupported = (contract.unsupported || []).concat(unsup.map(function (f) { return { id: 'UNS-AND-' + f[0], request: f[1], reason: 'the Android generator does not build this yet; it is NOT silently replaced by a generic screen' + (A && A.byId[f[0]] && A.byId[f[0]].unsupportedReason ? ' (' + A.byId[f[0]].unsupportedReason + ')' : '') }; }));
     contract.scope = Object.assign({}, contract.scope, { excluded: (contract.scope && contract.scope.excluded || []).concat(unsup.map(function (f) { return 'UNS-AND-' + f[0]; })),
       mandatory: (contract.scope && contract.scope.mandatory || []).filter(function (id) { return dropped.indexOf(id) < 0; }) });
     contract.androidCoverage = { requestedCapabilities: requested.map(function (f) { return f[0]; }), supportedByGenerator: supported.map(function (f) { return f[0]; }), unsupportedByGenerator: unsup.map(function (f) { return f[0]; }),
