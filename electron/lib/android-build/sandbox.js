@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const doctor = require('../android-doctor');
 const policy = require('./policy');
 const { listZip } = require('./index');
@@ -182,7 +182,29 @@ function writeAuditedWsb(wsbFile, o) {
 }
 
 /* ---------------- reading back, as untrusted data ---------------- */
-function readCapped(file, cap) { const st = fs.lstatSync(file); if (!st.isFile() || st.size > cap) return null; return fs.readFileSync(file); }
+/* A15 (review A4): everything the VM wrote is read through ONE open handle. The path is checked with lstat (a link is refused), opened, and the handle's own identity (device and file id, size) must equal what lstat saw:
+ * a file swapped for another file or a link between the check and the read is refused. This is defence in depth; the main protection is that the host reads only after the VM is confirmed gone (A3). */
+function safeReadFile(file, cap, hooks) {
+  let l1; try { l1 = fs.lstatSync(file, { bigint: true }); } catch (_) { return null; }
+  if (!l1.isFile() || l1.isSymbolicLink() || l1.size > BigInt(cap)) return null;
+  if (hooks && typeof hooks.afterCheck === 'function') hooks.afterCheck();
+  let fd; try { fd = fs.openSync(file, 'r'); } catch (_) { return null; }
+  try {
+    const f1 = fs.fstatSync(fd, { bigint: true });
+    if (!f1.isFile() || f1.size > BigInt(cap) || f1.size !== l1.size || f1.ino !== l1.ino || f1.dev !== l1.dev) return null;
+    const buf = Buffer.alloc(Number(f1.size)); let off = 0; while (off < buf.length) { const n = fs.readSync(fd, buf, off, buf.length - off, off); if (n <= 0) break; off += n; }
+    return off === buf.length ? buf : null;
+  } catch (_) { return null; } finally { try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+}
+const readCapped = (file, cap) => safeReadFile(file, cap);
+
+/* A15 (review A3): is a Windows Sandbox still running? A VM that wrote done.json can keep running (and keep its network and its write access to the output folder), so the host does not read or clean
+ * the output until no Sandbox process is left. Process NAMES only (tasklist); any Sandbox process, ours or another, counts (Windows allows one Sandbox at a time), and then the run is not used. */
+const SANDBOX_PROC = /^(windowssandbox[a-z]*|vmmemwindowssandbox)(\.exe)?$/i;
+const sandboxProcessNames = (csv) => String(csv || '').split(/\r?\n/).map((l) => (/^"([^"]*)"/.exec(l.trim()) || [])[1]).filter((n) => n && SANDBOX_PROC.test(n));
+function defaultVmAlive() {
+  try { return sandboxProcessNames(execFileSync('C:\\Windows\\System32\\tasklist.exe', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 15000, windowsHide: true })).length > 0; } catch (_) { return true; }   // cannot tell: assume it is still there (fail closed)
+}
 function readJson(file, cap) { try { const b = readCapped(file, cap); return b ? JSON.parse(b.toString('utf8').replace(/^\uFEFF/, '')) : null; } catch (_) { return null; } }
 function testCountsFromDir(dir) {
   let tests = 0, failures = 0, errors = 0, skipped = 0, suites = 0; let names = []; try { names = fs.readdirSync(dir).filter((n) => /^[\w.\-$]+\.xml$/.test(n)).slice(0, 100); } catch (_) { /* none */ }
@@ -245,6 +267,7 @@ function createSandboxBuilder(opts) {
   const ledgerFile = path.join(lab, 'execution-ledger.jsonl');
   const driver = o.driver || path.join(__dirname, 'sandbox-driver', 'run-build.ps1');
   const hostUser = o.hostUserName || process.env.USERNAME || '';
+  const vmAlive = o.vmAlive || (o.launch ? () => false : defaultVmAlive); const vmExitMs = o.vmExitTimeoutMs == null ? 120000 : o.vmExitTimeoutMs;
   let provMemo = null; const getProvenance = () => { if (provMemo) return provMemo; const p = o.provenance; provMemo = typeof p === 'function' ? (() => { try { return p(); } catch (e) { return { error: 'provenance failed' }; } })() : p || provenance.safeCollect({}); return provMemo; };
   /* the build configuration as the ledger records it: the three fixed Gradle commands, debug variant only */
   const buildConfigOf = (x) => ({ networking: x.offline ? 'Disable' : 'Enable', offline: !!x.offline, reproducibilityMode: !!x.repro, variant: 'debug', gradleCommands: ['dependencies --configuration debugRuntimeClasspath', 'assembleDebug', 'testDebugUnitTest'], gradleFlags: ['-q', '--console=plain', '--no-daemon'].concat(x.offline ? ['--offline'] : []) });
@@ -258,7 +281,8 @@ function createSandboxBuilder(opts) {
     const cancelled = !!(r.signal && r.signal.aborted) && !fs.existsSync(marker);
     await sleep(Math.min(8000, pollMs * 3));                   // let the Sandbox power off and release its folders
     try { if (handle && handle.stop) await handle.stop(); } catch (_) { /* gone */ }
-    return { timedOut, notStarted, cancelled, seconds: Math.round((Date.now() - t0) / 1000) };
+    let vmGone = true; { let waited = 0; const step = Math.max(pollMs, 500); while (vmAlive()) { if (waited >= vmExitMs) { vmGone = false; break; } await sleep(step); waited += step; } }
+    return { timedOut, notStarted, cancelled, vmGone, seconds: Math.round((Date.now() - t0) / 1000) };
   }
 
   async function run(req) {
@@ -314,6 +338,7 @@ function createSandboxBuilder(opts) {
     // run it and wait for the finish marker
     const w = await launchAndWait(wsbFile, output, r);
     if (w.launchError) { const e = w.launchError; ledgerAppend(ledgerFile, { event: 'finished', runId, outcome: 'launch_failed', code: e && e.code || 'ERROR' }); return done('failed', 'dependencyResolution', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started: ' + String(e && e.message || e).slice(0, 120)); }
+    if (!w.vmGone) { ledgerAppend(ledgerFile, { event: 'finished', runId, outcome: 'vm_still_running', networking: offline ? 'off' : 'on' }); return done('failed', 'dependencyResolution', 'SANDBOX_STILL_RUNNING', 'a Windows Sandbox was still running after the build finished, so nothing it wrote was read or used: close it and run again'); }
     const { timedOut, notStarted, cancelled, seconds } = w;
 
     // collect, as untrusted data
@@ -348,7 +373,7 @@ function createSandboxBuilder(opts) {
       if (!e || e.exit !== 0) { s.status = 'failed'; s.code = e && e.timedOut ? 'TIMED_OUT' : 'UNIT_TESTS_FAILED'; s.tests = tc.tests; s.failures = tc.failures + tc.errors; done('failed', 'unitTests', s.code); return finish('stage_failed'); }
       if (tc.tests === 0) { s.status = 'failed'; s.code = 'NO_TESTS_RAN'; done('failed', 'unitTests', 'NO_TESTS_RAN'); return finish('stage_failed'); } s.status = 'passed'; s.tests = tc.tests; s.failures = 0; }
     { const s = st('apkInspection'); const apk = path.join(output, 'app-debug.apk'); let info = null;
-      try { const stt = fs.lstatSync(apk); if (!stt.isFile() || stt.size < 1024 || stt.size > OUT_LIMITS.apk) info = { ok: false, code: 'APK_SIZE_IMPLAUSIBLE' }; else { const buf = fs.readFileSync(apk); const z = listZip(buf); if (!z.ok) info = { ok: false, code: 'APK_NOT_A_VALID_ZIP' }; else { const miss = ['AndroidManifest.xml', 'classes.dex'].filter((n) => z.names.indexOf(n) < 0); info = { ok: miss.length === 0, code: miss.length ? 'APK_INCOMPLETE' : null, bytes: stt.size, sha256: sha256(buf), buf }; } } } catch (_) { info = { ok: false, code: 'APK_MISSING' }; }
+      try { const buf0 = safeReadFile(apk, OUT_LIMITS.apk, o.readHooks); if (!buf0) info = { ok: false, code: 'APK_MISSING' }; else if (buf0.length < 1024) info = { ok: false, code: 'APK_SIZE_IMPLAUSIBLE' }; else { const buf = buf0; const stt = { size: buf.length }; const z = listZip(buf); if (!z.ok) info = { ok: false, code: 'APK_NOT_A_VALID_ZIP' }; else { const miss = ['AndroidManifest.xml', 'classes.dex'].filter((n) => z.names.indexOf(n) < 0); info = { ok: miss.length === 0, code: miss.length ? 'APK_INCOMPLETE' : null, bytes: stt.size, sha256: sha256(buf), buf }; } } } catch (_) { info = { ok: false, code: 'APK_MISSING' }; }
       if (!info.ok) { s.status = 'failed'; s.code = info.code; done('failed', 'apkInspection', info.code); return finish('stage_failed'); }
       const sig = signing.apkSigningInfo(info.buf); out.report.signing = sig.ok ? { certSha256: sig.certSha256 || null, signingBlockSha256: sig.block.sha256, contentDigest: sig.contentDigest || null, schemes: sig.schemes, fixtureId: repro ? fixture.id : null, matchesFixture: repro ? sig.certSha256 === fixture.certSha256 : null } : { ok: false, reason: sig.reason };
       if (repro && !(sig.ok && sig.certSha256 === fixture.certSha256)) { s.status = 'failed'; s.code = 'SIGNING_FIXTURE_MISMATCH'; done('failed', 'apkInspection', 'SIGNING_FIXTURE_MISMATCH', 'the APK was not signed with the reproducibility test key; the result is not used'); return finish('stage_failed', { signingCertSha256: sig.ok ? sig.certSha256 || null : null }); }
@@ -386,6 +411,7 @@ function createSandboxBuilder(opts) {
     if (typeof r.onPhase === 'function') { try { r.onPhase('sandbox-started'); } catch (_) { /* a listener must not break the run */ } }
     const w = await launchAndWait(wsbFile, output, r);
     if (w.launchError) { ledgerAppend(ledgerFile, { event: 'cache_prepare_finished', runId, outcome: 'launch_failed', code: w.launchError && w.launchError.code || 'ERROR' }); st('templateBuild').status = 'failed'; return done('failed', 'templateBuild', 'SANDBOX_LAUNCH_FAILED', 'Windows Sandbox could not be started'); }
+    if (!w.vmGone) { ledgerAppend(ledgerFile, { event: 'cache_prepare_finished', runId, outcome: 'vm_still_running' }); st('templateBuild').status = 'failed'; return done('failed', 'templateBuild', 'SANDBOX_STILL_RUNNING', 'a Windows Sandbox was still running after the preparation finished, so nothing it wrote was read or kept: close it and run again'); }
     const status = readJson(path.join(output, 'status.json'), OUT_LIMITS.json); const controlsRaw = readJson(path.join(output, 'controls.json'), OUT_LIMITS.json);
     const controls = evaluateControls(controlsRaw, targets, false); out.report.controls = controls;
     const hyg = cleanOutput(output, new Set(Array.from(OUT_ALLOWED).concat(['modules-2']))); out.report.junkBytes = hyg.junkBytes; out.report.unexpectedOutputs = hyg.removed.map((x) => x.name).slice(0, 20);
@@ -412,4 +438,4 @@ function createSandboxBuilder(opts) {
   return { run, prepareCache, cacheSummary: () => cache.summary(lab), ledgerFile, internal: { snapshot } };
 }
 
-module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, TOOLCHAIN_PARTS, toolchainMaps, auditToolchainMaps, auditWsb, parseWsbMappings, hostDirsOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
+module.exports = { ensureCanary, pruneJobs, fingerprint, treeShaOf, cleanOutput, LABEL, LABEL_OFFLINE, LABEL_PREPARE, MAPPING, mappingOf, safeReadFile, sandboxProcessNames, TOOLCHAIN_PARTS, toolchainMaps, auditToolchainMaps, auditWsb, parseWsbMappings, hostDirsOf, createSandboxBuilder, ledgerAppend, ledgerVerify, snapshot, wsbXml, evaluateControls, testCountsFromDir };
