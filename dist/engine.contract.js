@@ -557,6 +557,74 @@
       function () { return _derivePrompt(prompt, opts, null); });
   }
 
+  /* ---- A16 (generator trial defect): an Android request is typed, stored and judged as an ANDROID app --------------------------------------------------------------------
+     The generic derivation above is built for web apps (frontend framework, REST API, Postgres, REST-CRUD requirements). For target 'android' the trial showed it call a request for a
+     native expense tracker "buildable, nothing unsupported" and attach web assumptions, a Postgres store, REST requirements and an invented entity ("native"), while Engine.Mobile
+     builds one generic in-memory list. This step corrects that: the product is an Android application, storage is device-local, web-only requirements are removed, junk entity words are
+     dropped, and EVERY requested capability the Android generator cannot build today is recorded as `unsupported` with its reason. ANDROID_GENERATOR_CAPS is the single place that says what
+     the generator really builds: a capability is only marked supported when the generator's source contains it; update it together with Engine.Mobile (never ahead of it). */
+  var ANDROID_GENERATOR_CAPS = {
+    // what Engine.Mobile.androidFiles emits today: one screen, an in-memory list of text items with an add button, two JVM unit tests of the trim rule
+    'item-list': true, 'unit-tests': true
+  };
+  var ANDROID_FEATURES = [
+    ['dashboard', 'a dashboard / overview screen', /\b(dashboard|overview|home screen|summary screen)\b/i],
+    ['amounts-and-dates', 'amounts, dates and typed records (income / expense)', /\b(income|expense|expenses|transaction|transactions|deposit|payment|amount|balance|budget)\b/i],
+    ['categories', 'categories', /\b(categor(y|ies)|tags?|labels?)\b/i],
+    ['edit-delete', 'editing and deleting records', /\b(edit|editing|delet(e|ing|ion)|remov(e|ing)|update|modify)\b/i],
+    ['persistent-storage', 'persistent local storage', /\b(persist(ent|ence)?|local storage|database|sqlite|offline|saved? (locally|on the device)|stored? (locally|on the device))\b/i],
+    ['summaries', 'summaries / reports (for example monthly)', /\b(summar(y|ies)|monthly|weekly|yearly|report|reports|statistics|totals?|insights?)\b/i],
+    ['search', 'search', /\bsearch(ing)?\b/i],
+    ['filtering', 'filtering', /\b(filter|filters|filtering|sort|sorting)\b/i],
+    ['theme-dark-light', 'a dark / light theme', /\b(dark|light)\b.{0,12}\b(theme|mode)\b|\bdark\b.{0,6}\blight\b|\btheming?\b/i],
+    ['navigation', 'several screens with navigation', /\b(navigation|navigate|multiple screens|several screens|tabs?|bottom (bar|nav(igation)?)|drawer)\b/i],
+    ['authentication', 'sign-in / authentication', /\b(log ?in|sign ?in|sign ?up|authenticat(e|ion)|passwords?|pin code|biometric|fingerprint|accounts?)\b/i],
+    ['backend-api', 'a backend / network API or sync', /\b(api|rest|backend|server|cloud|sync(hroni[sz]ation)?|online|web ?service)\b/i],
+    ['notifications', 'notifications / reminders', /\b(notifications?|reminders?|alarms?|push)\b/i],
+    ['charts', 'charts / graphs', /\b(charts?|graphs?|plots?|visuali[sz]ations?)\b/i],
+    ['export-import', 'export / import (CSV, PDF, backup)', /\b(export|import|csv|pdf|backup|share)\b/i],
+    ['media-device', 'camera, photos, maps or location', /\b(camera|photo|photos|scan(ner)?|barcode|maps?|location|gps)\b/i]
+  ];
+  var ANDROID_ENTITY_STOP = ['native', 'android', 'mobile', 'app', 'application', 'modern', 'dark', 'light', 'theme', 'personal', 'local', 'storage', 'financial', 'monthly', 'search', 'filtering', 'dashboard', 'tracker', 'registration', 'summary', 'summaries', 'income'];
+  var ANDROID_WEB_ONLY_REQ = /REST API|REST API surface|database schema with migrations|GraphQL|CORS|Dockerfile|Docker|Compose|HTTP|endpoint/i;
+  function applyAndroidTruth(contract, prompt) {
+    if (!contract || contract.target !== 'android') return contract;
+    var requested = ANDROID_FEATURES.filter(function (f) { return f[2].test(prompt); });
+    var unsup = [], supported = [];
+    requested.forEach(function (f) { (ANDROID_GENERATOR_CAPS[f[0]] ? supported : unsup).push(f); });
+    contract.product = Object.assign({}, contract.product, { type: 'android_application', platform: 'android' });
+    contract.storage = { choice: 'device-local', reason: 'Android app: data stays on the device (framework SQLite when the generator supports persistence); the web-app database default (Postgres) does not apply' };
+    contract.supportedStack = { platform: 'android', language: 'kotlin', ui: 'android-views-xml', database: 'device-local', backend: 'none', api: null, build: 'gradle (offline, Windows Sandbox)', output: 'debug APK',
+      requestedBackend: requested.some(function (f) { return f[0] === 'backend-api'; }), requestedAuth: requested.some(function (f) { return f[0] === 'authentication'; }) };
+    contract.assumptions = [
+      { id: 'ASM-AND-001', about: 'platform', decision: 'native Android (Kotlin, View-based XML layouts), built as a debug APK offline in the Windows Sandbox', default: 'android', rationale: 'the request names a native Android app' },
+      { id: 'ASM-AND-002', about: 'dependencies', decision: 'only the libraries in the offline cache (androidx core-ktx, appcompat, material, constraintlayout); no Room, Compose or networking libraries', default: 'offline-cache', rationale: 'the builder compiles offline' }
+    ];
+    // web-only requirements do not apply to an Android app
+    var dropped = [];
+    contract.requirements = (contract.requirements || []).filter(function (r) { var tx = String(r.statement || r.text || r.title || ''); if (ANDROID_WEB_ONLY_REQ.test(tx)) { dropped.push(r.id); return false; } return true; });
+    // junk entity words (the generic parser took "native" from "native Android")
+    var before = (contract.entities || []).length;
+    contract.entities = (contract.entities || []).filter(function (e) { return ANDROID_ENTITY_STOP.indexOf(String(e && e.name || '').toLowerCase()) < 0; });
+    // one requirement per requested capability, with the honest status
+    var base = contract.requirements.length;
+    requested.forEach(function (f, i) {
+      var ok = !!ANDROID_GENERATOR_CAPS[f[0]];
+      // same shape as every other requirement; implementationFiles stays EMPTY until the generator really emits source for the capability (never marked implemented without that evidence)
+      contract.requirements.push({ id: 'REQ-AND-' + String(base + i + 1).padStart(3, '0'), statement: 'The Android app provides ' + f[1] + '.', category: 'functional', priority: 'mandatory', acceptanceCriteria: [], dependsOn: [], implementationFiles: [], traceIds: [], status: ok ? 'planned' : 'unsupported', source: 'android-rules', capability: f[0], generatorSupport: ok ? 'supported' : 'unsupported' });
+    });
+    contract.unsupported = (contract.unsupported || []).concat(unsup.map(function (f) { return { id: 'UNS-AND-' + f[0], request: f[1], reason: 'the Android generator does not build this yet; it is NOT silently replaced by a generic screen' }; }));
+    contract.scope = Object.assign({}, contract.scope, { excluded: (contract.scope && contract.scope.excluded || []).concat(unsup.map(function (f) { return 'UNS-AND-' + f[0]; })),
+      mandatory: (contract.scope && contract.scope.mandatory || []).filter(function (id) { return dropped.indexOf(id) < 0; }) });
+    contract.androidCoverage = { requestedCapabilities: requested.map(function (f) { return f[0]; }), supportedByGenerator: supported.map(function (f) { return f[0]; }), unsupportedByGenerator: unsup.map(function (f) { return f[0]; }),
+      droppedWebRequirements: dropped, droppedEntityWords: before - contract.entities.length,
+      completeness: requested.length === 0 ? 'no-capabilities-detected' : (unsup.length === 0 ? 'complete' : (supported.length ? 'partial' : 'generic-skeleton-only')) };
+    contract.totals = Object.assign({}, contract.totals, { requirements: contract.requirements.length, unsupported: contract.unsupported.length });
+    // the generator builds the supported part and REPORTS the rest (verdict stays "buildable" as the engine defines it for partial scope); the card and the ledger must show the list
+    contract.verdictNote = unsup.length ? 'buildable as a skeleton only: ' + unsup.length + ' requested capabilities are not built (see unsupported[])' : null;
+    return contract;
+  }
+
   function _derivePrompt(prompt, opts, intent) {
     _cid = {};
     _rid = 0;
@@ -903,6 +971,7 @@
       contract.mode = 'from-prompt';
       if (!unsafe.length) contract.verdict = 'buildable';
     }
+    applyAndroidTruth(contract, prompt);
 
     var finish = function (llmReqs) {
       if (llmReqs && llmReqs.length) {
