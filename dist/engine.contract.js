@@ -257,6 +257,8 @@
     ['ml-training', /\b(train (a|an|the|our|my)? ?(new )?(ml |ai |deep learning )?model|model training|fine-?tun(e|ing) (a|an|the|our)? ?(model|llm|network)|from-scratch training|pre-?train(ing)? (a|an)? ?(model|llm)|train a (neural net|transformer|classifier|lstm|cnn|rnn)|\blora\b|\bqlora\b|\bsft\b|\bdpo\b|\bgrpo\b|reinforcement learning from|rlhf)\b/i]
   ];
   function detectTarget(prompt) {
+    // A16: the platform classifier honours negations ("not for iOS", "not a web app") and conflicts; when it is decisive that the request is native Android that wins over the first-match order below
+    var AS = Engine.AndroidSpec; if (AS && AS.classifyPlatform) { var pc = AS.classifyPlatform(prompt); if (pc.platform === 'android') return 'android'; }
     for (var i = 0; i < TARGET_RE.length; i++) if (TARGET_RE[i][1].test(prompt)) return TARGET_RE[i][0];
     return 'web';
   }
@@ -623,6 +625,9 @@
       completeness: requested.length === 0 ? 'no-capabilities-detected' : (unsup.length === 0 ? 'complete' : (supported.length ? 'partial' : 'generic-skeleton-only')) };
     contract.totals = Object.assign({}, contract.totals, { requirements: contract.requirements.length, unsupported: contract.unsupported.length });
     // the generator builds the supported part and REPORTS the rest (verdict stays "buildable" as the engine defines it for partial scope); the card and the ledger must show the list
+    // A16 milestone 2: the typed spec for the request, built by the rule-based builder (statuses from the catalogue, nothing copied from the prompt but a sanitised app name)
+    if (A && A.buildSpec) { var bs = A.buildSpec(prompt); if (bs.spec) { contract.androidSpec = bs.spec; contract.androidSpecValid = bs.ok === true; } contract.androidSpecReport = bs.report;
+      if (bs.report && bs.report.questions && bs.report.questions.length) { contract.blockingQuestions = (contract.blockingQuestions || []).concat(bs.report.questions.map(function (q) { return { id: q.id, question: q.question }; })); contract.totals = Object.assign({}, contract.totals, { blockingQuestions: contract.blockingQuestions.length }); } }
     contract.verdictNote = unsup.length ? 'buildable as a skeleton only: ' + unsup.length + ' requested capabilities are not built (see unsupported[])' : null;
     return contract;
   }
