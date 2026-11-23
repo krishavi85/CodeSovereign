@@ -205,6 +205,11 @@ contextBridge.exposeInMainWorld('desktop', {
     adopt: () => invoke('androidtoolchain:adopt', {})
   },
 
+  androidSpec: {
+    review: (spec) => invoke('androidspec:review', { spec }),
+    status: () => invoke('androidspec:status', {})
+  },
+
   androidBuild: {
     status: () => invoke('androidbuild:status', {}),
     start: (emulator, sandbox, offline) => invoke('androidbuild:start', Object.assign({}, emulator === true ? { emulator: true } : {}, sandbox === true ? { sandbox: true } : {}, offline === true ? { offline: true } : {})),

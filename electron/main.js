@@ -666,6 +666,13 @@ function registerIpc() {
   });
   require('./lib/android-build/session').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidBuild);
   app.on('before-quit', () => { try { androidBuild.cancel(); } catch (_) { /* nothing running */ } });
+  /* ---- Android spec approval (A16 milestone 3): the page submits a spec (one object); this process re-validates it, builds the dialog text itself (what is NOT built first), and a native
+     dialog approves the PLAN only. The approval is bound to the exact spec (SHA-256). Approving generates, builds and runs nothing. ---- */
+  const androidSpec = require('./lib/android-build/spec-approval').createSpecApproval({
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'androidbuild', null, detail); } catch (_) { /* best effort */ } }
+  });
+  require('./lib/android-build/spec-approval').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidSpec);
   /* ---- the native agent and the shared compute lease (DB-5.6): every model request of the native agent passes through the two handlers below; one that INFERS on a
      local model runtime takes the same exclusive lease as Dual-Brain generations and training jobs while it runs (exclusivity only: no memory admission, nothing
      is unloaded). Active only while Dual-Brain or Model Studio is on; no new IPC. ---- */
