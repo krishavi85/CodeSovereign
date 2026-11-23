@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ExpenseTracker</string>
+    <string name="title_dashboard">Dashboard</string>
+    <string name="title_add_transaction">Add Transaction</string>
+    <string name="title_edit_transaction">Edit Transaction</string>
+    <string name="title_delete_confirmation">Delete Transaction?</string>
+    <string name="delete_message">This action cannot be undone.</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_add_income">Add Income</string>
+    <string name="btn_add_expense">Add Expense</string>
+    <string name="search_hint">Search transactions...</string>
+    <string name="filter_all">All</string>
+    <string name="filter_income">Income</string>
+    <string name="filter_expense">Expense</string>
+    <string name="category_food">Food</string>
+    <string name="category_transport">Transport</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_bills">Bills</string>
+    <string name="category_salary">Salary</string>
+    <string name="category_other">Other</string>
+    <string name="amount_hint">Amount</string>
+    <string name="date_hint">Date</string>
+    <string name="no_transactions">No transactions found.</string>
+</resources>
+

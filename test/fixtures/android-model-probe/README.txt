@@ -1,0 +1,1 @@
+Output of one bounded run of qwen3.5:9b (localhost, streaming probe, 3,500-token cap, truncated mid-file) for the A16 generator trial. It is a DEFECTIVE project kept as a test fixture for the verifier: root Gradle file applies the app plugin, no Kotlin plugin, gradlePluginPortal(), manifest names a missing MainActivity. It is not meant to build.
