@@ -188,11 +188,12 @@ The report must list what is unsupported (section 3) and anything not verified.
 
 ## 8. Not yet verified
 
-- Installing from a pinned release archive inside Kaggle's image.
+Updated after the live run of 2026-11-27 (see `docs/hosted-gpu/HOSTED_GPU_REPORT.md`): installing the pinned archive inside Kaggle's image worked.
+
 - Largest script Kaggle accepts.
-- Status names other than `QUEUED` and `COMPLETE` as printed by CLI 2.2.5.
+- Failure status names as printed by CLI 2.2.5.
 - Whether output survives a run stopped by `-t`.
-- How quota is charged (it rose more than the benchmark's 5 minutes explains).
+- How quota is charged in general (the live job cost about its run time; the benchmark cost more than expected).
 - Whether `gpt-oss:20b` fits on one T4.
 - Kaggle's current terms for this use; the user should read them.
 

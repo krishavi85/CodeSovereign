@@ -2,7 +2,7 @@
 
 Date: 2026-11-27. Branch `feat/hosted-gpu`, from `feat/android-a15` at `7ef0fb9`. Not merged, not pushed. Release stays BLOCKED.
 
-**Live acceptance: NOT RUN.** No job has been uploaded to Kaggle from the application. The notebook runner has never run on Kaggle.
+**Live acceptance: PASSED on 2026-11-27** (one Kaggle job and one run on this PC, both completed). This covers the success path only; see "Live acceptance result". Passing it does not check that the answers are correct.
 
 ## What was built
 
@@ -26,11 +26,11 @@ Code: `electron/lib/hosted-gpu/`, `dist/hostedgpu/`, `dist/app.hostedgpu.js`. Ch
 | `npm run acceptance` | 39/39 |
 | Skipped | the refusal of a file link as a results file (this account cannot create links) |
 
-All Hosted GPU tests use test doubles for the Kaggle CLI, the model server and the dialog. **They are not evidence that a GPU job works.**
+All Hosted GPU tests use test doubles for the Kaggle CLI, the model server and the dialog. **They are not evidence that a GPU job works;** the live run below is the only such evidence.
 
 Checked in the real application: the panel renders with the switch off and on, nothing is created while off at start-up, and **Check connection** read the real CLI (2.2.5, signed in, quota). That is a read-only call; nothing was uploaded.
 
-The native upload and delete dialogs, the file pickers, a real local run and CI on this branch have **not** been exercised.
+The native upload dialog, the prompts file picker and a real local run were exercised in the live run. The delete dialog, the export and program pickers and CI on this branch have **not** been.
 
 ## Review
 
@@ -47,11 +47,15 @@ Left open:
 - if setup uses the whole time budget, the job is labelled partial with no answers;
 - if the CLI program cannot be started at all, the job is shown as unclear instead of not sent.
 
+Found in the live run's records, not fixed:
+- a job state change without an error is written to the audit log as `"error":undefined`, which is not valid JSON, so the details of those entries cannot be read back (the hash chain still verifies);
+- the automatic download and check of results are recorded with the actor `user`.
+
 ## Models
 
 | Model | Digest | State |
 |---|---|---|
-| `qwen3.5:9b` | `56671c2ab938` | enabled; benchmarked on a Kaggle T4 by a throwaway script, not yet by this code |
+| `qwen3.5:9b` | `56671c2ab938` | enabled; ran on a Kaggle T4 and on this PC through this code |
 | `qwen2.5-coder:7b` | `dae161e27b0e` | disabled: no live run, licence not recorded |
 | `gpt-oss:20b` | `f38aa0c53da5` | disabled: no live run, may not fit on one T4, licence not recorded |
 
@@ -67,12 +71,35 @@ Dual-Brain, SovereignMind and SovereignClaw connections; automatic choice betwee
 
 ## Not verified
 
-- Installing the pinned Ollama archive (`v0.40.18`, `ollama-linux-amd64.tar.zst`, checksum from the release's `sha256sum.txt`) inside Kaggle's image, including `zstd`, the archive layout, disk space and root access.
-- That Kaggle runs the uploaded script as expected and accepts its largest size.
-- Status names other than `QUEUED` and `COMPLETE` as printed by CLI 2.2.5.
+- That Kaggle accepts the largest allowed upload.
+- Failure status names (`ERROR`, `CANCEL_ACKNOWLEDGED`) as printed by CLI 2.2.5.
 - Whether output survives a run stopped by the time cap.
-- How quota is charged.
+- How quota is charged in general (one observation below).
+- Failure paths, restart recovery, deleting the notebook and exporting, against the real service.
 - Kaggle's current terms for this use.
+
+## Live acceptance result
+
+Run by the user in the app on 2026-11-27 (times UTC). Same 10 prompts (`live-acceptance-prompts.json`), `qwen3.5:9b` digest `56671c2ab938`, Ollama 0.40.18, 1024 output tokens, 30 minute cap. Figures are from the app's job database, results files and logs.
+
+| | Kaggle | This PC |
+|---|---|---|
+| Job | `gjob_27eb81fac000b6fd` | `gjob_d8608725c1ce7661` |
+| State | COMPLETED, 10/10, none cut off | COMPLETED, 10/10, none cut off |
+| Submitted or started | 06:39:35 | 07:27:48 |
+| Finished | 06:48:15 | 07:42:01 |
+| Total time | 8 min 40 s | 14 min 14 s |
+| Time generating answers | 215 s | 839 s |
+| Output tokens | 5455 | 5244 |
+| Output tokens per second | 25.4 | 6.2 |
+| GPU reported | 2 x Tesla T4 (15360 MiB each); only the first showed memory in use | none reported |
+
+- Kaggle setup: install 74 s, server 12 s, model download 44 s, load 144 s. The first answer arrived 297 s into the script. The app saw the job running 36 s after submission.
+- Quota: 26.85 h left before (read 06:39), 26.71 h after (read 07:45), about 8 minutes, close to the script's run time. Other use of the account in between was not ruled out.
+- Approval: one native dialog, box ticked, 18 s, used once. The audit chain verifies (17 entries).
+- The notebook metadata says private. The notebook `codesovereign-job-27eb81fa` had not been deleted when this was written.
+- Failures: none.
+- Speed: this batch finished 1.6 times faster on Kaggle in total, and generation was about 4 times faster. By these timings Kaggle only pays off above roughly 5 such prompts, more with a longer queue.
 
 ## Live acceptance procedure
 
