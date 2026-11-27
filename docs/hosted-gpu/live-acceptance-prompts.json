@@ -1,0 +1,12 @@
+[
+  "Write a JavaScript function that merges overlapping [start, end] intervals. Include three example calls.",
+  "Explain the bug and fix it: for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 10);",
+  "Write a Python class implementing an LRU cache with get and put in O(1).",
+  "Write a SQL query that returns the second highest salary from a table named employees.",
+  "Explain the difference between a process and a thread in three sentences.",
+  "Write a regular expression that matches a date in YYYY-MM-DD form and explain each part.",
+  "Write a Bash loop that renames every .txt file in the current folder to .md.",
+  "What does HTTP status code 429 mean, and how should a client react to it?",
+  "Write a TypeScript type for a result that is either a success with data or a failure with an error message.",
+  "List three causes of a memory leak in a long-running web server."
+]
