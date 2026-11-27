@@ -10,6 +10,7 @@ const { createApprovals } = require('../modelstudio/approvals');
 const { createArtifactStore } = require('../modelstudio/artifact-store');
 const { redact } = require('../builder-bridge');
 const { parsePrompts, buildPayload, buildPackage } = require('./package');
+const { readResults } = require('./results');
 const C = require('./constants');
 
 const RUNNER = path.join(__dirname, 'runner.py');
@@ -27,6 +28,8 @@ function createHostedGpu(deps) {
   const account = { signIn: 'unknown', cliVersion: null, owner: null, quota: null, readAt: null, problem: '' };
   let ctx = null;
   let submitting = false;
+  let ticking = false;
+  let timer = null;
 
   const enabled = () => flag.get() === true;
 
@@ -36,6 +39,7 @@ function createHostedGpu(deps) {
     const files = createArtifactStore(path.join(deps.dataDir, 'files'));
     const approvals = createApprovals({ db: store.db, audit: store.audit, confirm: deps.confirm, ttlMs: deps.approvalTtlMs });
     ctx = { store, files, approvals };
+    recover();
     return ctx;
   }
   const requireEnabled = () => { if (!enabled()) throw err('HOSTED_GPU_DISABLED', 'Hosted GPU is turned off'); return ensure(); };
@@ -68,6 +72,13 @@ function createHostedGpu(deps) {
     account.owner = (await kaggle(() => cli.account())).owner;
     try { account.quota = await kaggle(() => cli.quota()); account.readAt = new Date().toISOString(); account.signIn = 'ok'; }
     catch (e) { account.quota = null; account.readAt = null; if (e.code === 'SIGNED_OUT') throw e; account.signIn = 'ok'; throw err('QUOTA', 'the GPU quota could not be read'); }
+  }
+
+  // jobs that were in flight when the application last stopped: a submission is never repeated, only asked about
+  function recover() {
+    for (const job of ctx.store.list()) {
+      if (job.state === 'SUBMITTING') move(job.jobId, 'SUBMIT_UNKNOWN');
+    }
   }
 
   /* ---------- preparing ---------- */
@@ -146,6 +157,102 @@ function createHostedGpu(deps) {
     } finally { submitting = false; }
   }
 
+  /* ---------- watching a submitted job ---------- */
+  const refOf = (job) => job.owner + '/' + job.slug;
+  const delay = deps.retryDelayMs === undefined ? 2000 : deps.retryDelayMs;
+
+  // reading commands may be retried; a submission never is
+  async function read(fn) {
+    for (let attempt = 1; ; attempt++) {
+      try { const r = await kaggle(fn); account.signIn = 'ok'; return r; }
+      catch (e) {
+        if (e.code !== 'CLI_FAILED' || attempt >= 3) throw e;
+        await new Promise((resolve) => setTimeout(resolve, delay * attempt));
+      }
+    }
+  }
+  const live = (c) => ctx === c && enabled();
+
+  async function keepLog(c, job) {
+    try { const text = await read(() => cli.logs(refOf(job))); if (live(c)) log(job.jobId, 'Kaggle log:\n' + text); }
+    catch (_) { /* the log is a convenience; its absence changes no result */ }
+  }
+
+  async function download(c, job) {
+    const dir = rel(job.jobId, 'download');
+    fs.rmSync(c.files.abs(dir), { recursive: true, force: true });
+    fs.mkdirSync(c.files.abs(dir), { recursive: true });
+    await read(() => cli.output(refOf(job), c.files.abs(dir)));
+    if (!live(c)) return;
+    audit('hostedgpu.job.download', job.jobId, {});
+    const checked = readResults(c.files.abs(dir), { jobId: job.jobId, inputSha256: job.inputSha256, digest: C.MODELS[job.model].digest, promptCount: job.promptCount });
+    await keepLog(c, job);
+    if (!live(c)) return;
+    if (checked.results) c.files.atomicWrite(rel(job.jobId, 'results.json'), JSON.stringify(checked.results));
+    audit('hostedgpu.job.validate', job.jobId, { ok: checked.ok, code: checked.code, partial: checked.partial });
+    fs.rmSync(c.files.abs(dir), { recursive: true, force: true });
+    if (checked.ok) move(job.jobId, 'COMPLETED');
+    else move(job.jobId, 'FAILED', { error: checked.code + (checked.results && checked.results.error ? ': ' + redact(checked.results.error) : ''), partial: checked.partial });
+  }
+
+  async function follow(c, job) {
+    if (job.state === 'DOWNLOADING') return download(c, job);
+    let r;
+    try { r = await read(() => cli.status(refOf(job))); }
+    catch (e) {
+      if (live(c) && job.state === 'SUBMIT_UNKNOWN' && e.code === 'CLI_FAILED') c.store.patch(job.jobId, { remoteStatus: 'not found' });
+      throw e;
+    }
+    if (!live(c)) return undefined;
+    const now = c.store.get(job.jobId);
+    if (!now || now.state !== job.state) return undefined;
+    c.store.patch(job.jobId, { remoteStatus: r.status || r.raw });
+    if (r.status === 'QUEUED' && job.state === 'SUBMIT_UNKNOWN') move(job.jobId, 'QUEUED');
+    else if (r.status === 'RUNNING' && job.state !== 'RUNNING') move(job.jobId, 'RUNNING');
+    else if (r.status === 'COMPLETE') return download(c, move(job.jobId, 'DOWNLOADING'));
+    else if (r.status === 'ERROR' || r.status === 'CANCEL_ACKNOWLEDGED') {
+      await keepLog(c, job);
+      if (live(c)) move(job.jobId, 'FAILED', { error: 'Kaggle reported ' + r.status });
+    }
+    return undefined;
+  }
+
+  async function tick() {
+    if (!enabled() || ticking) return;
+    ticking = true;
+    try {
+      const c = ensure();
+      const job = activeKaggle();
+      if (!job || job.state === 'SUBMITTING') return;
+      await follow(c, job);
+      account.problem = '';
+    } catch (e) { account.problem = redact(String(e && e.message)).slice(0, 200); }
+    finally { ticking = false; }
+  }
+  function startTimer() {
+    if (timer || !enabled()) return;
+    timer = setInterval(() => { tick().catch(() => {}); }, deps.pollMs || C.LIMITS.pollMs);
+    if (timer.unref) timer.unref();
+  }
+  function stopTimer() { if (timer) clearInterval(timer); timer = null; }
+
+  async function deleteRemote(jobId) {
+    requireEnabled();
+    const check = () => {
+      const job = need(jobId);
+      if (job.target !== 'kaggle' || !C.TERMINAL.includes(job.state) || !job.slug || job.remoteDeleted) throw err('ILLEGAL_STATE', 'only a finished Kaggle job that still has its notebook can be deleted');
+      return job;
+    };
+    const job = check();
+    const answer = await deps.confirm({ title: 'Delete the Kaggle notebook?', message: 'Delete this notebook from Kaggle? This cannot be undone.', detail: refOf(job) + '\nThe results already downloaded to this computer are kept.' });
+    if (!(answer === true || (answer && answer.granted === true))) return { jobId, deleted: false };
+    requireEnabled(); check();
+    await kaggle(() => cli.remove(refOf(job)));
+    ctx.store.patch(jobId, { remoteDeleted: true });
+    audit('hostedgpu.job.delete', jobId, {});
+    return { jobId, deleted: true };
+  }
+
   return {
     enabled,
     status() {
@@ -155,8 +262,10 @@ function createHostedGpu(deps) {
     },
     setEnabled(on) {
       flag.set(on === true);
+      if (on !== true) stopTimer();
       if (on === true) ensure().store.audit.append('user', 'hostedgpu.flag.set', 'flag', 'hostedGpu', { enabled: true });
       else if (ctx) ctx.store.audit.append('user', 'hostedgpu.flag.set', 'flag', 'hostedGpu', { enabled: false });
+      if (on === true) startTimer();
       return { enabled: enabled() };
     },
     async refreshAccount() {
@@ -198,6 +307,19 @@ function createHostedGpu(deps) {
       return { jobId: job.jobId };
     },
     async approveAndSubmit(jobId, decision) { return approveAndSubmit(jobId, decision); },
+    tick,
+    resolveUnknown(jobId) {
+      requireEnabled();
+      if (need(jobId).state !== 'SUBMIT_UNKNOWN') throw err('ILLEGAL_STATE', 'only a job whose submission is unclear can be marked failed');
+      return { jobId, state: move(jobId, 'FAILED', { error: 'marked failed by the user' }).state };
+    },
+    deleteRemote,
+    results(jobId) {
+      const c = requireEnabled();
+      const job = need(jobId);
+      const file = rel(jobId, 'results.json');
+      return { jobId, partial: job.partial, results: c.files.exists(file) ? JSON.parse(c.files.readText(file)) : null };
+    },
     discard(jobId) {
       requireEnabled();
       if (need(jobId).state !== 'PREPARED') throw err('ILLEGAL_STATE', 'only a job that has not started can be discarded');
@@ -215,7 +337,9 @@ function createHostedGpu(deps) {
     // main-process-only helpers (not reachable over IPC)
     internal: {
       store: () => ensure().store,
-      close() { if (ctx) { ctx.store.close(); ctx = null; } }
+      start() { if (enabled()) { ensure(); startTimer(); } },
+      stop: stopTimer,
+      close() { stopTimer(); if (ctx) { ctx.store.close(); ctx = null; } }
     }
   };
 }
