@@ -47,9 +47,11 @@ Left open:
 - if setup uses the whole time budget, the job is labelled partial with no answers;
 - if the CLI program cannot be started at all, the job is shown as unclear instead of not sent.
 
-Found in the live run's records, not fixed:
-- a job state change without an error is written to the audit log as `"error":undefined`, which is not valid JSON, so the details of those entries cannot be read back (the hash chain still verifies);
-- the automatic download and check of results are recorded with the actor `user`.
+Found in the live run's records, fixed afterwards, each reproduced by a failing test first:
+- audit entries with a missing value (such as a state change without an error) were saved as invalid JSON, so their details could not be read back. The fix is in the shared `modelstudio/audit.js`, so it also covers Model Studio;
+- the automatic download and check of results were recorded with the actor `user`; they are now `system`.
+
+Entries written before the fix stay as they are (the audit log is append-only), including those of the live run.
 
 ## Models
 

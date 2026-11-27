@@ -17,8 +17,9 @@ function canonical(v) {
 function scrub(v, redact, depth) {
   if (depth > 4) return '[deep]';
   if (typeof v === 'string') return redact(v.replace(/[A-Za-z]:\\Users\\[^\\\s"']+/g, '[user-path]')).slice(0, 300);
-  if (Array.isArray(v)) return v.slice(0, 20).map((x) => scrub(x, redact, depth + 1));
-  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).slice(0, 30)) o[k] = scrub(v[k], redact, depth + 1); return o; }
+  // a missing value has no JSON form: it is left out of an object and written as null in a list
+  if (Array.isArray(v)) return v.slice(0, 20).map((x) => (x === undefined ? null : scrub(x, redact, depth + 1)));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).slice(0, 30)) if (v[k] !== undefined) o[k] = scrub(v[k], redact, depth + 1); return o; }
   return v;
 }
 

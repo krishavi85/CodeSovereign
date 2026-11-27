@@ -196,12 +196,12 @@ function createHostedGpu(deps) {
       return;
     }
     if (!live(c)) return;
-    audit('hostedgpu.job.download', job.jobId, {});
+    ctx.store.audit.append('system', 'hostedgpu.job.download', 'job', job.jobId, {});
     const checked = readResults(c.files.abs(dir), { jobId: job.jobId, inputSha256: job.inputSha256, digest: C.MODELS[job.model].digest, promptCount: job.promptCount });
     await keepLog(c, job);
     if (!live(c)) return;
     if (checked.results) c.files.atomicWrite(rel(job.jobId, 'results.json'), JSON.stringify(checked.results));
-    audit('hostedgpu.job.validate', job.jobId, { ok: checked.ok, code: checked.code, partial: checked.partial });
+    ctx.store.audit.append('system', 'hostedgpu.job.validate', 'job', job.jobId, { ok: checked.ok, code: checked.code, partial: checked.partial });
     fs.rmSync(c.files.abs(dir), { recursive: true, force: true });
     if (ended) {
       const saved = checked.results ? checked.results.answers.length : 0;

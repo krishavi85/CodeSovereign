@@ -29,6 +29,13 @@ module.exports = async (t) => {
   t.match('hosted-gpu monitor: the Kaggle log is kept', a.job().log, /kaggle log/);
   const names = a.s.gpu.internal.store().audit.tail(100).map((e) => e.action);
   t.ok('hosted-gpu audit: download and validation', names.includes('hostedgpu.job.download') && names.includes('hostedgpu.job.validate'));
+  const store = a.s.gpu.internal.store();
+  const parses = (text) => { try { JSON.parse(text); return true; } catch (_) { return false; } };
+  const unreadable = () => store.db.all('SELECT action, detail_json FROM audit_events ORDER BY seq').filter((r) => !parses(r.detail_json)).map((r) => r.action + ' ' + r.detail_json);
+  t.deepEqual('hosted-gpu audit: every entry is readable JSON', unreadable(), []);
+  t.deepEqual('hosted-gpu audit: what the app did by itself is recorded as system', store.audit.tail(100).filter((e) => e.action === 'hostedgpu.job.download' || e.action === 'hostedgpu.job.validate').map((e) => e.actor), ['system', 'system']);
+  store.audit.append('system', 'test.undefined', 'job', a.id, { gone: undefined, list: [undefined, 1], kept: 'yes' });
+  t.deepEqual('hosted-gpu audit: missing values do not break an entry', [store.audit.tail(1)[0].detail, store.audit.verify().ok], [{ kept: 'yes', list: [null, 1] }, true]);
   const before = a.s.cli.calls.length; await a.s.gpu.tick();
   t.equal('hosted-gpu monitor: nothing active, nothing asked', a.s.cli.calls.length, before);
 
