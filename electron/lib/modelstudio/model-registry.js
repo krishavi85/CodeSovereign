@@ -90,4 +90,4 @@ function seedBaseModels(db) {
   }
 }
 
-module.exports = { open, migrate, seedBaseModels, SEED_BASE_MODELS, sha256 };
+module.exports = { open, migrate, wrap, seedBaseModels, SEED_BASE_MODELS, sha256 };
