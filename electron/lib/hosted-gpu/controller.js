@@ -129,7 +129,8 @@ function createHostedGpu(deps) {
       if (account.quota.remainingHours < job.minutes / 60) throw err('QUOTA', 'only ' + account.quota.remainingHours + ' GPU hours are left, less than the ' + job.minutes + ' minute time cap');
       const pkg = writePackage(job, owner);
       const prompts = promptsOf(job);
-      const params = { purpose: 'gpu_upload', jobId, owner, model: job.model, minutes: job.minutes, scriptSha256: pkg.scriptSha256, metadataSha256: pkg.metadataSha256, summaries: { gpu_upload: summary(job, owner, pkg.scriptSha256, Buffer.byteLength(pkg.script), prompts) } };
+      // `attempt` makes every try ask again: an approval granted for a try that was then stopped is never reused and never blocks the next
+      const params = { purpose: 'gpu_upload', jobId, attempt: crypto.randomBytes(8).toString('hex'), owner, model: job.model, minutes: job.minutes, scriptSha256: pkg.scriptSha256, metadataSha256: pkg.metadataSha256, summaries: { gpu_upload: summary(job, owner, pkg.scriptSha256, Buffer.byteLength(pkg.script), prompts) } };
       const asked = c.approvals.prepare(params, ['gpu_upload']);
       const answer = await c.approvals.decide(asked.paramsHash, 'granted');
       if (answer.decided !== 'granted') return { decided: answer.decided, state: 'PREPARED' };
@@ -185,7 +186,15 @@ function createHostedGpu(deps) {
     const dir = rel(job.jobId, 'download');
     fs.rmSync(c.files.abs(dir), { recursive: true, force: true });
     fs.mkdirSync(c.files.abs(dir), { recursive: true });
-    await read(() => cli.output(refOf(job), c.files.abs(dir)));
+    // a run Kaggle ended early may still have saved answers: they are fetched, and the job stays a failure whatever they hold
+    const ended = ['ERROR', 'CANCEL_ACKNOWLEDGED'].includes(job.remoteStatus) ? 'Kaggle reported ' + job.remoteStatus : null;
+    try { await read(() => cli.output(refOf(job), c.files.abs(dir))); }
+    catch (e) {
+      if (!ended || e.code === 'SIGNED_OUT') throw e;
+      await keepLog(c, job);
+      if (live(c)) move(job.jobId, 'FAILED', { error: ended + '; could not fetch any results' });
+      return;
+    }
     if (!live(c)) return;
     audit('hostedgpu.job.download', job.jobId, {});
     const checked = readResults(c.files.abs(dir), { jobId: job.jobId, inputSha256: job.inputSha256, digest: C.MODELS[job.model].digest, promptCount: job.promptCount });
@@ -194,7 +203,11 @@ function createHostedGpu(deps) {
     if (checked.results) c.files.atomicWrite(rel(job.jobId, 'results.json'), JSON.stringify(checked.results));
     audit('hostedgpu.job.validate', job.jobId, { ok: checked.ok, code: checked.code, partial: checked.partial });
     fs.rmSync(c.files.abs(dir), { recursive: true, force: true });
-    if (checked.ok) move(job.jobId, 'COMPLETED');
+    if (ended) {
+      const saved = checked.results ? checked.results.answers.length : 0;
+      const what = checked.code === 'MISSING_RESULTS' ? 'Kaggle kept no results' : saved ? saved + ' of ' + job.promptCount + ' answers were saved' : 'no results could be used (' + (checked.code || 'empty') + ')';
+      move(job.jobId, 'FAILED', { error: ended + '; ' + what, partial: saved > 0 && saved < job.promptCount });
+    } else if (checked.ok) move(job.jobId, 'COMPLETED');
     else move(job.jobId, 'FAILED', { error: checked.code + (checked.results && checked.results.error ? ': ' + redact(checked.results.error) : ''), partial: checked.partial });
   }
 
@@ -203,7 +216,8 @@ function createHostedGpu(deps) {
     let r;
     try { r = await read(() => cli.status(refOf(job))); }
     catch (e) {
-      if (live(c) && job.state === 'SUBMIT_UNKNOWN' && e.code === 'CLI_FAILED') c.store.patch(job.jobId, { remoteStatus: 'not found' });
+      // "not found" is shown only when Kaggle itself said so
+      if (live(c) && job.state === 'SUBMIT_UNKNOWN' && e.code === 'CLI_FAILED') c.store.patch(job.jobId, { remoteStatus: e.notFound ? 'not found' : 'could not ask Kaggle' });
       throw e;
     }
     if (!live(c)) return undefined;
@@ -213,10 +227,7 @@ function createHostedGpu(deps) {
     if (r.status === 'QUEUED' && job.state === 'SUBMIT_UNKNOWN') move(job.jobId, 'QUEUED');
     else if (r.status === 'RUNNING' && job.state !== 'RUNNING') move(job.jobId, 'RUNNING');
     else if (r.status === 'COMPLETE') return download(c, move(job.jobId, 'DOWNLOADING'));
-    else if (r.status === 'ERROR' || r.status === 'CANCEL_ACKNOWLEDGED') {
-      await keepLog(c, job);
-      if (live(c)) move(job.jobId, 'FAILED', { error: 'Kaggle reported ' + r.status });
-    }
+    else if (r.status === 'ERROR' || r.status === 'CANCEL_ACKNOWLEDGED') return download(c, move(job.jobId, 'DOWNLOADING'));
     return undefined;
   }
 

@@ -11,6 +11,9 @@ const REF = /^[A-Za-z0-9_-]{1,60}\/codesovereign-job-[0-9a-f]{8}$/;
 const ENV_ALLOW = ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOME'];
 const MAX_OUTPUT = 2 * 1024 * 1024;
 const err = (code, msg) => { const e = new Error(msg); e.code = code; return e; };
+// answers that definitely mean "nothing was accepted": the CLI's own push error line, its checks before sending, and HTTP 4xx
+const REFUSED = /Kernel push error:|Invalid folder|Metadata file not found|Source file not found|A valid [^\n]{1,80} must be specified|\b4\d\d Client Error/i;
+const NOT_FOUND = /Permission 'kernels\.get' was denied|\b404 Client Error/;
 
 function minimalEnv(source) {
   const env = { PYTHONIOENCODING: 'utf-8' };
@@ -69,7 +72,11 @@ function createKaggleCli(deps) {
   }
   async function read(args, timeoutMs) {
     const r = await invoke(args, timeoutMs || 60000);
-    if (r.code !== 0 || r.timedOut) throw err('CLI_FAILED', r.timedOut ? 'Kaggle did not answer in time' : 'the Kaggle command failed: ' + r.out.slice(-200));
+    if (r.code !== 0 || r.timedOut) {
+      const e = err('CLI_FAILED', r.timedOut ? 'Kaggle did not answer in time' : 'the Kaggle command failed: ' + r.out.slice(-200));
+      e.notFound = !r.timedOut && NOT_FOUND.test(r.out);
+      throw e;
+    }
     return r;
   }
   const checkRef = (ref) => { if (!REF.test(String(ref))) throw err('BAD_REF', 'not one of this application\'s jobs'); return ref; };
@@ -98,7 +105,8 @@ function createKaggleCli(deps) {
       const r = await invoke(['kernels', 'push', '-p', dir, '--accelerator', 'NvidiaTeslaT4', '-t', String(minutes * 60)], 180000);
       const message = r.out.slice(-300);
       if (!r.timedOut && /successfully pushed/i.test(r.out)) return { outcome: 'submitted', message };
-      if (!r.timedOut && /error|denied|failed|invalid/i.test(r.out)) return { outcome: 'rejected', message };
+      // a server error or a dropped connection can arrive after Kaggle accepted the push, so only a definite refusal counts as one
+      if (!r.timedOut && REFUSED.test(r.out)) return { outcome: 'rejected', message };
       return { outcome: 'unknown', message };
     },
     async status(ref) {
