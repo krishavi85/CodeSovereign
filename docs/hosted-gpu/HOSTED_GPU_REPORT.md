@@ -16,12 +16,12 @@ A feature that is off by default (Settings > Advanced > Hosted GPU):
 
 Code: `electron/lib/hosted-gpu/`, `dist/hostedgpu/`, `dist/app.hostedgpu.js`. Changes to existing code: dialog wording for `gpu_` approvals, one extra export in `model-registry.js`, wiring in `main.js`, `preload.js`, `index.html`. No new dependency and no change to the Model Studio database.
 
-## Test results (this PC, commit `ccf4e84`)
+## Test results (this PC, commit `ca8557d`)
 
 | Check | Result |
 |---|---|
-| Full suite | 8542 passed, 0 failed (baseline before the work: 8183, 0 failed) |
-| Of which Hosted GPU | 359 |
+| Full suite | 8545 passed, 0 failed (baseline before the work: 8183, 0 failed) |
+| Of which Hosted GPU | 362 |
 | `npm run smoke` | exit 0, no renderer errors |
 | `npm run acceptance` | 39/39 |
 | Skipped | the refusal of a file link as a results file (this account cannot create links) |
