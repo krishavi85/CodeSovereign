@@ -648,6 +648,40 @@ function registerIpc() {
   });
   require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);
   app.on('before-quit', () => { try { dualBrain.internal.abandon(); } catch (_) { /* nothing running */ } });
+  /* ---- Hosted GPU (experimental, OFF by default): batches of prompts on Kaggle's GPU, or on this PC. Nothing runs, is created or touches the network while
+     off. The only external program is the Kaggle CLI (fixed arguments, no shell); every upload needs its own native approval. No agent can reach it. ---- */
+  const hostedGpuCli = require('./lib/hosted-gpu/cli');
+  const hostedGpuOllama = require('./lib/dual-brain/ollama').createOllama();
+  const hostedGpu = require('./lib/hosted-gpu').create({
+    dataDir: path.join(app.getPath('userData'), 'hostedgpu'),
+    flag: { get: () => store.get('hostedGpuEnabled') === true, set: (on) => store.set('hostedGpuEnabled', on === true) },
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    cli: hostedGpuCli.createKaggleCli({ exePath: () => { const chosen = store.get('hostedGpuCli'); return chosen && require('fs').existsSync(chosen) ? chosen : hostedGpuCli.findKaggle(); } }),
+    setCliPath: (p) => store.set('hostedGpuCli', p),
+    pickFile: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a prompts file (a JSON list of texts)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }], buttonLabel: 'Use these prompts' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    pickExe: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose the Kaggle command line program', properties: ['openFile'], buttonLabel: 'Use this program' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    pickSavePath: async (name) => {
+      const r = await dialog.showSaveDialog(win, { title: 'Export results', defaultPath: name, filters: [{ name: 'JSON', extensions: ['json'] }] });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    openExternal: (url) => shell.openExternal(url),
+    ollama: hostedGpuOllama,
+    leaseWaitMs: 30000,
+    getLeases: (() => { let cache = null; return () => {
+      const b = modelStudio.internal.ensure();
+      if (!cache || cache.db !== b.db) cache = { db: b.db, leases: require('./lib/modelstudio/compute-lease').createLeases({ db: b.db, audit: b.audit, measureFreeMb: async () => Math.floor(require('os').freemem() / 1048576), foreignModels: async () => { try { return (await hostedGpuOllama.ps()).map((m) => m.name); } catch (_) { return []; } } }) };
+      return cache.leases;
+    }; })()
+  });
+  require('./lib/hosted-gpu').ipc.register((channel, fn) => ipcMain.handle(channel, fn), hostedGpu);
+  app.on('before-quit', () => { try { hostedGpu.internal.stop(); } catch (_) { /* nothing running */ } });
+  try { hostedGpu.internal.start(); } catch (e) { console.warn('[hosted-gpu] start failed: ' + (e && e.message)); }
   /* ---- Android toolchain provisioning (A2): downloads, installs, the SDK licence and removal each need their OWN native approval built from a pinned manifest (lib/android-provision).
      The folder is fixed under %LOCALAPPDATA%\CodeSovereign\toolchains\android (the CODESOVEREIGN_TOOLCHAIN_DIR override is NOT honoured here); nothing runs unless a person asks. ---- */
   const androidToolchain = require('./lib/android-provision').create({

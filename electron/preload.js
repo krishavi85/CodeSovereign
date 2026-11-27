@@ -168,6 +168,28 @@ contextBridge.exposeInMainWorld('desktop', {
     cancel: (name, sessionId) => invoke('sovereign:cancel', name, sessionId)
   },
 
+  /* Hosted GPU (experimental, off by default): batches of prompts on Kaggle or on this PC. Every upload is approved in a native dialog built by the
+     main process; the page never passes a path, a command or an approval. */
+  hostedGpu: {
+    status: () => invoke('hostedgpu:status', {}),
+    setEnabled: (enabled) => invoke('hostedgpu:setEnabled', { enabled: enabled === true }),
+    refreshAccount: () => invoke('hostedgpu:refreshAccount', {}),
+    pickCli: () => invoke('hostedgpu:pickCli', {}),
+    pickPrompts: () => invoke('hostedgpu:pickPrompts', {}),
+    prepare: (req) => invoke('hostedgpu:prepare', req),
+    approveAndSubmit: (req) => invoke('hostedgpu:approveAndSubmit', req),
+    runLocal: (req) => invoke('hostedgpu:runLocal', req),
+    cancelLocal: (req) => invoke('hostedgpu:cancelLocal', req),
+    discard: (req) => invoke('hostedgpu:discard', req),
+    resolveUnknown: (req) => invoke('hostedgpu:resolveUnknown', req),
+    deleteRemote: (req) => invoke('hostedgpu:deleteRemote', req),
+    jobs: () => invoke('hostedgpu:jobs', {}),
+    job: (req) => invoke('hostedgpu:job', req),
+    results: (req) => invoke('hostedgpu:results', req),
+    exportResults: (req) => invoke('hostedgpu:exportResults', req),
+    openOnKaggle: (req) => invoke('hostedgpu:openOnKaggle', req)
+  },
+
   /* Sovereign Model Studio (experimental, off by default). Plain requests only: the main process validates every request and response against a schema,
      the page never passes a path (folders are chosen in a native dialog and come back as an opaque id), and there is no method that starts a process. */
   dualBrain: {

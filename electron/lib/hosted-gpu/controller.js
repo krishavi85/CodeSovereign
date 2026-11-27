@@ -355,6 +355,37 @@ function createHostedGpu(deps) {
       return { jobId, state: move(jobId, 'FAILED', { error: 'marked failed by the user' }).state };
     },
     deleteRemote,
+    async pickCli() {
+      requireEnabled();
+      const file = await deps.pickExe();
+      if (!file) return { cancelled: true, chosen: false };
+      requireEnabled();
+      if (!/^kaggle(\.exe)?$/i.test(path.basename(file))) throw err('BAD_REQUEST', 'choose the program named kaggle');
+      deps.setCliPath(file);
+      account.cliVersion = null; account.signIn = 'unknown';
+      audit('hostedgpu.cli.chosen', null, {});
+      return { chosen: true };
+    },
+    async exportResults(jobId) {
+      const c = requireEnabled();
+      const job = need(jobId);
+      const file = rel(jobId, 'results.json');
+      if (!c.files.exists(file)) throw err('NO_RESULTS', 'this job has no results to export');
+      const body = { job, prompts: promptsOf(job), results: JSON.parse(c.files.readText(file)) };
+      const target = await deps.pickSavePath(jobId + '.json');
+      if (!target) return { saved: false };
+      requireEnabled();
+      fs.writeFileSync(target, JSON.stringify(body, null, 2));
+      audit('hostedgpu.job.export', jobId, {});
+      return { saved: true };
+    },
+    async openOnKaggle(jobId) {
+      requireEnabled();
+      const job = need(jobId);
+      if (job.target !== 'kaggle' || !/^[A-Za-z0-9_-]{1,60}$/.test(job.owner || '') || !/^codesovereign-job-[0-9a-f]{8}$/.test(job.slug || '') || job.remoteDeleted) throw err('ILLEGAL_STATE', 'this job has no Kaggle notebook to open');
+      await deps.openExternal('https://www.kaggle.com/code/' + job.owner + '/' + job.slug);
+      return { opened: true };
+    },
     results(jobId) {
       const c = requireEnabled();
       const job = need(jobId);
