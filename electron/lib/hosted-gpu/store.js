@@ -58,6 +58,8 @@ const toJob = (r) => {
 };
 const toDb = (k, v) => (BOOLS.includes(k) ? (v ? 1 : 0) : (v === undefined ? null : v));
 
+const newJobId = () => 'gjob_' + crypto.randomBytes(8).toString('hex');
+
 function openStore(file, opts) {
   const { DatabaseSync } = require('node:sqlite');
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -76,7 +78,9 @@ function openStore(file, opts) {
 
   function createJob(rec) {
     const now = db.now();
-    const job = Object.assign({}, rec, { jobId: 'gjob_' + crypto.randomBytes(8).toString('hex'), state: 'PREPARED', createdAt: now, updatedAt: now });
+    // the caller may choose the id first (the uploaded payload names it); the primary key keeps it unique
+    const jobId = /^gjob_[0-9a-f]{16}$/.test(rec.jobId || '') ? rec.jobId : newJobId();
+    const job = Object.assign({}, rec, { jobId, state: 'PREPARED', createdAt: now, updatedAt: now });
     const keys = Object.keys(COLUMNS);
     db.run('INSERT INTO jobs(' + keys.map((k) => COLUMNS[k]).join(', ') + ') VALUES (' + keys.map(() => '?').join(',') + ')', ...keys.map((k) => toDb(k, job[k])));
     return get(job.jobId);
@@ -114,4 +118,4 @@ function openStore(file, opts) {
   };
 }
 
-module.exports = { openStore, MIGRATIONS };
+module.exports = { openStore, newJobId, MIGRATIONS };
