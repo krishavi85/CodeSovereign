@@ -11,6 +11,7 @@ const { createArtifactStore } = require('../modelstudio/artifact-store');
 const { redact } = require('../builder-bridge');
 const { parsePrompts, buildPayload, buildPackage } = require('./package');
 const { readResults } = require('./results');
+const { runLocal } = require('./local-run');
 const C = require('./constants');
 
 const RUNNER = path.join(__dirname, 'runner.py');
@@ -30,6 +31,7 @@ function createHostedGpu(deps) {
   let submitting = false;
   let ticking = false;
   let timer = null;
+  let local = null;                          // the one run on this PC: { jobId, ac, done }
 
   const enabled = () => flag.get() === true;
 
@@ -78,6 +80,7 @@ function createHostedGpu(deps) {
   function recover() {
     for (const job of ctx.store.list()) {
       if (job.state === 'SUBMITTING') move(job.jobId, 'SUBMIT_UNKNOWN');
+      else if (job.target === 'local' && job.state === 'RUNNING') move(job.jobId, 'FAILED', { error: 'INTERRUPTED' });
     }
   }
 
@@ -253,6 +256,37 @@ function createHostedGpu(deps) {
     return { jobId, deleted: true };
   }
 
+  /* ---------- running on this PC ---------- */
+  function startLocal(jobId) {
+    const c = requireEnabled();
+    if (local) throw err('JOB_ACTIVE', 'a job is already running on this computer');
+    if (!deps.ollama || !deps.getLeases) throw err('RUNTIME_UNAVAILABLE', 'no local model server is configured');
+    let job = need(jobId);
+    if (job.state !== 'PREPARED') {
+      job = savePayload({ jobId: newJobId(), prompts: promptsOf(job), model: job.model, maxOutputTokens: job.maxOutputTokens, minutes: job.minutes, sourceName: job.sourceName });
+    }
+    const payload = JSON.parse(c.files.readVerified(rel(job.jobId, 'payload.json'), job.inputSha256).toString('utf8'));
+    const leases = deps.getLeases();
+    job = move(job.jobId, 'RUNNING', { target: 'local', testDouble: deps.ollama.isTestDouble === true, startedAt: c.store.db.now() });
+    audit('hostedgpu.job.run', job.jobId, { model: job.model, where: 'local' });
+    const ac = new AbortController();
+    const mine = { jobId: job.jobId, ac, done: null };
+    local = mine;
+    const finish = (results, error) => {
+      if (local === mine) local = null;
+      if (ctx !== c || c.store.get(mine.jobId).state !== 'RUNNING') return;      // closed meanwhile: recovery handles it
+      if (results) c.files.atomicWrite(rel(mine.jobId, 'results.json'), JSON.stringify(results));
+      if (ac.signal.aborted) move(mine.jobId, 'DISCARDED');
+      else if (error) { log(mine.jobId, error); move(mine.jobId, 'FAILED', { error, partial: !!(results && results.answers.length) }); }
+      else move(mine.jobId, 'COMPLETED');
+    };
+    mine.done = runLocal({ ollama: deps.ollama, leases, job, payload, signal: ac.signal, waitMs: deps.leaseWaitMs, onAnswer: (n) => { if (ctx === c) log(mine.jobId, 'answered ' + n + ' of ' + payload.prompts.length); } })
+      .then((results) => finish(results, null), (e) => finish(e.results && e.results.answers.length ? e.results : null, redact((e.code || 'ERROR') + ': ' + e.message).slice(0, 300)))
+      .catch(() => { if (local === mine) local = null; });
+    return { jobId: job.jobId };
+  }
+  const stopLocal = () => { if (local) local.ac.abort(); };
+
   return {
     enabled,
     status() {
@@ -262,7 +296,7 @@ function createHostedGpu(deps) {
     },
     setEnabled(on) {
       flag.set(on === true);
-      if (on !== true) stopTimer();
+      if (on !== true) { stopTimer(); stopLocal(); }
       if (on === true) ensure().store.audit.append('user', 'hostedgpu.flag.set', 'flag', 'hostedGpu', { enabled: true });
       else if (ctx) ctx.store.audit.append('user', 'hostedgpu.flag.set', 'flag', 'hostedGpu', { enabled: false });
       if (on === true) startTimer();
@@ -308,6 +342,13 @@ function createHostedGpu(deps) {
     },
     async approveAndSubmit(jobId, decision) { return approveAndSubmit(jobId, decision); },
     tick,
+    async runLocal(jobId) { return startLocal(jobId); },
+    cancelLocal(jobId) {
+      requireEnabled();
+      if (!local || local.jobId !== jobId) throw err('ILLEGAL_STATE', 'only a job running on this computer can be cancelled');
+      local.ac.abort();
+      return { jobId, cancelling: true };
+    },
     resolveUnknown(jobId) {
       requireEnabled();
       if (need(jobId).state !== 'SUBMIT_UNKNOWN') throw err('ILLEGAL_STATE', 'only a job whose submission is unclear can be marked failed');
@@ -338,8 +379,9 @@ function createHostedGpu(deps) {
     internal: {
       store: () => ensure().store,
       start() { if (enabled()) { ensure(); startTimer(); } },
-      stop: stopTimer,
-      close() { stopTimer(); if (ctx) { ctx.store.close(); ctx = null; } }
+      stop() { stopTimer(); stopLocal(); },
+      waitLocal: () => (local ? local.done : Promise.resolve()),
+      close() { stopTimer(); stopLocal(); local = null; if (ctx) { ctx.store.close(); ctx = null; } }
     }
   };
 }
