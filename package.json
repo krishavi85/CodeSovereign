@@ -59,6 +59,7 @@
       "agents/sovereignmind/**/*",
       "agents/sovereignclaw/**/*",
       "package.json",
+      "LICENSE",
       "!**/*.map",
       "!dist/_init_*.sql",
       "!agents/**/eval-data/**",

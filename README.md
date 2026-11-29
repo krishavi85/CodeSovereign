@@ -170,7 +170,7 @@ Generation goes to the model you connect in **Settings → AI & Models** (a loca
 
 ## Licence
 
-`package.json` declares MIT. There is no `LICENSE` file yet, so the licence terms are not shipped with the app.
+MIT, Copyright (c) 2026 Krishan Oedairadjsingh: see [`LICENSE`](LICENSE). Third-party components keep their own licences.
 
 ## Checks you can run
 

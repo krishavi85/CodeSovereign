@@ -3,8 +3,8 @@
 > **Update 2026-11-29 (not a new assessment).** The report below is as of 2026-10-27. Pull requests #13 and #14 are now merged;
 > #15, #16 and #17 are still open. Much newer work is not in `main`. The Phase C evidence folder it cites is not in this
 > branch. The "verified" problem in Phase F, item 4, is changed for the builder (see the README) but not for the coding
-> agent. Both critical blockers stand: no OS-level sandbox, and the work is not integrated into `main`. There is also no
-> `LICENSE` file, and no installer has been built from the current code. An invited beta is planned: see [`BETA.md`](BETA.md).
+> agent. Both critical blockers stand: no OS-level sandbox, and the work is not integrated into `main`. An MIT
+> `LICENSE` was added later, but no installer has been built from the current code. An invited beta is planned: see [`BETA.md`](BETA.md).
 
 Date: 2026-10-27. Scope: the native agent and the app around it, built from the stacked PRs #13 → #14 → #15 → #16 → #17 (head `7968f4d`+). Every claim below points at execution evidence in this repository.
 
