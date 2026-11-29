@@ -63,8 +63,14 @@ The top bar shows the model that is actually connected (it says so when none is)
 closed loop: one natural-language request →
 the engine derives a machine-readable contract, generates a real
 project, runs its real tests/build, observes it running, repairs what fails, and
-returns **SOVEREIGN VERIFIED** or an honest blocked/failed result, gated on a
+returns a verdict (verified, not fully proven, blocked or failed), gated on a
 14-criterion Definition-of-Done (adds accessibility, visual-integrity, licence-compatibility and performance-health gates).
+
+The result has three levels. **SOVEREIGN VERIFIED** means nothing failed and everything that applies was checked.
+**CHECKS PASSED — NOT FULLY PROVEN** means nothing failed, but the certificate lists what was not checked: for example no
+test script, a check that did not run, or a requirement with no passing evidence. Requirements that only a person can judge
+cannot be signed off yet, so a project that has one stays at this level. **NOT VERIFIED** means something failed. The app
+does not count tests: a test script that does nothing still counts as passing tests.
 
 Every run also produces, offline: the **documentation set** (`README` + `docs/API`
 + `DATABASE` + `DEPLOYMENT` + `TROUBLESHOOTING`), generated **e2e / install /

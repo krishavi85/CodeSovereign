@@ -238,11 +238,11 @@ async function run() {
     await js("var rb = document.querySelector('button[data-req][data-act=run]'); if (rb) rb.click(); 1");
     let fin = ''; for (let i = 0; i < 900; i++) { fin = await js("(document.getElementById('bldReq')||{innerText:''}).innerText"); if (/Re-verify finished|The re-verify stopped|Open the project/.test(fin)) break; await sleep(1000); }
     evidence.clawResult = fin; evidence.reverifySeconds = Math.round((Date.now() - t1) / 1000);
-    const m = /Re-verify finished for .*: (\d+) of (\d+) checks met\. Certificate: (SOVEREIGN VERIFIED|not verified)/.exec(fin);
+    const m = /Re-verify finished for .*: (\d+) of (\d+) checks met\. Certificate: (SOVEREIGN VERIFIED|CHECKS PASSED — NOT FULLY PROVEN|not verified)/.exec(fin);
     rec('the click re-verified the open project through the real builder (' + evidence.reverifySeconds + ' s)', !!m, fin.replace(/\n/g, ' | ').slice(0, 300));
-    const dod2 = await js("JSON.stringify((function(){ var d = Engine.DoD && Engine.DoD.load(); return d ? { n: Object.keys(d.criteria||{}).length, met: Object.keys(d.criteria||{}).filter(function(k){return d.criteria[k]===true}).length, pass: d.PASS, at: d.generatedAt } : null; })())").then(JSON.parse);
+    const dod2 = await js("JSON.stringify((function(){ var d = Engine.DoD && Engine.DoD.load(); return d ? { n: Object.keys(d.criteria||{}).length, met: Object.keys(d.criteria||{}).filter(function(k){return d.criteria[k]===true && (d.notChecked||[]).indexOf(k)<0}).length, pass: d.PASS, level: Engine.DoD.levelOf(d), at: d.generatedAt } : null; })())").then(JSON.parse);
     const cert2 = (() => { try { return fs.readFileSync(path.join(ws, '.sovereign', 'release-certificate.md'), 'utf8'); } catch (_) { return ''; } })();
-    rec('what the page said matches the builder\'s own records on disk (counts and certificate)', !!m && dod2 && Number(m[1]) === dod2.met && Number(m[2]) === dod2.n && ((m[3] === 'SOVEREIGN VERIFIED') === (/\*\*SOVEREIGN VERIFIED\*\*/.test(cert2) && dod2.pass === true)), JSON.stringify(dod2));
+    rec('what the page said matches the builder\'s own records on disk (counts and certificate)', !!m && dod2 && Number(m[1]) === dod2.met && Number(m[2]) === dod2.n && ((m[3] === 'SOVEREIGN VERIFIED') === (/\*\*SOVEREIGN VERIFIED\*\*/.test(cert2) && dod2.level === 'verified')), JSON.stringify(dod2));
     const filesAfter = listFiles(ws);
     const changed = filesAfter.filter((x) => !filesBefore.includes(x)).concat(filesBefore.filter((x) => !filesAfter.includes(x))).map((x) => x.split(':')[0]).filter((x, i, a) => a.indexOf(x) === i);
     // evidence, the refreshed delivery folder, the dev-server access log and the generated README are what a run refreshes; source, tests, database and package files must not change

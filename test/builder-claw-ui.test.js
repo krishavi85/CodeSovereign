@@ -83,7 +83,7 @@ module.exports = async function (t) {
   t.ok('claw ui: if the run throws it is shown in plain words and nothing is reported as a result', /The re-verify stopped: boom/.test(dec(fail.T.reqListHtml())) && !log.some((l) => l[0] === 'report'));
 
   // not fully proven: unchecked checks are not counted as met, and it is not reported as verified
-  const mid = await load(api(), { dod: { PASS: true, level: 'unproven', generatedAt: Date.now() + 5, criteria: { a: true, b: true }, notChecked: ['b'] } }); await ready(mid);
+  const mid = await load(api(), { dod: { PASS: true, level: 'unproven', generatedAt: Date.now() + 600000, criteria: { a: true, b: true }, notChecked: ['b'] } }); await ready(mid);
   log.length = 0; reqs = [{ id: 'evt-0123456789abcdef', project: 'Notes App', scheduledFor: '', earlier: 0 }]; await mid.T.loadClaw();
   mid.T.actRequest('evt-0123456789abcdef', 'run'); await flush(); await flush(); await flush(); await flush();
   const mrep = log.find((l) => l[0] === 'report');

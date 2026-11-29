@@ -56,3 +56,13 @@ Because manual requirements have no sign-off, projects whose requirements includ
 ## Left to the builder
 
 Function names, the exact sentences in `unproven`, and layout.
+
+## Observed after the build (2026-11-29)
+
+| Run | Level | Why |
+|---|---|---|
+| `npm run acceptance` (39/39) | not fully proven | performance not checked; 20 of 30 requirements have no passing evidence |
+| `npm run acceptance:build` (26/26) | not fully proven | performance not checked |
+| `npm run acceptance:builder-ws` | not run | needs a live model |
+
+Neither automated run reaches "verified": the performance report needs the generated performance test to have run.

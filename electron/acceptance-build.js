@@ -98,7 +98,8 @@ function driver() {
       R.gate = {
         criteria: dod.criteria, PASS: dod.PASS, assertions: (ledger.totals || {}).assertions,
         failing: (ledger.claims || []).filter((c) => (c.failures || 0) > 0).map((c) => c.claim),
-        certificate: /SOVEREIGN VERIFIED/.test(sov('release-certificate.md') || '')
+        level: window.Engine.DoD.levelOf(dod), unproven: dod.unproven || [],
+        certificate: (function (d, c) { var D = window.Engine.DoD, level = D.levelOf(d); return level !== 'failed' && c.indexOf('- **Status:** **' + D.headline(level) + '**') >= 0 && /SOVEREIGN VERIFIED/.test(c) === (level === 'verified') && (level !== 'unproven' || (d.unproven || []).length > 0); })(dod, String(sov('release-certificate.md') || ''))
       };
       R.sovereignFiles = Object.keys(FS._data).filter((p) => p.indexOf('/.sovereign/') === 0).length;
     } catch (e) { R.errors.push(String((e && e.stack) || e)); }
@@ -166,7 +167,7 @@ async function run() {
       check('GRAPH: no real broken dependency edges in the generated code', report.graph.brokenReal === 0, report.graph.brokenReal + ' / ' + report.graph.brokenTotal);
       Object.keys(gate.criteria).forEach((k) => check('GATE: ' + k, gate.criteria[k] === true, String(gate.criteria[k])));
       check('DEFINITION-OF-DONE PASSES for the generated app', gate.PASS === true, 'assertions=' + gate.assertions + (gate.failing.length ? ' failing=' + JSON.stringify(gate.failing) : ''));
-      check('Sovereign Release Certificate: SOVEREIGN VERIFIED', gate.certificate === true);
+      check('Release certificate says exactly what its evidence supports', gate.certificate === true, 'level=' + gate.level + ' notProven=' + JSON.stringify(gate.unproven));
     }
     check('renderer produced no console errors', rendererErrors.length === 0, rendererErrors.slice(0, 4).join(' | '));
 
