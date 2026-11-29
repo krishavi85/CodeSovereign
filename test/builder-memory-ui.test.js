@@ -16,14 +16,14 @@ async function load(builder, over) {
   const win = { __SOV_TEST: true, S: { screen: 'welcome' }, desktop: builder ? { builder } : undefined };
   win.window = win;
   win.document = { body: {}, getElementById: (id) => els[id] || null, createElement: () => ({}), head: { appendChild: () => {} }, querySelectorAll: () => [] };
-  const dod = over.dod || (() => ({ PASS: true, generatedAt: Date.now() + 5, criteria: { a: true, b: true, c: true }, detail: { assertions: 31 } }));
+  const dod = over.dod || (() => ({ PASS: true, level: 'verified', generatedAt: Date.now() + 5, criteria: { a: true, b: true, c: true }, detail: { assertions: 31 } }));
   const cert = over.cert || (() => '# CodeSovereign Release Certificate\n\n_Generated ' + new Date(Date.now() + 5).toISOString() + '_\n\n- **Project:** Notes\n- **Status:** **SOVEREIGN VERIFIED**\n');
   win.Engine = {
     FS: { _list: () => files, read: (p) => (files[p] ? files[p].content : null), write() {} }, Proj: { current: () => ({ name: 'Notes' }) },
     Contract: { deriveFromPrompt: () => Promise.resolve({ verdict: 'buildable', target: 'web', entities: [{ name: 'note' }, { name: 'tag' }], requirements: [{ id: 'R1' }], supportedStack: { frontend: 'vanilla', backend: 'node', auth: true }, storage: { choice: 'json' } }) },
     Scaffold: { specFromContract: (c) => ({ name: 'app', entities: c.entities.map((e) => ({ name: e.name })) }) },
     Orchestrator: { run: () => Promise.resolve({ tasks: [{ id: 'a', name: 'Derive the contract', status: 'COMPLETE' }] }) },
-    DoD: { load: dod }, Sovereign: { read: (n) => (n === 'release-certificate.md' ? cert() : '') }
+    DoD: { levelOf: (d) => (d && d.PASS === true ? (d.level === 'verified' ? 'verified' : 'unproven') : 'failed'), load: dod }, Sovereign: { read: (n) => (n === 'release-certificate.md' ? cert() : '') }
   };
   win.renderSettings = () => '<div class="card"><h3 class="cs-h3">Agents</h3></div>';
   win.renderAll = () => ''; win.renderWelcome = () => WELCOME;
@@ -65,12 +65,18 @@ module.exports = async function (t) {
   on.T.sendMem(); await flush();
   t.ok('memory ui: a second click does not send again', sent.length === 1);
 
+  // not fully proven: a certificate text cannot make up for the record's level
+  const mid = await load(api(), { dod: () => ({ PASS: true, level: 'unproven', generatedAt: Date.now() + 5, criteria: { a: true, b: true }, notChecked: ['b'] }) }); await ran(mid);
+  t.ok('memory ui: a run that is not fully proven offers nothing', mid.T.st.mem === null && !/id="bldMemSend"/.test(mid.T.planHtml()));
+  const noLevel = await load(api(), { dod: () => ({ PASS: true, generatedAt: Date.now() + 5, criteria: { a: true } }) }); await ran(noLevel);
+  t.ok('memory ui: a record without a level offers nothing', noLevel.T.st.mem === null);
+
   // not verified
   const fail = await load(api(), { dod: () => ({ PASS: false, generatedAt: Date.now() + 5, criteria: { a: true, b: false } }) }); await ran(fail);
   t.ok('memory ui: a run that is not verified offers nothing and says so', fail.T.st.mem === null && /not SOVEREIGN VERIFIED, so there is nothing to offer/.test(fail.T.planHtml()) && !/id="bldMemSend"/.test(fail.T.planHtml()));
   const partial = await load(api(), { dod: () => ({ PASS: true, partial: true, generatedAt: Date.now() + 5, criteria: { a: true } }) }); await ran(partial);
   t.ok('memory ui: a PARTIAL result is not offered either', partial.T.st.mem === null);
-  const oldDod = await load(api(), { dod: () => ({ PASS: true, generatedAt: Date.now() - 600000, criteria: { a: true } }) }); await ran(oldDod);
+  const oldDod = await load(api(), { dod: () => ({ PASS: true, level: 'verified', generatedAt: Date.now() - 600000, criteria: { a: true } }) }); await ran(oldDod);
   t.ok('memory ui: a Definition-of-Done left by an earlier run does not count', oldDod.T.st.mem === null);
   const oldCert = await load(api(), { cert: () => '_Generated ' + new Date(Date.now() - 600000).toISOString() + '_\n- **Status:** **SOVEREIGN VERIFIED**\n' }); await ran(oldCert);
   t.ok('memory ui: a certificate left by an earlier run does not count', oldCert.T.st.mem === null);

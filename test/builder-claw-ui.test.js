@@ -19,7 +19,7 @@ async function load(builder, over) {
   win.Engine = {
     FS: { _list: () => ({}), read: () => null, write() {} }, Proj: { current: () => ({ name: over.project || 'Notes App' }) },
     Orchestrator: { run: (o) => { runs.push(o); if (over.mutate && o.ctx && o.ctx.spec) { o.ctx.spec.entities = [{ name: 'user' }, { name: 'project' }]; o.ctx.spec.stack = 'node-pg'; } return over.fail ? Promise.reject(new Error('boom')) : Promise.resolve({ tasks: [{ id: 'reverify', name: 'x', status: 'COMPLETE' }] }); } },
-    DoD: { load: () => over.dod || { PASS: true, generatedAt: Date.now() + 5, criteria: { a: true, b: true } } },
+    DoD: { levelOf: (d) => (d && d.PASS === true ? (d.level === 'verified' ? 'verified' : 'unproven') : 'failed'), load: () => over.dod || { PASS: true, level: 'verified', generatedAt: Date.now() + 5, criteria: { a: true, b: true } } },
     Sovereign: { read: () => over.cert || ('_Generated ' + new Date(Date.now() + 5).toISOString() + '_\n- **Status:** **SOVEREIGN VERIFIED**\n') }
   };
   void now;
@@ -81,6 +81,13 @@ module.exports = async function (t) {
   log.length = 0; reqs = [{ id: 'evt-0123456789abcdef', project: 'Notes App', scheduledFor: '', earlier: 0 }]; await fail.T.loadClaw();
   fail.T.actRequest('evt-0123456789abcdef', 'run'); await flush(); await flush(); await flush(); await flush();
   t.ok('claw ui: if the run throws it is shown in plain words and nothing is reported as a result', /The re-verify stopped: boom/.test(dec(fail.T.reqListHtml())) && !log.some((l) => l[0] === 'report'));
+
+  // not fully proven: unchecked checks are not counted as met, and it is not reported as verified
+  const mid = await load(api(), { dod: { PASS: true, level: 'unproven', generatedAt: Date.now() + 5, criteria: { a: true, b: true }, notChecked: ['b'] } }); await ready(mid);
+  log.length = 0; reqs = [{ id: 'evt-0123456789abcdef', project: 'Notes App', scheduledFor: '', earlier: 0 }]; await mid.T.loadClaw();
+  mid.T.actRequest('evt-0123456789abcdef', 'run'); await flush(); await flush(); await flush(); await flush();
+  const mrep = log.find((l) => l[0] === 'report');
+  t.ok('claw ui: a run that is not fully proven is not reported as verified and counts only what was checked', mrep && mrep[1].outcome === 'not_verified' && mrep[1].checksMet === 1 && mrep[1].checksTotal === 2 && /1 of 2 checks met\. Certificate: CHECKS PASSED — NOT FULLY PROVEN/.test(dec(mid.T.reqListHtml())));
 
   // dismiss
   const dm = await load(api()); await ready(dm);

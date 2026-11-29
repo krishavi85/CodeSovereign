@@ -207,7 +207,7 @@
   function memEvidence(t0, snap) {
     try {
       var d = Engine.DoD && Engine.DoD.load();
-      if (!d || d.PASS !== true || d.partial === true || !(d.generatedAt >= t0)) return null;
+      if (!d || levelOf(d) !== 'verified' || d.partial === true || !(d.generatedAt >= t0)) return null;
       var cert = (Engine.Sovereign && Engine.Sovereign.read('release-certificate.md')) || '';
       if (!/\*\*SOVEREIGN VERIFIED\*\*/.test(cert)) return null;
       var gen = /_Generated ([^_]+)_/.exec(cert);
@@ -298,7 +298,7 @@
         return Engine.Orchestrator.run({ tasks: tasks, ctx: { objective: st.planRequest, spec: spec, contract: contract } });
       }).then(function (rec) {
         var out = { contract: { entities: ((contract && contract.entities) || []).map(function (e) { return String(e.name); }).slice(0, 8), requirements: ((contract && contract.requirements) || []).length }, tasks: ((rec && rec.tasks) || []).map(function (t) { return { name: String(t.name || t.id || ''), status: String(t.status || 'UNKNOWN') }; }) };
-        try { var d = Engine.DoD && Engine.DoD.load(); if (d && d.criteria) { var ks = Object.keys(d.criteria); out.dod = ks.filter(function (k) { return !!d.criteria[k]; }).length + ' of ' + ks.length + ' checks met'; } } catch (_) { /* no DoD yet */ }
+        try { var d = Engine.DoD && Engine.DoD.load(); if (d && d.criteria) { var ks = Object.keys(d.criteria); var c = counts(); out.dod = c.met + ' of ' + c.total + ' checks met'; } } catch (_) { /* no DoD yet */ }
         done(out);
       }).then(null, function (e) { done({ error: String(e && e.message || e).slice(0, 300) }); });
     } catch (e) { done({ error: String(e && e.message || e).slice(0, 200) }); }
@@ -380,15 +380,19 @@
     var t0 = Date.now();
     return Promise.resolve(Engine.Orchestrator.run({ tasks: [{ id: 'reverify', name: 'Re-verify ' + project, agent: 'verify', dependsOn: [] }], ctx: { objective: 'Re-verify ' + project } })).then(function () {
       var c = counts(), v = certVerified(t0);
-      var text = 'Re-verify finished for ' + project + (c ? ': ' + c.met + ' of ' + c.total + ' checks met' : '') + '. Certificate: ' + (v ? 'SOVEREIGN VERIFIED' : 'not verified') + ' (as reported by the builder\'s own records).';
+      var said = v ? 'SOVEREIGN VERIFIED' : (unprovenSince(t0) ? 'CHECKS PASSED — NOT FULLY PROVEN' : 'not verified');
+      var text = 'Re-verify finished for ' + project + (c ? ': ' + c.met + ' of ' + c.total + ' checks met' : '') + '. Certificate: ' + said + ' (as reported by the builder\'s own records).';
       return text;
     }, function (e) { return 'The re-verify stopped: ' + String(e && e.message || e).slice(0, 200); });
   }
-  function counts() { try { var d = Engine.DoD && Engine.DoD.load(); if (!d || !d.criteria) return null; var ks = Object.keys(d.criteria); return ks.length ? { met: ks.filter(function (k) { return d.criteria[k] === true; }).length, total: ks.length } : null; } catch (_) { return null; } }
+  function counts() { try { var d = Engine.DoD && Engine.DoD.load(); if (!d || !d.criteria) return null; var ks = Object.keys(d.criteria); var open = d.notChecked || []; return ks.length ? { met: ks.filter(function (k) { return d.criteria[k] === true && open.indexOf(k) < 0; }).length, total: ks.length } : null; } catch (_) { return null; } }
+  // only the record's level can make a run count as verified; a page without the gate's helper never says so
+  function levelOf(d) { var f = Engine.DoD && Engine.DoD.levelOf; return f ? f(d) : (d && d.PASS === true ? 'unproven' : 'failed'); }
+  function unprovenSince(t0) { try { var d = Engine.DoD && Engine.DoD.load(); return !!d && d.generatedAt >= t0 && levelOf(d) === 'unproven'; } catch (_) { return false; } }
   function certVerified(t0) {
     try {
       var d = Engine.DoD && Engine.DoD.load();
-      if (!d || d.PASS !== true || d.partial === true || !(d.generatedAt >= t0)) return false;
+      if (!d || levelOf(d) !== 'verified' || d.partial === true || !(d.generatedAt >= t0)) return false;
       var cert = (Engine.Sovereign && Engine.Sovereign.read('release-certificate.md')) || '';
       var gen = /_Generated ([^_]+)_/.exec(cert);
       return /\*\*SOVEREIGN VERIFIED\*\*/.test(cert) && !!gen && Date.parse(gen[1]) >= t0 - 1000;
