@@ -253,7 +253,7 @@ module.exports = async function (t) {
       let swapped = false;
       const swap = w('notes/swap.txt', { pin: 'off', hooks: { beforeCommit() { fs.renameSync(path.join(ws, 'notes'), path.join(ws, 'notes_real')); fs.symlinkSync(out, path.join(ws, 'notes'), 'junction'); swapped = true; } } });
       t.ok('junction: a folder swapped for a junction between the temporary write and the publish is detected; nothing is published anywhere and the outside folder is untouched', swapped && !swap.ok && swap.code === 'PATH_DENIED' && outsideClean() && !fs.existsSync(path.join(ws, 'notes_real', 'swap.txt')));
-      fs.rmSync(path.join(ws, 'notes'), { force: true, recursive: false }); try { fs.rmdirSync(path.join(ws, 'notes')); } catch (_) { /* junction removed above or here */ }
+      try { fs.unlinkSync(path.join(ws, 'notes')); } catch (_) { fs.rmdirSync(path.join(ws, 'notes')); } // removes the junction itself, on every Node version
       fs.renameSync(path.join(ws, 'notes_real'), path.join(ws, 'notes'));
       // overwrite where the target was turned into a junction
       fs.writeFileSync(path.join(ws, 'notes', 'f.txt'), 'ORIGINAL');

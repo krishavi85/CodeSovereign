@@ -90,10 +90,12 @@ module.exports = async function (t) {
     fs.writeFileSync(script, "const ops=require(" + JSON.stringify(require.resolve('../agents/sovereignmind/broker/fileops')) + ");ops.safeWrite({workspace:process.argv[2],path:'notes/crash.txt',content:'half done',mode:'create',maxBytes:4096,extensions:['.txt'],tempKey:process.argv[3],noFsync:true,hooks:{beforeCommit:function(){process.kill(process.pid,'SIGKILL');}}});");
     cp.spawnSync(process.execPath, [script, wsC, KEY], { timeout: 15000 });
     const left = fs.readdirSync(wsC + '/notes');
-    t.ok('crash: the killed writer left its folder pin and its temp file (both tagged names) and no target', left.length === 2 && left.every((n) => /^\.m37-[0-9a-f]{12}-[0-9a-f]{12}\.tmp$/.test(n)) && !fs.existsSync(wsC + '/notes/crash.txt'));
-    t.ok('crash: right after the crash the file is too recent to remove (a live writer might own it)', ops.reconcileTemps({ workspace: wsC, tempKey: KEY, dryRun: false }).removed.length === 0 && fs.readdirSync(wsC + '/notes').length === 2);
+    // the folder pin is a Windows mechanism; elsewhere only the temp file is left
+    const leftCount = process.platform === 'win32' ? 2 : 1;
+    t.ok('crash: the killed writer left its folder pin and its temp file (both tagged names) and no target', left.length === leftCount && left.every((n) => /^\.m37-[0-9a-f]{12}-[0-9a-f]{12}\.tmp$/.test(n)) && !fs.existsSync(wsC + '/notes/crash.txt'));
+    t.ok('crash: right after the crash the file is too recent to remove (a live writer might own it)', ops.reconcileTemps({ workspace: wsC, tempKey: KEY, dryRun: false }).removed.length === 0 && fs.readdirSync(wsC + '/notes').length === leftCount);
     const later = ops.reconcileTemps({ workspace: wsC, tempKey: KEY, dryRun: false, now: Date.now() + 11 * 60 * 1000 });
-    t.ok('crash: once old enough both are removed, and the unpublished target stays absent (recovery never publishes anything)', later.removed.length === 2 && fs.readdirSync(wsC + '/notes').length === 0);
+    t.ok('crash: once old enough both are removed, and the unpublished target stays absent (recovery never publishes anything)', later.removed.length === leftCount && fs.readdirSync(wsC + '/notes').length === 0);
 
     /* ---------- 5. through the real broker process ---------- */
     const wsD = fwd(fs.realpathSync.native(mk('m315r-broker-'))); fs.mkdirSync(wsD + '/notes');

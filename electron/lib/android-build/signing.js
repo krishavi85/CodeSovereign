@@ -17,7 +17,7 @@ function loadFixture(dir) {
   const d = dir || FIXTURE_DIR;
   let m; try { m = JSON.parse(fs.readFileSync(path.join(d, 'fixture.json'), 'utf8')); } catch (_) { return { ok: false, reason: 'SIGNING_FIXTURE_MISSING' }; }
   if (!m || m.debugOnly !== true || m.secret !== false || m.neverForRelease !== true || typeof m.id !== 'string' || !/^[0-9a-f]{64}$/.test(String(m.keystoreSha256)) || !/^[0-9a-f]{64}$/.test(String(m.certSha256))) return { ok: false, reason: 'SIGNING_FIXTURE_INVALID' };
-  if (m.keystoreFile !== path.basename(String(m.keystoreFile))) return { ok: false, reason: 'SIGNING_FIXTURE_INVALID' };
+  if (m.keystoreFile !== path.basename(String(m.keystoreFile)) || /[\\/]/.test(String(m.keystoreFile))) return { ok: false, reason: 'SIGNING_FIXTURE_INVALID' };
   const ks = path.join(d, m.keystoreFile); let st; try { st = fs.lstatSync(ks); } catch (_) { return { ok: false, reason: 'SIGNING_FIXTURE_MISSING' }; }
   if (!st.isFile() || st.size > 64 * 1024) return { ok: false, reason: 'SIGNING_FIXTURE_INVALID' };
   const bytes = fs.readFileSync(ks);

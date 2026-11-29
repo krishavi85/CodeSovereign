@@ -143,7 +143,9 @@ function safeWrite(o) {
     fs.writeSync(fd, buf, 0, buf.length);
     if (!o.noFsync) fs.fsyncSync(fd); // the Node permission model disables fsync, so the broker runs with noFsync: after a power loss the new file may be missing or empty (see the report)
     const id0 = fs.fstatSync(fd, { bigint: true }); // identity of the file we wrote; checked again right before it is published
-    fs.closeSync(fd); fd = null;
+    // Elsewhere than Windows the file stays open until cleanup: a closed and deleted file's inode number can be reused at once, and a
+    // replacement would then pass the identity check below.
+    if (process.platform === 'win32') { fs.closeSync(fd); fd = null; }
     tick('write');
     if (o.hooks && o.hooks.beforeCommit) o.hooks.beforeCommit(tmp, target);
     tick('commit');

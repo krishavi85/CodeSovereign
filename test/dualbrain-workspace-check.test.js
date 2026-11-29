@@ -50,7 +50,7 @@ module.exports = async function (t) {
       t.ok('the contract-level filter would have accepted all of these names', require('../electron/lib/dual-brain/contracts').safePath('link/evil.js') && require('../electron/lib/dual-brain/contracts').safePath('inlink/x.js'));
       t.ok('...and the workspace guard on its own refuses the outward one (the authority at write time)', (() => { try { workspace.resolveInside('/link/evil.js'); return false; } catch (e) { return /link/i.test(e.message); } })());
     } else t.ok('junctions could not be created on this machine: link cases skipped', true);
-    if (fileLink) t.equal('a file symlink as the target is refused', code(ch('src/evil-link.txt', 'replace')), 'target_is_link'); else t.ok('file symlinks need a privilege this machine does not grant: skipped', true);
+    if (fileLink) t.equal('a file symlink pointing outside, as the target, is refused', code(ch('src/evil-link.txt', 'replace')), 'through_link'); else t.ok('file symlinks need a privilege this machine does not grant: skipped', true);
 
     /* ---------------- content ---------------- */
     t.equal('binary content (NUL) is refused', code(ch('src/bin.dat', 'create', 'a\u0000b')), 'binary_content');

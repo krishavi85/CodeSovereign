@@ -33,7 +33,7 @@ function findKaggle(deps) {
   const name = win ? 'kaggle.exe' : 'kaggle';
   const pathVar = env.PATH || env.Path || '';
   for (const dir of pathVar.split(win ? ';' : ':')) {
-    if (dir && path.isAbsolute(dir.replace(/\\/g, path.sep)) && exists(path.join(dir, name))) return path.join(dir, name);
+    if (dir && (win ? path.win32 : path.posix).isAbsolute(dir) && exists(path.join(dir, name))) return path.join(dir, name);
   }
   if (!win || !env.APPDATA) return null;
   const root = path.join(env.APPDATA, 'Python');
