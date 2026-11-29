@@ -97,7 +97,11 @@ module.exports = async function (t) {
   t.ok('DoD: overall gate is now DONE', dod2.PASS === true);
 
   const cert = win.Engine.DoD.certificate();
-  t.ok('certificate says SOVEREIGN VERIFIED', /SOVEREIGN VERIFIED/.test(cert));
+  // nothing failed, but this world has no code reports and has requirements without passing evidence
+  t.ok('certificate says the checks passed but it is not fully proven', /CHECKS PASSED — NOT FULLY PROVEN/.test(cert) && !/SOVEREIGN VERIFIED/.test(cert));
+  t.ok('certificate lists what is not proven', /## Not proven
+
+- /.test(cert) && dod2.level === 'unproven' && dod2.unproven.length > 0);
   t.ok('certificate reports a non-zero assertion count', /Evidence assertions:\D*([1-9]\d*)/.test(cert));
   t.ok('release-certificate.md was written', typeof sov['release-certificate.md'] === 'string');
 };

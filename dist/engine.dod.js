@@ -489,16 +489,20 @@
     var contract = Engine.Contract && Engine.Contract.load();
     var ev = j('execution-evidence.json') || {};
     var name = (contract && contract.product && contract.product.name) || 'project';
-    var line = function (label, ok) { return '| ' + label + (Array(Math.max(2, 26 - label.length)).join(' ')) + ' | ' + (ok === true ? 'PASS' : ok === false ? 'FAIL' : 'n/a') + ' |'; };
+    var line = function (label, ok) { return '| ' + label + (Array(Math.max(2, 26 - label.length)).join(' ')) + ' | ' + (ok === true ? 'PASS' : ok === false ? 'FAIL' : ok || 'n/a') + ' |'; };
     var c = dod.criteria || {};
+    var level = levelOf(dod);
+    var status = '**' + headline(level) + '**';
+    // a check that never ran is not shown as a pass
+    var shown = function (k) { return c[k] !== false && (dod.notChecked || []).indexOf(k) >= 0 ? 'NOT CHECKED' : c[k]; };
+    var reasons = dod.unproven && dod.unproven.length ? dod.unproven : ['This record does not say what was checked.'];
+    var notProven = level === 'unproven' ? '## Not proven\n\n' + reasons.map(function (r) { return '- ' + r; }).join('\n') + '\n\n' : '';
 
     // ---- iOS staged certificate ----
     if (dod.mode === 'target' && dod.target === 'ios') {
       var di = dod.detail || {}; var sg = di.stages || {};
       var stg = function (label, v) { return '| ' + label + (Array(Math.max(2, 22 - label.length)).join(' ')) + ' | ' + (v || 'n/a') + ' |'; };
-      var head = dod.PASS
-        ? (di.fullyVerified ? '**SOVEREIGN VERIFIED**' : '**SOVEREIGN VERIFIED — PARTIAL** (source + static; build/runtime need host tooling)')
-        : '**NOT VERIFIED**';
+      var head = status;
       var imd =
         '# CodeSovereign Release Certificate\n\n_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
         '- **Project:** ' + name + '\n- **Target:** Native iOS  (staged runtime adapter)\n' +
@@ -513,6 +517,7 @@
         stg('Device execution', sg.deviceExecution) + '\n' +
         stg('Simulator execution', sg.simulatorExecution) + '\n\n' +
         (di.blockers && di.blockers.length ? '**Host-limited stages:** ' + di.blockers.join('; ') + '\n\n' : '') +
+        notProven +
         '_Evidence: `.sovereign/mobile-ios-evidence.json`_\n';
       if (S()) S().write('release-certificate.md', imd);
       return imd;
@@ -523,7 +528,7 @@
       var dd = dod.detail || {}; var ss = dd.stages || {};
       var stg2 = function (label, v) { return '| ' + label + (Array(Math.max(2, 24 - label.length)).join(' ')) + ' | ' + (v || 'n/a') + ' |'; };
       var head2 = dod.PASS
-        ? (dod.partial ? '**SOVEREIGN VERIFIED — PARTIAL** (generation + ' + (dod.target === 'desktop' ? 'compile check' : 'MV3 validation') + '; the packaged build / runtime inspection need a toolchain)' : '**SOVEREIGN VERIFIED**')
+        ? status
         : (dd.adapterStatus === 'BLOCKED' ? '**BLOCKED** — ' + (dd.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**');
       var smd = '# CodeSovereign Release Certificate\n\n_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
         '- **Project:** ' + name + '\n- **Target:** ' + (dod.target === 'desktop' ? 'Native desktop (' + (dd.framework || 'Tauri/Electron') + ')' : 'Browser extension (Manifest V3)') + '  (staged runtime adapter)\n' +
@@ -531,6 +536,7 @@
         '| Stage | Result |\n|---|---|\n' +
         Object.keys(ss).map(function (k) { return stg2(k.replace(/([A-Z])/g, ' $1').replace(/^./, function (c0) { return c0.toUpperCase(); }), ss[k]); }).join('\n') + '\n\n' +
         (dd.blockers && dd.blockers.length ? '**Needs a toolchain:** ' + dd.blockers.join('; ') + '\n\n' : '') +
+        notProven +
         '_Evidence: `.sovereign/' + dd.evidenceFile + '`_\n';
       if (S()) S().write('release-certificate.md', smd);
       return smd;
@@ -544,19 +550,20 @@
         '- **Project:** ' + name + '\n' +
         '- **Target:** ' + (contract && contract.targetLabel || dod.target) + '  (runtime adapter)\n' +
         '- **Runtime:** ' + (d.runtime || 'n/a') + '\n' +
-        '- **Status:** ' + (dod.PASS ? '**SOVEREIGN VERIFIED**' : (d.blocked ? '**BLOCKED** — ' + (d.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**')) + '\n' +
+        '- **Status:** ' + (dod.PASS ? status : (d.blocked ? '**BLOCKED** — ' + (d.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**')) + '\n' +
         (d.contracts ? '- **Contracts:** ' + d.contracts.join(', ') + '\n' : '') +
         (d.transactions ? '- **On-chain transactions executed:** ' + d.transactions + '\n' : '') +
         (d.metric ? '- **Model metric:** ' + d.metric.name + ' = ' + d.metric.value + '\n' : '') + '\n' +
         '| Gate | Result |\n|---|---|\n' +
-        line('Artifact generated', c.artifactGenerated) + '\n' +
-        line('Build / compile', c.buildSucceeds) + '\n' +
-        line('Runtime verified', c.runtimeVerified) + '\n' +
-        line('Tests / assertions', c.testsSucceed) + '\n' +
-        line('No fake implementation', c.noFakeImplementation) + '\n' +
-        line('Security gates', c.securityGatesPass) + '\n' +
-        line('Architecture sound', c.architectureSound) + '\n' +
-        line('Privacy respected', c.privacyRespected) + '\n\n' +
+        line('Artifact generated', shown('artifactGenerated')) + '\n' +
+        line('Build / compile', shown('buildSucceeds')) + '\n' +
+        line('Runtime verified', shown('runtimeVerified')) + '\n' +
+        line('Tests / assertions', shown('testsSucceed')) + '\n' +
+        line('No fake implementation', shown('noFakeImplementation')) + '\n' +
+        line('Security gates', shown('securityGatesPass')) + '\n' +
+        line('Architecture sound', shown('architectureSound')) + '\n' +
+        line('Privacy respected', shown('privacyRespected')) + '\n\n' +
+        notProven +
         '_Evidence: `.sovereign/' + (d.evidenceFile || 'target-evidence.json') + '`_\n';
       if (S()) S().write('release-certificate.md', tmd);
       return tmd;
@@ -566,26 +573,27 @@
       '# CodeSovereign Release Certificate\n\n' +
       '_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
       '- **Project:** ' + name + '\n' +
-      '- **Status:** ' + (dod.PASS ? '**SOVEREIGN VERIFIED**' : '**NOT VERIFIED**') + '\n' +
+      '- **Status:** ' + status + '\n' +
       '- **Evidence assertions:** ' + ((dod.detail && dod.detail.assertions) || 0) + '\n' +
       '- **Failing requirements:** ' + ((dod.detail && dod.detail.ledgerFailing) == null ? 'n/a' : dod.detail.ledgerFailing) +
       (dod.detail && dod.detail.openManualClaims ? '  ·  open (needs human): ' + dod.detail.openManualClaims : '') + '\n\n' +
       '| Gate | Result |\n|---|---|\n' +
-      line('Implementation exists', c.implementationExists) + '\n' +
-      line('Dependencies connected', c.dependenciesConnected) + '\n' +
-      line('Build succeeds', c.buildSucceeds) + '\n' +
-      line('Tests succeed', c.testsSucceed) + '\n' +
-      line('Runtime action succeeds', c.runtimeActionSucceeds) + '\n' +
-      line('No fake implementation', c.noFakeImplementation) + '\n' +
-      line('Security gates', c.securityGatesPass) + '\n' +
-      line('Architecture sound', c.architectureSound) + '\n' +
-      line('Privacy respected', c.privacyRespected) + '\n' +
-      line('Accessibility', c.accessibilityPass) + '\n' +
-      line('Visual integrity', c.visualIntegrityPass) + '\n' +
-      line('Licences compatible', c.licensesCompatible) + '\n' +
-      line('Performance healthy', c.performanceHealthy) + '\n' +
-      line('Acceptance criteria', c.acceptanceCriteriaPass) + '\n\n' +
+      line('Implementation exists', shown('implementationExists')) + '\n' +
+      line('Dependencies connected', shown('dependenciesConnected')) + '\n' +
+      line('Build succeeds', shown('buildSucceeds')) + '\n' +
+      line('Tests succeed', shown('testsSucceed')) + '\n' +
+      line('Runtime action succeeds', shown('runtimeActionSucceeds')) + '\n' +
+      line('No fake implementation', shown('noFakeImplementation')) + '\n' +
+      line('Security gates', shown('securityGatesPass')) + '\n' +
+      line('Architecture sound', shown('architectureSound')) + '\n' +
+      line('Privacy respected', shown('privacyRespected')) + '\n' +
+      line('Accessibility', shown('accessibilityPass')) + '\n' +
+      line('Visual integrity', shown('visualIntegrityPass')) + '\n' +
+      line('Licences compatible', shown('licensesCompatible')) + '\n' +
+      line('Performance healthy', shown('performanceHealthy')) + '\n' +
+      line('Acceptance criteria', shown('acceptanceCriteriaPass')) + '\n\n' +
       (dod.detail && dod.detail.perf ? '_Perf: p50 ' + dod.detail.perf.p50 + 'ms · p95 ' + dod.detail.perf.p95 + 'ms · p99 ' + dod.detail.perf.p99 + 'ms · ' + dod.detail.perf.errors + ' errors · heap +' + dod.detail.perf.heapGrowthKB + 'KB' + (dod.detail.perf.leak ? ' · LEAK' : '') + '_\n\n' : '') +
+      notProven +
       (ledger ? '## Claims\n\n| Requirement | Confidence | Assertions |\n|---|---|---|\n' +
         (ledger.claims || []).map(function (cl) {
           return '| ' + String(cl.claim).slice(0, 70) + ' | ' + cl.confidence + ' | ' + cl.assertions + ' |';
