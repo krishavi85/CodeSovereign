@@ -9,6 +9,9 @@ and documents it. Runs two ways:
 - **Browser** (secondary) — the same UI as a static site; files live in
   IndexedDB, Supabase sync is optional.
 
+> **Beta, not a release.** There is no OS-level sandbox: commands the app runs have your full user rights, so use it only on
+> projects you trust. The installer is not code-signed and only Windows is tested. Read [`docs/BETA.md`](docs/BETA.md) first.
+
 ## Run — desktop
 
 ```bash
@@ -46,7 +49,6 @@ artifact as-is. The `dist/desktop/` scripts are inert without Electron.
 | `CodeSovereign.dc.html` | Original Claude Design canvas mock-up (design reference only). |
 | `test_codesovereign.mjs` | Playwright smoke test — **targets a remote deployment URL**, edit `BASE_URL` before use. |
 | `screenshots/` | Output of the smoke test. |
-| `_archive/` | Superseded material moved out during cleanup (old `app/` tree, dev scripts, venv). Safe to delete. |
 
 ## Screens
 
@@ -118,8 +120,19 @@ signing** — SHA-256 + SPDX SBOM + SLSA provenance + Cosign (`engine.signing.js
 **OpenTelemetry** to a local collector (`engine.observability.js`). Only the
 *final external publish* — npmjs.com, a signed GitHub Release, a hosted
 Sentry/APM account — needs the user's credentials. See
-[`docs/RUNTIME_ADAPTERS.md`](docs/RUNTIME_ADAPTERS.md) and
-[`docs/ULTRAMODE_CLOSED_LOOP.md`](docs/ULTRAMODE_CLOSED_LOOP.md).
+[`docs/RUNTIME_ADAPTERS.md`](docs/RUNTIME_ADAPTERS.md).
+
+## Other experimental features (off by default)
+
+Each is found in **Settings**. None of them is release-ready.
+
+| Feature | What it does today | Details |
+|---|---|---|
+| Model Studio | Prepares datasets and runs training jobs with a **mock** worker. No real model is trained. | [`docs/modelstudio/README.md`](docs/modelstudio/README.md) |
+| Dual-Brain | Two local models propose and check changes; a checked proposal can be handed to the coding agent. Its tests cannot run isolated, so it never reports them as passed. | [`docs/dual-brain/`](docs/dual-brain) |
+| Autonomous Learning | Collects from sources you approve, checks and publishes them as cited knowledge. A collection from a real website had not been run when its report was written. | [`docs/sale/`](docs/sale) |
+| Hosted GPU | Runs a batch of prompts on your own Kaggle GPU after you approve the upload, or on this PC. One successful live run. | [`docs/hosted-gpu/HOSTED_GPU_REPORT.md`](docs/hosted-gpu/HOSTED_GPU_REPORT.md) |
+| Android toolchain | Installs approved Android build tools; builds in Windows Sandbox (needs that Windows feature), with a separately approved emulator step that is not network-restricted. | [roadmap](docs/plans/ANDROID_BUILDER_ROADMAP.md), [security review](docs/plans/ANDROID_A15_SECURITY_REVIEW.md) |
 
 ## SovereignMind, SovereignClaw and the builder (experimental, off by default)
 
@@ -154,6 +167,10 @@ Generation goes to the model you connect in **Settings → AI & Models** (a loca
 ## Deploy
 
 `dist/` is a static bundle — deploy it to any static host. The CSP `connect-src` allows loopback model servers and the listed API hosts; `oauth-callback.html` must be served from the same origin.
+
+## Licence
+
+`package.json` declares MIT. There is no `LICENSE` file yet, so the licence terms are not shipped with the app.
 
 ## Checks you can run
 

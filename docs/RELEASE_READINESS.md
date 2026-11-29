@@ -1,5 +1,11 @@
 # CodeSovereign 0.1.0-alpha.5: release-readiness report
 
+> **Update 2026-11-29 (not a new assessment).** The report below is as of 2026-10-27. Pull requests #13 and #14 are now merged;
+> #15, #16 and #17 are still open. Much newer work is not in `main`. The Phase C evidence folder it cites is not in this
+> branch. The "verified" problem in Phase F, item 4, is changed for the builder (see the README) but not for the coding
+> agent. Both critical blockers stand: no OS-level sandbox, and the work is not integrated into `main`. There is also no
+> `LICENSE` file, and no installer has been built from the current code. An invited beta is planned: see [`BETA.md`](BETA.md).
+
 Date: 2026-10-27. Scope: the native agent and the app around it, built from the stacked PRs #13 → #14 → #15 → #16 → #17 (head `7968f4d`+). Every claim below points at execution evidence in this repository.
 
 ## Decision
@@ -21,7 +27,7 @@ Full list in [`docs/SECURITY_REVIEW.md`](SECURITY_REVIEW.md). Two **critical** f
 
 ## Phase C: installed desktop acceptance (Windows)
 
-The real NSIS installer (118 MB, built from the final code) was installed silently into a clean folder with a fresh user-data directory, run against the local `qwen2.5-coder:7b`, and uninstalled cleanly afterwards (no files or shortcuts left). Evidence: [`docs/release/evidence/`](release/evidence) (screenshots, logs, per-check results, version info).
+The real NSIS installer (118 MB, built from the final code) was installed silently into a clean folder with a fresh user-data directory, run against the local `qwen2.5-coder:7b`, and uninstalled cleanly afterwards (no files or shortcuts left). Evidence: `docs/release/evidence/`, not present in this branch (screenshots, logs, per-check results, version info).
 
 | # | Step | Evidence | Result |
 |---|---|---|---|

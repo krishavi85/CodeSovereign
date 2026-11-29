@@ -1,5 +1,8 @@
 # Blueprint gap analysis
 
+> **Dated analysis.** Parts have changed since: `Engine.UltraMode` was removed, and "SOVEREIGN VERIFIED" now requires that
+> everything applicable was checked (otherwise "CHECKS PASSED — NOT FULLY PROVEN"). Ratings below were not redone.
+
 Measures the current codebase against the two blueprints:
 
 - `CodeSovereign_GodMode_Master_Blueprint.docx` — 72-section "everything it must do"

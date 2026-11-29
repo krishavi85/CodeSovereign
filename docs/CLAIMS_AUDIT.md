@@ -1,5 +1,11 @@
 # Does CodeSovereign do what it says it does? A repository-level audit
 
+> **Update 2026-11-29 (not a new audit).** The audit below is as of 2026-11-10. Since then: the suite is 8621 passed, 0
+> failed; "SOVEREIGN VERIFIED" now requires that everything applicable was checked, and both offline acceptance runs now end
+> "CHECKS PASSED — NOT FULLY PROVEN"; Android build tools and Windows Sandbox builds were added (see
+> [`plans/`](plans)), so its "no Java or Gradle on this computer" findings are out of date; Hosted GPU, Dual-Brain and
+> the learning pipeline are newer than it. Its other verdicts were not re-checked.
+
 Date: 2026-11-10. Branch `feat/app-sovereign-agents` (head `890d04c` plus this audit). Local only; nothing pushed or merged. **The release gate stays BLOCKED.**
 
 This audit answers three questions: (A) the claims in the repository's own README, (B) the row-by-row gap matrix in an outside competitive analysis the owner supplied (which itself says it is not a repository audit), and (C) the owner's target-architecture diagram, layer by layer.
