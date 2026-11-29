@@ -9,7 +9,7 @@
                           the contract's mandatory scope + assumptions +
                           excluded/unsafe items
      /RELEASE_NOTES.md    a human release announcement with the verification
-                          status (SOVEREIGN VERIFIED / PARTIAL) + how to run
+                          status (verified / not fully proven) + how to run
      /scripts/release.js  a real, dependency-free release helper the repo
                           runs: version bump, CHANGELOG stamp, `git tag`,
                           and **SHA-256 checksums** (node:crypto) of the
@@ -78,10 +78,15 @@
   }
   function cap(s) { return String(s || '').replace(/^./, function (c) { return c.toUpperCase(); }); }
 
+  function failingOf(dod) {
+    return dod.failing || Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; });
+  }
+
   function verdict() {
     var dod = sread('definition-of-done.json');
     var run = sread('ultramode-run.json');
-    var v = (run && (run.result || run.state)) || (dod && dod.PASS ? 'VERIFIED' : dod ? 'NOT VERIFIED' : 'UNVERIFIED');
+    var v = Engine.DoD && Engine.DoD.verdictOf ? Engine.DoD.verdictOf(dod, run) : 'UNKNOWN';
+    if (!dod && v === 'UNKNOWN') v = 'UNVERIFIED';
     return { verdict: v, dodPass: !!(dod && dod.PASS), dod: dod, cert: !!(S() && (S().read('release-certificate.md') || '')) };
   }
 
@@ -101,8 +106,9 @@
       '## [' + ver + '] — ' + today() + '\n\n' +
       (added.length ? '### Added\n\n' + added.join('\n') + '\n\n' : '') +
       '### Verification\n\n' +
-      '- Definition of Done: ' + (v.dodPass ? 'all ' + (v.dod && v.dod.criteria ? Object.keys(v.dod.criteria).length : 14) + ' criteria PASS'
-        : v.dod ? (v.dod.failing || []).length + ' failing (' + ((v.dod.failing || []).join(', ') || 'see report') + ')' : 'not evaluated') + '\n' +
+      '- Definition of Done: ' + (v.verdict === 'UNPROVEN' ? 'nothing failed; not fully proven: ' + ((v.dod && v.dod.unproven && v.dod.unproven.join(' ')) || 'this record does not say what was checked.')
+        : v.verdict === 'VERIFIED' ? 'all ' + (v.dod && v.dod.criteria ? Object.keys(v.dod.criteria).length : 14) + ' criteria PASS'
+        : v.dod ? failingOf(v.dod).length + ' failing (' + (failingOf(v.dod).join(', ') || 'see report') + ')' : 'not evaluated') + '\n' +
       (man && man.contentHash ? '- Delivery archive content hash: `' + man.contentHash + '`\n' : '') +
       '\n' +
       (lims.length ? '### Known limitations\n\n' + lims.join('\n') + '\n\n' : '');
@@ -110,7 +116,7 @@
     var releaseNotes = '# ' + name + ' ' + ver + '\n\n' +
       '_' + today() + '_\n\n' +
       '**Status:** ' + (v.verdict === 'VERIFIED' ? '✅ SOVEREIGN VERIFIED'
-        : v.verdict === 'PARTIAL' ? '🟨 SOVEREIGN VERIFIED — PARTIAL'
+        : v.verdict === 'UNPROVEN' ? '🟨 CHECKS PASSED — NOT FULLY PROVEN'
           : '⚠️ ' + v.verdict) + '\n\n' +
       (contract && contract.product && contract.product.objective ? contract.product.objective + '\n\n' : '') +
       (added.length ? '## What’s in this release\n\n' + added.slice(0, 15).join('\n') + '\n\n' : '') +

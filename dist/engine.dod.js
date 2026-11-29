@@ -45,6 +45,18 @@
     if (!dod || dod.PASS !== true) return 'failed';
     return dod.level === 'verified' ? 'verified' : 'unproven';
   }
+  // The verdict other screens show. The saved record decides; an older run state can lower it but never raise it,
+  // and without a record nothing is verified.
+  function verdictOf(dod, run) {
+    var r = run && (run.result || run.state);
+    if (r === 'PARTIAL') r = 'UNPROVEN';
+    var other = r && r !== 'VERIFIED' && r !== 'UNPROVEN' ? r : null;
+    if (!dod || typeof dod !== 'object') return r && r !== 'VERIFIED' ? r : 'UNKNOWN';
+    var level = levelOf(dod);
+    if (level === 'failed') return other || 'NOT VERIFIED';
+    if (other) return other;
+    return level === 'unproven' || r === 'UNPROVEN' ? 'UNPROVEN' : 'VERIFIED';
+  }
   // a report counts only if it is an object carrying what the check reads, and does not say it could not check
   function checked(report, keys) {
     return !!report && typeof report === 'object' && !report.note && report.present !== false &&
@@ -605,6 +617,6 @@
 
   function load() { return j('definition-of-done.json'); }
 
-  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load, levelOf: levelOf, headline: headline };
+  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load, levelOf: levelOf, headline: headline, verdictOf: verdictOf };
   console.info('[DoD] definition-of-done gate ready — Engine.DoD');
 })();

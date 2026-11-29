@@ -132,8 +132,9 @@
         try { Engine.Ledger && Engine.Ledger.build(); } catch (_) {}
         var dod = Engine.DoD.evaluate();
         var cert = ''; try { cert = Engine.DoD.certificate(); } catch (_) {}
-        return Promise.resolve({ report: { pass: dod.PASS, failing: Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }) },
-          note: dod.PASS ? 'SOVEREIGN VERIFIED' : 'not verified: ' + Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }).join(', ') });
+        var level = Engine.DoD.levelOf(dod);
+        return Promise.resolve({ report: { pass: dod.PASS, level: level, failing: Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }) },
+          note: dod.PASS ? Engine.DoD.headline(level) : 'not verified: ' + Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }).join(', ') });
       } }
   ];
 
@@ -157,8 +158,7 @@
     });
     return chain.then(function () {
       var dod = Engine.DoD && Engine.DoD.load();
-      var cert = ''; try { cert = (Engine.Sovereign && Engine.Sovereign.read('release-certificate.md')) || ''; } catch (_) {}
-      var rec = { at: Date.now(), autonomy: auto() && auto().get(), ran: ran, dod: dod, sovereignVerified: /SOVEREIGN VERIFIED/.test(cert) };
+      var rec = { at: Date.now(), autonomy: auto() && auto().get(), ran: ran, dod: dod, sovereignVerified: !!(Engine.DoD && Engine.DoD.levelOf(dod) === 'verified') };
       try { Engine.Sovereign && Engine.Sovereign.write('agents-run.json', rec); } catch (_) {}
       return rec;
     });

@@ -170,16 +170,10 @@
   }
 
   function verdict() {
+    // without the gate loaded nothing can be called verified
+    if (!(Engine.DoD && Engine.DoD.verdictOf)) return 'UNKNOWN';
     var run = sread('ultramode-run.json');
-    if (run && typeof run === 'object' && (run.result || run.state)) return run.result || run.state;
-    var cert = sread('release-certificate.md') || '';
-    if (typeof cert === 'string') {
-      if (/SOVEREIGN VERIFIED — PARTIAL/.test(cert)) return 'PARTIAL';
-      if (/SOVEREIGN VERIFIED/.test(cert)) return 'VERIFIED';
-    }
-    var d = dodSummary();
-    if (d) return d.pass ? 'VERIFIED' : 'INCOMPLETE';
-    return 'UNKNOWN';
+    return Engine.DoD.verdictOf(sread('definition-of-done.json'), run && typeof run === 'object' ? run : null);
   }
 
   function manifest() {

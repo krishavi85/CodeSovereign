@@ -32,12 +32,12 @@ function loadEngines(names) {
 }
 
 module.exports = async function (t) {
-  const win = loadEngines(['engine-universal.js', 'engine.schema.js', 'engine.auth.js', 'engine.backend.js', 'engine.frontends.js', 'engine.graphql.js', 'engine.realtime.js', 'engine.pybackend.js', 'engine.microservices.js', 'engine.localize.js', 'engine.scaffold.js', 'engine.jobs.js', 'engine.adapters.js', 'engine.pipeline-parse.js', 'engine.intent.js', 'engine.contract.js', 'engine.cicd.js', 'engine.bootstrap.js', 'engine.release.js']);
+  const win = loadEngines(['engine-universal.js', 'engine.schema.js', 'engine.auth.js', 'engine.backend.js', 'engine.frontends.js', 'engine.graphql.js', 'engine.realtime.js', 'engine.pybackend.js', 'engine.microservices.js', 'engine.localize.js', 'engine.scaffold.js', 'engine.jobs.js', 'engine.adapters.js', 'engine.pipeline-parse.js', 'engine.intent.js', 'engine.contract.js', 'engine.dod.js', 'engine.cicd.js', 'engine.bootstrap.js', 'engine.release.js']);
   const FS = win.Engine.FS;
 
   const contract = await win.Engine.Contract.deriveFromPrompt('A project + task tracker where a user signs in, creates projects and tasks', { useLLM: false });
   win.Engine.Sovereign.write('product-contract.json', contract);
-  win.Engine.Sovereign.write('definition-of-done.json', { PASS: true, criteria: { implementationExists: true, buildSucceeds: true, testsSucceed: true } });
+  win.Engine.Sovereign.write('definition-of-done.json', { PASS: true, level: 'verified', criteria: { implementationExists: true, buildSucceeds: true, testsSucceed: true } });
   const spec = win.Engine.Scaffold.specFromContract(contract);
   win.Engine.Scaffold.generate(spec).forEach((f) => FS.write(f.path, f.content));
 

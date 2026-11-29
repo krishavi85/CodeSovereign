@@ -22,6 +22,7 @@ function makeWin() {
     Contract: { load: () => (sov['product-contract.json'] ? JSON.parse(sov['product-contract.json']) : null) }
   };
   vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'engine.dod.js'), 'utf8'), win, { filename: 'engine.dod.js' });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'engine.decisions.js'), 'utf8'), win, { filename: 'engine.decisions.js' });
   return win;
 }
