@@ -1,0 +1,15 @@
+{
+  "id": "codesovereign-repro-debug-v1",
+  "purpose": "A15 reproducibility experiment: a fixed, PUBLIC, debug-only signing key so two Sandbox builds can be compared byte for byte",
+  "secret": false,
+  "debugOnly": true,
+  "neverForRelease": true,
+  "keystoreFile": "repro-debug.keystore",
+  "certFile": "repro-debug.cer",
+  "keystoreType": "PKCS12",
+  "alias": "androiddebugkey",
+  "storePassword": "android",
+  "keyPassword": "android",
+  "keystoreSha256": "a10be0074986bb3683d0e9d1d4ebe9728c071004b6ad4b6f6ae3ed1978dcd7ea",
+  "certSha256": "6d01f2659f214765919403ab40c44de38afb8ba174d308c888d86cdeeeda0321"
+}

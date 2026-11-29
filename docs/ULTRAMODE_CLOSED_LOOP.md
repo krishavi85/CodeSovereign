@@ -1,5 +1,8 @@
 # Ultra Mode closed loop
 
+> **Historical document.** `Engine.UltraMode` and its acceptance command have been removed from the app. The verdict wording
+> below is also out of date; see the README for the three current results.
+
 `Engine.UltraMode` is the single coordinator that turns **one natural-language
 request** into a **real, generated, executed, observed and repaired project** with
 evidence proving whether the result satisfies the original request — or an honest

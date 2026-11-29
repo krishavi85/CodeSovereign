@@ -1,0 +1,701 @@
+{
+ "version": "dualbrain-eval-v2",
+ "tasksSha256": "0780733715bcf279ae027e6f9fd2664cb7d7ff5d365610f073961b5e90c00c8f",
+ "startedAt": "2026-11-12T02:52:54.833Z",
+ "host": {
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "threads": 16,
+  "totalMb": 32063
+ },
+ "planner": "qwen2.5:7b-instruct",
+ "coder": "qwen3.5:9b",
+ "floorMb": 4096,
+ "settings": {
+  "temperature": 0,
+  "seed": 7,
+  "numCtx": 8192,
+  "numPredict": 3072,
+  "repairLimit": 2,
+  "leaseWaitMs": 0
+ },
+ "runs": [
+  {
+   "id": "repair_on:T11",
+   "arm": "repair_on",
+   "task": "T11",
+   "category": "function_addition",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 146104,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[\"Hello, World!\"] -> \"hello-world\"",
+     "[\"  A  B  \"] -> \"a-b\"",
+     "[\"--x--\"] -> \"x\""
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 559,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 112,
+     "totalMs": 34587,
+     "thinkingChars": 0,
+     "contentChars": 460,
+     "content": "{\"schemaVersion\":1,\"summary\":\"Create a slugify function in JavaScript\",\"steps\":[{\"id\":\"s1\",\"title\":\"Define the slugify function\",\"type\":\"implement\"},{\"id\":\"s2\",\"title\":\"Lowercase the input text\",\"type\":\"implement\"},{\"id\":\"s3\",\"title\":\"Replace non-alphanumeric characters with hyphens\",\"type\":\"implement\"},{\"id\":\"s4\",\"title\":\"Remove leading and trailing hyphens\",\"type\":\"implement\"},{\"id\":\"s5\",\"title\":\"Export the function from the module\",\"type\":\"implement\"}]}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 447,
+     "totalMs": 109896,
+     "thinkingChars": 923,
+     "contentChars": 648,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript file src/slugify.js with slugify function that lowercases text, replaces non-alphanumeric characters with hyphens, and removes leading/trailing hyphens\",\n  \"files\": [\n    {\n      \"path\": \"src/slugify.js\",\n      \"op\": \"create\",\n      \"content\": \"function slugify(text) {\\n  // Lowercase the text\\n  let slug = text.toLowerCase();\\n  \\n  // Replace non-alphanumeric characters with hyphens\\n  slug = slug.replace(/[^a-z0-9]+/g, '-');\\n  \\n  // Remove leading and trailing hyphens\\n  slug = slug.replace(/^[-]+|[-]+$/g, '');\\n  \\n  return slug;\\n}\\n\\nmodule.exports = { slugify };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/slugify.js",
+     "content": "function slugify(text) {\n  // Lowercase the text\n  let slug = text.toLowerCase();\n  \n  // Replace non-alphanumeric characters with hyphens\n  slug = slug.replace(/[^a-z0-9]+/g, '-');\n  \n  // Remove leading and trailing hyphens\n  slug = slug.replace(/^[-]+|[-]+$/g, '');\n  \n  return slug;\n}\n\nmodule.exports = { slugify };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 17499,
+    "peakUsedMb": 25140,
+    "minFreeMb": 6923,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T12",
+   "arm": "repair_on",
+   "task": "T12",
+   "category": "function_addition",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 125020,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[[1,2,3,4,5],2] -> [[1,2],[3,4],[5]]",
+     "[[],3] -> []",
+     "[[1,2,3],3] -> [[1,2,3]]"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 496,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 54,
+     "totalMs": 22140,
+     "thinkingChars": 0,
+     "contentChars": 226,
+     "content": "{\"schemaVersion\":1,\"summary\":\"Create a chunk function in JavaScript\",\"steps\":[{\"id\":\"s1\",\"title\":\"Define the chunk function\",\"type\":\"implement\"},{\"id\":\"s2\",\"title\":\"Test the chunk function with various inputs\",\"type\":\"test\"}]}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 442,
+     "totalMs": 101119,
+     "thinkingChars": 1135,
+     "contentChars": 484,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript chunk function that splits an array into consecutive subarrays of specified size\",\n  \"files\": [\n    {\n      \"path\": \"src/chunk.js\",\n      \"op\": \"create\",\n      \"content\": \"function chunk(list, size) {\\n  if (!size || size <= 0) return [];\\n  \\n  const result = [];\\n  for (let i = 0; i < list.length; i += size) {\\n    result.push(list.slice(i, i + size));\\n  }\\n  return result;\\n}\\n\\nmodule.exports = { chunk };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/chunk.js",
+     "content": "function chunk(list, size) {\n  if (!size || size <= 0) return [];\n  \n  const result = [];\n  for (let i = 0; i < list.length; i += size) {\n    result.push(list.slice(i, i + size));\n  }\n  return result;\n}\n\nmodule.exports = { chunk };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 17132,
+    "peakUsedMb": 25162,
+    "minFreeMb": 6901,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T13",
+   "arm": "repair_on",
+   "task": "T13",
+   "category": "function_addition",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 242139,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[\"a=1&b=two\"] -> {\"a\":\"1\",\"b\":\"two\"}",
+     "[\"\"] -> {}",
+     "[\"n=a%20b\"] -> {\"n\":\"a b\"}",
+     "[\"x=1&x=2\"] -> {\"x\":\"2\"}"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 1105,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 205,
+     "totalMs": 46158,
+     "thinkingChars": 0,
+     "contentChars": 711,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create a JavaScript function to parse query strings into objects\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the parseQuery function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Handle empty query strings\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"DecodeURIComponent values\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Handle duplicate keys\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s5\",\n      \"title\": \"Export the function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s6\",\n      \"title\": \"Test the function\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 900,
+     "totalMs": 194261,
+     "thinkingChars": 2661,
+     "contentChars": 631,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create src/query.js with parseQuery function that parses query strings into objects\",\n  \"files\": [\n    {\n      \"path\": \"src/query.js\",\n      \"op\": \"create\",\n      \"content\": \"function parseQuery(qs) {\\n  if (!qs || qs.trim() === '') {\\n    return {};\\n  }\\n\\n  const result = {};\\n  const pairs = qs.split('&');\\n\\n  for (const pair of pairs) {\\n    if (!pair) continue;\\n\\n    const [key, value] = pair.split('=');\\n    if (key !== undefined && key !== '') {\\n      result[key] = decodeURIComponent(value || '');\\n    }\\n  }\\n\\n  return result;\\n}\\n\\nmodule.exports = parseQuery;\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/query.js",
+     "content": "function parseQuery(qs) {\n  if (!qs || qs.trim() === '') {\n    return {};\n  }\n\n  const result = {};\n  const pairs = qs.split('&');\n\n  for (const pair of pairs) {\n    if (!pair) continue;\n\n    const [key, value] = pair.split('=');\n    if (key !== undefined && key !== '') {\n      result[key] = decodeURIComponent(value || '');\n    }\n  }\n\n  return result;\n}\n\nmodule.exports = parseQuery;"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 18370,
+    "peakUsedMb": 28769,
+    "minFreeMb": 3294,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T14",
+   "arm": "repair_on",
+   "task": "T14",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 261979,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[[1,3,5,7],5] -> 2",
+     "[[1,3,5,7],1] -> 0",
+     "[[1,3,5,7],4] -> -1",
+     "[[],1] -> -1",
+     "[[1,3,5,7],7] -> 3"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 1085,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 176,
+     "totalMs": 48334,
+     "thinkingChars": 0,
+     "contentChars": 599,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Correct the binary search function to avoid infinite loops and ensure it exports correctly.\",\n  \"steps\": [\n    {\"id\": \"s1\", \"title\": \"Analyze the current function\", \"type\": \"analyze\"},\n    {\"id\": \"s2\", \"title\": \"Identify the infinite loop condition\", \"type\": \"analyze\"},\n    {\"id\": \"s3\", \"title\": \"Modify the loop condition\", \"type\": \"design\"},\n    {\"id\": \"s4\", \"title\": \"Update the implementation\", \"type\": \"implement\"},\n    {\"id\": \"s5\", \"title\": \"Test the function\", \"type\": \"test\"},\n    {\"id\": \"s6\", \"title\": \"Export the function\", \"type\": \"implement\"}\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 909,
+     "totalMs": 211977,
+     "thinkingChars": 2418,
+     "contentChars": 493,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Fixed binary search function by changing lo = mid to lo = mid + 1 when arr[mid] < x to ensure loop termination\",\n  \"files\": [\n    {\n      \"path\": \"src/bsearch.js\",\n      \"op\": \"replace\",\n      \"content\": \"function bsearch(arr, x) { let lo = 0, hi = arr.length; while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (arr[mid] === x) return mid; if (arr[mid] < x) lo = mid + 1; else hi = mid; } return -1; }\\nmodule.exports = { bsearch };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/bsearch.js",
+     "content": "function bsearch(arr, x) { let lo = 0, hi = arr.length; while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (arr[mid] === x) return mid; if (arr[mid] < x) lo = mid + 1; else hi = mid; } return -1; }\nmodule.exports = { bsearch };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 21612,
+    "peakUsedMb": 29302,
+    "minFreeMb": 2761,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T15",
+   "arm": "repair_on",
+   "task": "T15",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 130213,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[[1,[2,[3,[4]]]]] -> [1,2,3,4]",
+     "[[]] -> []",
+     "[[[[]]]] -> []"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 491,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 159,
+     "totalMs": 35514,
+     "thinkingChars": 0,
+     "contentChars": 582,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Refactor flatten.js to support arbitrarily nested arrays\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Analyze the current implementation\",\n      \"type\": \"analyze\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Design a recursive approach to handle nested arrays\",\n      \"type\": \"design\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Implement the recursive flatten function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Test the new flatten function with various inputs\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 332,
+     "totalMs": 93082,
+     "thinkingChars": 898,
+     "contentChars": 388,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Refactored src/flatten.js to support arbitrarily nested arrays using recursive approach\",\n  \"files\": [\n    {\n      \"path\": \"src/flatten.js\",\n      \"op\": \"replace\",\n      \"content\": \"function flatten(arr) {\\n  return arr.reduce((a, b) =>\\n    Array.isArray(b) ? a.concat(flatten(b)) : a.concat(b), []);\\n}\\n\\nmodule.exports = { flatten };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/flatten.js",
+     "content": "function flatten(arr) {\n  return arr.reduce((a, b) =>\n    Array.isArray(b) ? a.concat(flatten(b)) : a.concat(b), []);\n}\n\nmodule.exports = { flatten };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 15442,
+    "peakUsedMb": 28020,
+    "minFreeMb": 4043,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T16",
+   "arm": "repair_on",
+   "task": "T16",
+   "category": "refactor",
+   "injected": false,
+   "status": "verified",
+   "failureCode": null,
+   "failureDetail": "",
+   "repairsUsed": 0,
+   "elapsedMs": 160926,
+   "classification": "success",
+   "oracle": {
+    "pass": true,
+    "details": [
+     "[[{\"price\":2,\"qty\":3},{\"price\":1,\"qty\":1}]] -> 7",
+     "[[]] -> 0"
+    ]
+   },
+   "verifierDecisions": [
+    {
+     "verdict": "pass",
+     "failedChecks": []
+    }
+   ],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:done"
+   ],
+   "leaseEvents": 4,
+   "unloadConfirmed": true,
+   "evalTokens": 533,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 159,
+     "totalMs": 45503,
+     "thinkingChars": 0,
+     "contentChars": 546,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Refactor the total function to use Array.prototype.reduce\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Analyze the current function\",\n      \"type\": \"analyze\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Replace the for loop with Array.prototype.reduce\",\n      \"type\": \"design\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Implement the refactored function\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Test the refactored function\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    },
+    {
+     "role": "coder",
+     "injected": false,
+     "evalTokens": 374,
+     "totalMs": 113607,
+     "thinkingChars": 948,
+     "contentChars": 343,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Refactored src/total.js to use Array.prototype.reduce instead of for loop\",\n  \"files\": [\n    {\n      \"path\": \"src/total.js\",\n      \"op\": \"replace\",\n      \"content\": \"function total(items) {\\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\\n}\\nmodule.exports = { total };\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": [
+    {
+     "target": "src/total.js",
+     "content": "function total(items) {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}\nmodule.exports = { total };"
+    }
+   ],
+   "memory": {
+    "baseUsedMb": 20257,
+    "peakUsedMb": 28403,
+    "minFreeMb": 3660,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T17",
+   "arm": "repair_on",
+   "task": "T17",
+   "category": "multi_file",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 7078 MB but only 9291 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 55991,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:done",
+    "brain_b:implement:failed"
+   ],
+   "leaseEvents": 2,
+   "unloadConfirmed": true,
+   "evalTokens": 233,
+   "modelCalls": [
+    {
+     "role": "planner",
+     "injected": false,
+     "evalTokens": 233,
+     "totalMs": 54963,
+     "thinkingChars": 0,
+     "contentChars": 803,
+     "content": "{\n  \"schemaVersion\": 1,\n  \"summary\": \"Create and implement three JavaScript files for a simple arithmetic operation.\",\n  \"steps\": [\n    {\n      \"id\": \"s1\",\n      \"title\": \"Define the two() function in src/a.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s2\",\n      \"title\": \"Implement the six() function in src/b.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s3\",\n      \"title\": \"Implement the c() function in src/c.js\",\n      \"type\": \"implement\"\n    },\n    {\n      \"id\": \"s4\",\n      \"title\": \"Verify the implementation of src/a.js\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s5\",\n      \"title\": \"Verify the implementation of src/b.js\",\n      \"type\": \"test\"\n    },\n    {\n      \"id\": \"s6\",\n      \"title\": \"Verify the implementation of src/c.js\",\n      \"type\": \"test\"\n    }\n  ]\n}"
+    }
+   ],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 21701,
+    "peakUsedMb": 28340,
+    "minFreeMb": 3723,
+    "belowFloor": true
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T18",
+   "arm": "repair_on",
+   "task": "T18",
+   "category": "test_generation",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9307 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 384,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22763,
+    "peakUsedMb": 22763,
+    "minFreeMb": 9300,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T19",
+   "arm": "repair_on",
+   "task": "T19",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9282 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 386,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22766,
+    "peakUsedMb": 22766,
+    "minFreeMb": 9297,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T20",
+   "arm": "repair_on",
+   "task": "T20",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9283 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 386,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22775,
+    "peakUsedMb": 22775,
+    "minFreeMb": 9288,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T21",
+   "arm": "repair_on",
+   "task": "T21",
+   "category": "function_addition",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9221 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 385,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22830,
+    "peakUsedMb": 22830,
+    "minFreeMb": 9233,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  },
+  {
+   "id": "repair_on:T22",
+   "arm": "repair_on",
+   "task": "T22",
+   "category": "bug_fix",
+   "injected": false,
+   "status": "blocked",
+   "failureCode": "BLOCKED_RESOURCE",
+   "failureDetail": "needs about 6001 MB but only 9149 MB is free (4096 MB are always kept for the rest of the computer)",
+   "repairsUsed": 0,
+   "elapsedMs": 387,
+   "classification": "resource_blocked",
+   "oracle": null,
+   "verifierDecisions": [],
+   "rejections": [],
+   "repairEvents": [],
+   "tasks": [
+    "brain_a:plan:failed"
+   ],
+   "leaseEvents": 0,
+   "unloadConfirmed": true,
+   "evalTokens": 0,
+   "modelCalls": [],
+   "finalChanges": null,
+   "memory": {
+    "baseUsedMb": 22890,
+    "peakUsedMb": 22890,
+    "minFreeMb": 9173,
+    "belowFloor": false
+   },
+   "cleanup": {
+    "loadedBefore": [],
+    "loadedAfter": [],
+    "activeLeases": 0
+   }
+  }
+ ],
+ "notes": [],
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMbBefore": 14573,
+ "loadedAfter": [],
+ "freeMbAfter": 9027,
+ "endedAt": "2026-11-12T03:11:39.665Z",
+ "peakUsedMbOverall": 29302,
+ "minFreeMbOverall": 2761
+}

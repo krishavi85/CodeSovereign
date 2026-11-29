@@ -1,0 +1,3 @@
+{"pin":"off","writes":200,"succeeded":37,"refused":162,"unexpectedErrors":1,"attackerSwapsThatWentThrough":18,"attackerRefusedByOS":11,"filesOutsideWorkspace":0,"filesOutsideWithContent":0,"leakedContentSample":[]}
+{"pin":"off","writes":200,"succeeded":189,"refused":11,"unexpectedErrors":0,"attackerSwapsThatWentThrough":9,"attackerRefusedByOS":58,"filesOutsideWorkspace":0,"filesOutsideWithContent":0,"leakedContentSample":[]}
+{"pin":"off","writes":200,"succeeded":58,"refused":139,"unexpectedErrors":3,"attackerSwapsThatWentThrough":18,"attackerRefusedByOS":17,"filesOutsideWorkspace":0,"filesOutsideWithContent":0,"leakedContentSample":[]}

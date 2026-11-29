@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "sms/base-model/1",
+  "title": "SMS base model record (metadata only, never weights)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["base_model_id", "display_name", "license_status", "requires_remote_code", "weights_format", "status", "source"],
+  "properties": {
+    "base_model_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+    "display_name": { "type": "string", "maxLength": 120 },
+    "hf_repo_id": { "type": ["string", "null"], "maxLength": 200 },
+    "revision": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$", "description": "pinned commit; null means unpinned, which blocks any job" },
+    "license_id": { "type": ["string", "null"] },
+    "license_status": { "enum": ["unverified_from_spec", "verified", "rejected"] },
+    "context_tokens": { "type": ["integer", "null"], "minimum": 1 },
+    "context_status": { "enum": ["unverified_from_spec", "verified", "unknown"] },
+    "architecture": { "type": ["string", "null"] },
+    "modality": { "const": "text" },
+    "weights_format": { "const": "safetensors" },
+    "requires_remote_code": { "const": false, "description": "trust_remote_code is never allowed" },
+    "status": { "enum": ["unverified", "approved", "blocked"] },
+    "source": { "enum": ["spec", "user"] },
+    "notes": { "type": ["string", "null"], "maxLength": 1000 }
+  }
+}

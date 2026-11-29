@@ -6,6 +6,11 @@
  */
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+
+// CI's Windows temp folder is a short alias (C:\Users\RUNNER~1\...) and the product refuses such names on purpose, so tests (and the
+// processes they start) work in the folder's real, long name.
+try { const real = fs.realpathSync.native(os.tmpdir()); for (const k of ['TEMP', 'TMP', 'TMPDIR']) process.env[k] = real; } catch (_) { /* keep what the system gave */ }
 
 let pass = 0, fail = 0;
 const failures = [];

@@ -1,0 +1,280 @@
+
+(node:12976) electron: Failed to load URL: http://localhost:4319/ with error: ERR_CONNECTION_REFUSED
+(Use `electron --trace-warnings ...` to show where the warning was created)
+(node:12976) electron: Failed to load URL: http://localhost:4319/ with error: ERR_CONNECTION_REFUSED
+(node:12976) electron: Failed to load URL: http://localhost:4319/ with error: ERR_CONNECTION_REFUSED
+
+[acceptance] ---- driver report ----
+{
+  "detect": {
+    "ok": true,
+    "components": 13,
+    "interactions": 7,
+    "pipelines": 7,
+    "hasRequirements": true,
+    "adapters": "node",
+    "controlStatus": {
+      "export": "PARTIAL",
+      "help": "MOCK",
+      "clear": "PARTIAL",
+      "add": "MOCK"
+    },
+    "knownIssues": 21
+  },
+  "execute": {
+    "ok": true,
+    "gates": {
+      "testsPass": true,
+      "buildPasses": true,
+      "lintClean": true,
+      "typesClean": true
+    },
+    "steps": {
+      "test": {
+        "code": 0,
+        "pass": true,
+        "skipped": false
+      },
+      "build": {
+        "code": 0,
+        "pass": true,
+        "skipped": false
+      },
+      "lint": {
+        "code": 0,
+        "pass": true,
+        "skipped": false
+      },
+      "typecheck": {
+        "code": -3,
+        "pass": false,
+        "skipped": true
+      }
+    }
+  },
+  "observe": {
+    "ok": true,
+    "reason": null,
+    "url": "http://localhost:4319/#",
+    "controlsFound": 5,
+    "controlsExercised": 5,
+    "byStatus": {
+      "REAL": 2,
+      "MOCK": 2,
+      "BROKEN": 1
+    },
+    "apiCalls": 3,
+    "observed": {
+      "refresh": "REAL",
+      "export": "MOCK",
+      "help": "MOCK",
+      "clear": "BROKEN",
+      "add": "REAL"
+    },
+    "skippedDestructive": [],
+    "submittedForms": [
+      "Add task"
+    ],
+    "destructiveActivated": [],
+    "consoleErrors": 1,
+    "blocked": 0
+  },
+  "repair": {
+    "status": "PARTIAL",
+    "repairedCount": 3,
+    "rolledBack": false,
+    "issuesBefore": 3,
+    "issuesAfter": 3,
+    "verify": "PARTIAL",
+    "touched": true,
+    "patchesApplied": 3
+  },
+  "retest": {
+    "ok": true,
+    "gates": {
+      "testsPass": true,
+      "buildPasses": true,
+      "lintClean": true,
+      "typesClean": true
+    }
+  },
+  "regenerate": {
+    "ok": true,
+    "fingerprintBefore": "46f370e4.17",
+    "fingerprintAfter": "46f370e4.17",
+    "fingerprintChanged": false,
+    "driftFlagPresent": true,
+    "driftDetected": false,
+    "errorsBefore": 1,
+    "errorsAfter": 1,
+    "warningsBefore": 4,
+    "warningsAfter": 2,
+    "sovereignFilesAfter": 81
+  },
+  "readinessGate": {
+    "detectComplete": true,
+    "classifyWorks": true,
+    "executionReal": true,
+    "runtimeObserved": true,
+    "boundariesHeld": true,
+    "repairExecuted": true,
+    "retestReal": true,
+    "evidenceRegenerated": true,
+    "evidenceComplete": true,
+    "PASS": true
+  },
+  "p0": {
+    "contractRequirements": 30,
+    "machineCriteria": 10,
+    "tracksExport": true,
+    "ledgerAssertionsBefore": 10,
+    "exportClaimBefore": "FAILING",
+    "dodBeforePass": false,
+    "dodBeforeNoFake": false,
+    "orchestratorTasks": [
+      {
+        "id": "T-export",
+        "status": "COMPLETE",
+        "cycles": 1,
+        "notes": [
+          "wrote /server.js",
+          "wrote /public/index.html",
+          "wrote /public/app.js",
+          "wrote /test/export.test.js"
+        ]
+      },
+      {
+        "id": "T-clear",
+        "status": "COMPLETE",
+        "cycles": 1,
+        "notes": [
+          "wrote /server.js",
+          "wrote /public/index.html",
+          "wrote /public/app.js"
+        ]
+      },
+      {
+        "id": "T-help",
+        "status": "COMPLETE",
+        "cycles": 1,
+        "notes": [
+          "wrote /public/index.html",
+          "wrote /public/app.js"
+        ]
+      }
+    ],
+    "orchestratorSummary": "3/3 tasks satisfied · DoD PASS",
+    "orchestratorDesktop": true,
+    "exportBtnHtmlNow": [
+      "<button id=\"exportBtn\">"
+    ],
+    "serverHasCsv": true,
+    "appHasExportHandler": true,
+    "exportObservedAfter": "REAL",
+    "clearObservedAfter": "REAL",
+    "helpObservedAfter": "REAL",
+    "exportClaimAfter": "VERIFIED",
+    "ledgerAssertionsAfter": 10,
+    "dodAfterPass": true,
+    "dodAfterCriteria": {
+      "implementationExists": true,
+      "dependenciesConnected": true,
+      "buildSucceeds": true,
+      "testsSucceed": true,
+      "runtimeActionSucceeds": true,
+      "noFakeImplementation": true,
+      "securityGatesPass": true,
+      "architectureSound": true,
+      "privacyRespected": true,
+      "accessibilityPass": true,
+      "visualIntegrityPass": true,
+      "licensesCompatible": true,
+      "performanceHealthy": true,
+      "acceptanceCriteriaPass": true
+    },
+    "dodAfterDetail": {
+      "gates": {
+        "testsPass": true,
+        "buildPasses": true,
+        "lintClean": true,
+        "typesClean": true
+      },
+      "realControls": 5,
+      "fakeControls": [],
+      "brokenProductEdges": [],
+      "highSeveritySecurity": 0,
+      "architectureViolations": [],
+      "architectureScore": 100,
+      "privacyViolations": [],
+      "privacyScore": 100,
+      "accessibilityScore": 96,
+      "accessibilityBlocking": [],
+      "visualScore": 70,
+      "visualCritical": [],
+      "dependencyScore": 100,
+      "licenseConflicts": [],
+      "dependencyBlocking": [],
+      "perf": null,
+      "journeys": null,
+      "localization": {
+        "requested": false,
+        "score": 88,
+        "locales": [],
+        "leaks": 6
+      },
+      "ledgerFailing": 0,
+      "openManualClaims": 20,
+      "assertions": 10
+    },
+    "dodAfterNoFake": true,
+    "failingClaims": [],
+    "certificateWritten": true,
+    "certificateVerified": true
+  }
+}
+[acceptance] diagnostics: {"validator":{"total":1,"bySeverity":{"warning":1},"note":"ok"},"graph":{"brokenTotal":22,"brokenExcludingNodeCore":2},"decisionStateNote":"runEvidence()/observe() collapse decision-state.json to their own slice; counts captured post-analyze instead","orchestratorRun":{"startedAt":1794267780325,"desktop":true,"tasks":[{"id":"T-export","name":"Make \"Export CSV\" real","status":"COMPLETE","cycles":1,"notes":["wrote /server.js","wrote /public/index.html","wrote /public/app.js","wrote /test/export.test.js"]},{"id":"T-clear","name":"Wire the broken \"Clear all\"","status":"COMPLETE","cycles":1,"notes":["wrote /server.js","wrote /public/index.html","wrote /public/app.js"]},{"id":"T-help","name":"Make the \"Help\" link real","status":"COMPLETE","cycles":1,"notes":["wrote /public/index.html","wrote /public/app.js"]}],"dodBefore":{"generatedAt":1794267780328,"PASS":false,"criteria":{"implementationExists":true,"dependenciesConnected":true,"buildSucceeds":true,"testsSucceed":true,"runtimeActionSucceeds":true,"noFakeImplementation":false,"securityGatesPass":true,"architectureSound":true,"privacyRespected":true,"accessibilityPass":true,"visualIntegrityPass":true,"licensesCompatible":true,"performanceHealthy":true,"acceptanceCriteriaPass":false},"detail":{"gates":{"testsPass":true,"buildPasses":true,"lintClean":true,"typesClean":true},"realControls":2,"fakeControls":["export csv","help","clear all"],"brokenProductEdges":[],"highSeveritySecurity":0,"architectureViolations":[],"architectureScore":100,"privacyViolations":[],"privacyScore":100,"accessibilityScore":96,"accessibilityBlocking":[],"visualScore":40,"visualCritical":[],"dependencyScore":100,"licenseConflicts":[],"dependencyBlocking":[],"perf":null,"journeys":null,"localization":{"requested":false,"score":88,"locales":[],"leaks":6},"ledgerFailing":4,"openManualClaims":20,"assertions":10}},"dodAfter":{"generatedAt":1794267811845,"PASS":true,"criteria":{"implementationExists":true,"dependenciesConnected":true,"buildSucceeds":true,"testsSucceed":true,"runtimeActionSucceeds":true,"noFakeImplementation":true,"securityGatesPass":true,"architectureSound":true,"privacyRespected":true,"accessibilityPass":true,"visualIntegrityPass":true,"licensesCompatible":true,"performanceHealthy":true,"acceptanceCriteriaPass":true},"detail":{"gates":{"testsPass":true,"buildPasses":true,"lintClean":true,"typesClean":true},"realControls":5,"fakeControls":[],"brokenProductEdges":[],"highSeveritySecurity":0,"architectureViolations":[],"architectureScore":100,"privacyViolations":[],"privacyScore":100,"accessibilityScore":96,"accessibilityBlocking":[],"visualScore":70,"visualCritical":[],"dependencyScore":100,"licenseConflicts":[],"dependencyBlocking":[],"perf":null,"journeys":null,"localization":{"requested":false,"score":88,"locales":[],"leaks":6},"ledgerFailing":0,"openManualClaims":20,"assertions":10}},"finishedAt":1794267815309,"summary":"3/3 tasks satisfied · DoD PASS"},"genAppJs":"'use strict';\n// Frontend — real fetches to the backend, with loading/error handling on the\n// working paths. Deliberate defects for the acceptance run to catch:\n//   - #exportBtn is a MOCK (onclick returns false, no implementation)\n//   - #helpLink is a MOCK (href=\"#\")\n//   - #clearBtn calls clearAllTasks() which is not defined -> BROKEN at runtime\n//   - the console.log below is a hygiene defect the repair stage removes\n\n/* console.log removed by recovery */\n\nconst list = document.getElementById('list');\n\nasync function loadTasks() {\n  list.innerHTML = '<li>Loading…</li>';\n  try {\n    const res = await fetch('/api/tasks');\n    const { tasks } = await res.json();\n    list.innerHTML = tasks.length\n      ? tasks.map((t) => '<li>' + t.title + '</li>').join('')\n      : '<li>No tasks yet</li>';\n  } catch (e) {\n    list.innerHTML = '<li class=\"error\">Could not load tasks</li>';\n  }\n}\n\ndocument.getElementById('addForm').addEventListener('submit', async (e) => {\n  e.preventDefault();\n  const input = document.getElementById('title');\n  const title = input.value.trim();\n  if (!title) return;\n  const btn = document.getElementById('addBtn');\n  btn.disabled = true;\n  try {\n    await fetch('/api/tasks', {\n      method: 'POST',\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ title })\n    });\n    input.value = '';\n    await loadTasks();\n  } catch (e) {\n    alert('Failed to add task');\n  } finally {\n    btn.disabled = false;\n  }\n});\n\ndocument.getElementById('exportBtn').addEventListener('click', async () => {\n  const btn = document.getElementById('exportBtn');\n  btn.disabled = true;\n  try {\n    const res = await fetch('/api/tasks.csv');\n    const text = await res.text();\n    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));\n    const a = document.createElement('a');\n    a.href = url; a.download = 'tasks.csv'; a.click();\n    URL.revokeObjectURL(url);\n  } catch (e) {\n    alert('Export failed');\n  } finally {\n    btn.disabled = false;\n  }\n});\n\ndocument.getElementById('refreshBtn').addEventListener('click', loadTasks);\n\nasync function clearAllTasks() {\n  const btn = document.getElementById('clearBtn');\n  btn.disabled = true;\n  try {\n    await fetch('/api/tasks', { method: 'DELETE' });\n    await loadTasks();\n  } catch (e) {\n    alert('Clear failed');\n  } finally {\n    btn.disabled = false;\n  }\n}\ndocument.getElementById('clearBtn').addEventListener('click', clearAllTasks);\n\nconst HELP_TEXT = 'Type a task and press Add task. Use Refresh to reload, Export CSV to download, Clear all to reset.';\ndocument.getElementById('helpLink').addEventListener('click', () => {\n  const p = document.getElementById('helpPanel');\n  const open = p.hasAttribute('hidden');\n  document.body.classList.toggle('help-open', open);\n  p.textContent = open ? HELP_TEXT : '';\n  p.toggleAttribute('hidden', !open);\n  document.getElementById('helpLink').setAttribute('aria-expanded', String(open));\n});\n\nloadTasks();\n","genIndexHtml":"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Task Board</title>\n  <link rel=\"stylesheet\" href=\"app.css\">\n</head>\n<body>\n  <h1>Task Board</h1>\n  <!-- HYGIENE DEFECT: <img alt=\"\"> with no alt — auto-repairable (HTML_MISSING_ALT) -->\n  <img alt=\"\" id=\"logo\" src=\"logo.svg\" width=\"48\" height=\"48\">\n\n\n  <form id=\"addForm\">\n    <input id=\"title\" placeholder=\"New task\" aria-label=\"New task title\">\n    <button type=\"submit\" id=\"addBtn\">Add task</button>\n  </form>\n\n  <ul id=\"list\"></ul>\n\n  <div class=\"toolbar\">\n    <button id=\"refreshBtn\">Refresh</button>\n    <button id=\"exportBtn\">Export CSV</button>\n    <button id=\"helpLink\" type=\"button\">Help</button>\n    <button id=\"clearBtn\">Clear all</button>\n  </div>\n  <section id=\"helpPanel\" hidden></section>\n\n  <script src=\"app.js\"></script>\n</body>\n</html>\n","genServerJs":"'use strict';\n// Backend: a dependency-free HTTP API + static file server for the task board.\nconst http = require('http');\nconst fs = require('fs');\nconst path = require('path');\nconst { listTasks, addTask, reset } = require('./src/repository');\n\nconst portArg = (process.argv.find((a) => a.startsWith('--port=')) || '').split('=')[1];\nconst PORT = process.env.PORT || portArg || 4319;\nconst PUBLIC = path.join(__dirname, 'public');\nconst MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };\n\nfunction send(res, code, body, type) {\n  res.writeHead(code, { 'content-type': type || 'application/json' });\n  res.end(typeof body === 'string' ? body : JSON.stringify(body));\n}\n\nconst server = http.createServer(async (req, res) => {\n  try {\n    if (req.url === '/api/tasks' && req.method === 'GET') {\n      return send(res, 200, { tasks: await listTasks() });\n    }\n    if (req.url === '/api/tasks' && req.method === 'POST') {\n      let raw = '';\n      req.on('data', (c) => { raw += c; });\n      req.on('end', async () => {\n        try {\n          const { title } = JSON.parse(raw || '{}');\n          if (!title || typeof title !== 'string') return send(res, 400, { error: 'title required' });\n          const task = await addTask(title.slice(0, 200));\n          send(res, 201, { task });\n        } catch (e) { send(res, 500, { error: String(e.message) }); }\n      });\n      return;\n    }\n    if (req.url === '/api/tasks.csv' && req.method === 'GET') {\n      const rows = await listTasks();\n      const csv = ['id,title,done,createdAt']\n        .concat(rows.map((t) => [t.id, JSON.stringify(t.title), t.done, t.createdAt].join(',')))\n        .join('\\n');\n      return send(res, 200, csv, 'text/csv');\n    }\n    if (req.url === '/api/tasks' && req.method === 'DELETE') {\n      await reset();\n      return send(res, 200, { ok: true });\n    }\n\n\n    // static\n    const rel = req.url === '/' ? '/index.html' : req.url.split('?')[0];\n    const file = path.join(PUBLIC, rel.replace(/\\.\\./g, ''));\n    if (file.startsWith(PUBLIC) && fs.existsSync(file)) {\n      return send(res, 200, fs.readFileSync(file, 'utf8'), MIME[path.extname(file)] || 'text/plain');\n    }\n    send(res, 404, { error: 'not found' });\n  } catch (e) { send(res, 500, { error: String(e.message) }); }\n});\n\nif (require.main === module) {\n  server.listen(PORT, () => console.log('task board on http://localhost:' + PORT));\n}\nmodule.exports = { server };\n","finalTraceControls":[{"name":"Add task","tag":"button","status":"REAL","threw":null,"effects":{"consoleErrors":0,"networkCalls":2,"navChanged":false,"domMutations":8,"newConsole":[]}},{"name":"Refresh","tag":"button","status":"REAL","threw":null,"effects":{"consoleErrors":0,"networkCalls":1,"navChanged":false,"domMutations":6,"newConsole":[]}},{"name":"Export CSV","tag":"button","status":"REAL","threw":null,"effects":{"consoleErrors":0,"networkCalls":1,"navChanged":false,"domMutations":2,"newConsole":[]}},{"name":"Help","tag":"button","status":"REAL","threw":null,"effects":{"consoleErrors":0,"networkCalls":0,"navChanged":false,"domMutations":5,"newConsole":[]}},{"name":"Clear all","tag":"button","status":"REAL","threw":null,"effects":{"consoleErrors":0,"networkCalls":2,"navChanged":false,"domMutations":8,"newConsole":[]}}],"finalTrace":{"url":"http://localhost:4319/","serverUrl":"http://localhost:4319","controlsFound":5,"byStatus":{"REAL":5},"consoleErrors":[],"network":["/api/tasks","/api/tasks","/api/tasks","/api/tasks.csv","/api/tasks","/api/tasks"],"actionLog":["load","crawl-start","fill-and-submit:Add task","activate:Refresh","activate:Export CSV","activate:Help","activate:Clear all","crawl-end"]}}
+[acceptance] ------------------------
+
+[acceptance] PASS workspace opened on disk  — 13 files
+[acceptance] PASS DETECT: analysis wrote the .sovereign evidence set  — 75 files
+[acceptance] PASS DETECT: components + interactions + pipeline + requirements all discovered  — {"c":13,"i":7,"p":7,"req":true}
+[acceptance] PASS CLASSIFY: the mock / broken controls are not classified REAL (static)  — {"export":"PARTIAL","help":"MOCK","clear":"PARTIAL","add":"MOCK"}
+[acceptance] PASS EXECUTE: real npm test + build + lint all pass  — {"testsPass":true,"buildPasses":true,"lintClean":true,"typesClean":true}
+[acceptance] PASS OBSERVE: crawled the running app  — http://localhost:4319/# · 5 exercised · {"REAL":2,"MOCK":2,"BROKEN":1}
+[acceptance] PASS OBSERVE: runtime classification spread includes REAL/MOCK/BROKEN  — {"REAL":2,"MOCK":2,"BROKEN":1}
+[acceptance] PASS OBSERVE: the broken control was caught at runtime (Clear all -> BROKEN)  — clear=BROKEN · consoleErrors=1
+[acceptance] PASS OBSERVE: the mock controls were seen doing nothing (Export/Help -> MOCK)  — export=MOCK help=MOCK
+[acceptance] PASS OBSERVE: the creating form was filled with sample data and submitted (Add task -> REAL)  — submitted=["Add task"] add=REAL
+[acceptance] PASS OBSERVE: no destructive-named control was activated  — []
+[acceptance] PASS OBSERVE: no external / non-loopback requests were allowed  — 0 blocked
+[acceptance] PASS REPAIR: recovery loop executed and applied patches without a full rollback  — PARTIAL · 3 patches applied / 3 reported
+[acceptance] PASS REPAIR: it touched real source files  — touched=true
+[acceptance] PASS RETEST: real npm test + build still pass after repair  — {"testsPass":true,"buildPasses":true,"lintClean":true,"typesClean":true}
+[acceptance] PASS REGENERATE: fresh analysis re-emitted a graph fingerprint  — fp 46f370e4.17 -> 46f370e4.17
+[acceptance] PASS REGENERATE: drift detection ran against the pre-repair fingerprint  — flag=true fpBefore=46f370e4.17 changed=false
+[acceptance] PASS REGENERATE: repair reduced the static warning count  — warnings 4 -> 2
+[acceptance] PASS GATE: detectComplete  — true
+[acceptance] PASS GATE: classifyWorks  — true
+[acceptance] PASS GATE: executionReal  — true
+[acceptance] PASS GATE: runtimeObserved  — true
+[acceptance] PASS GATE: boundariesHeld  — true
+[acceptance] PASS GATE: repairExecuted  — true
+[acceptance] PASS GATE: retestReal  — true
+[acceptance] PASS GATE: evidenceRegenerated  — true
+[acceptance] PASS GATE: evidenceComplete  — true
+[acceptance] PASS READINESS GATE PASSES  — {"detectComplete":true,"classifyWorks":true,"executionReal":true,"runtimeObserved":true,"boundariesHeld":true,"repairExecuted":true,"retestReal":true,"evidenceRegenerated":true,"evidenceComplete":true,"PASS":true}
+[acceptance] PASS P0: product contract derived with machine-checkable criteria  — 30 reqs, 10 machine-checkable
+[acceptance] PASS P0: evidence ledger recorded assertions  — 10 assertions
+[acceptance] PASS P0: DoD gate REFUSED while the planted MOCK/BROKEN controls existed  — PASS=false noFake=false
+[acceptance] PASS P0: orchestrator drove every slice to COMPLETE  — [{"id":"T-export","status":"COMPLETE","cycles":1,"notes":["wrote /server.js","wrote /public/index.html","wrote /public/app.js","wrote /test/export.test.js"]},{"id":"T-clear","status":"COMPLETE","cycles":1,"notes":["wrote /server.js","wrote /public/index.html","wrote /public/app.js"]},{"id":"T-help","status":"COMPLETE","cycles":1,"notes":["wrote /public/index.html","wrote /public/app.js"]}]
+[acceptance] PASS P0: "Export CSV" is now observed REAL  — export=REAL
+[acceptance] PASS P0: the broken "Clear all" is now observed REAL  — clear=REAL
+[acceptance] PASS P0: the decorative "Help" link is now observed REAL  — help=REAL
+[acceptance] PASS P0: the Export CSV claim flipped to VERIFIED  — claim=VERIFIED
+[acceptance] PASS P0: DoD gate flipped to DONE after the loop closed  — PASS=true noFake=true failing=[] detail={"gates":{"testsPass":true,"buildPasses":true,"lintClean":true,"typesClean":true},"realControls":5,"fakeControls":[],"brokenProductEdges":[],"highSeveritySecurity":0,"architectureViolations":[],"architectureScore":100,"privacyViolations":[],"privacyScore":100,"accessibilityScore":96,"accessibilityBlocking":[],"visualScore":70,"visualCritical":[],"dependencyScore":100,"licenseConflicts":[],"dependencyBlocking":[],"perf":null,"journeys":null,"localization":{"requested":false,"score":88,"locales":[],"leaks":6},"ledgerFailing":0,"openManualClaims":20,"assertions":10}
+[acceptance] PASS P0: Sovereign Release Certificate written and SOVEREIGN VERIFIED  — written=true verified=true
+[acceptance] PASS renderer produced no console errors
+
+[acceptance] 39/39 checks passed
+[acceptance] PASS
+exit=0

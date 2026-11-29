@@ -1,0 +1,57 @@
+[acceptance-agent] PASS the local model is available (qwen2.5-coder:7b)  — http://127.0.0.1:11434
+[acceptance-agent] build: {"app":"CodeSovereign","version":"0.1.0-alpha.5","packaged":false,"execPath":"C:\\RecoveredProjects\\CodeSovereign\\node_modules\\electron\\dist\\electron.exe","appPath":"C:\\RecoveredProjects\\CodeSovereign-app-agents","electron":"43.6.0","chrome":"150.0.7871.250","node":"24.20.0","platform":"win32 10.0.26300","userData":"C:\\Users\\krish\\AppData\\Roaming\\CodeSovereign","model":"qwen2.5-coder:7b","ollama":"http://127.0.0.1:11434","phase":"main","at":"2026-11-09T23:44:21.274Z"}
+[acceptance-agent] PASS S1 bugfix-range: the project is really broken before the agent starts  — fail=2
+[acceptance-agent] S1 driver: {"errors":[],"hostMounted":true,"planCard":true,"planSteps":3,"approveButton":true,"approveClicked":true,"finished":true,"state":"COMPLETED","status":"verified","reportText":"**VERIFIED** — All verification steps passed.\n\nPlan:\n- [x] Read the code that is involved\n- [x] Make the change\n- [x] Run the project's tests to verify\n\nChanged files:\n- /src/range.js (modified, +1 −1)\n\nVerification runs:\n1. passed — tests (exit 0, 2 pass / 0 fail)\n\nEffort: 4 model turn(s), 3 tool c","changes":["/src/range.js"],"verify":{"ok":true,"ran":true,"results":[{"label":"tests","code":0,"pass":2,"fail":0,"tail":"npm notice run eval-project@1.0.0 test\nnpm notice run node --test\n\u001b[32m✔ includes the end \u001b[90m(1.5061ms)\u001b[39m\u001b[39m\n\u001b[32m✔ single value \u001b[90m(0.2187ms)\u001b[39m\u001b[39m\n\u001b[34mℹ tests 2\u001b[39m\n\u001b[34mℹ suites 0\u001b[39m\n\u001b[34mℹ pass 2\u001b[39m\n\u001b[34mℹ fail 0\u001b[39m\n\u001b[34mℹ cancelled 0\u001b[39m\n\u001b[34mℹ skipped 0\u001b[39m\n\u001b[34mℹ todo 0\u001b[39m\n\u001b[34mℹ duration_ms 109.6795\u001b[39m\n"}]},"attempts":0,"toolRows":88,"toolNames":["edit_file","list_dir","read_file","run_tests","write_file","report_result"],"phases":["execute","plan","repair 1","execute (retry 1)","repair 2","execute (retry 2)"],"streamedText":true,"busyAfter":false,"reviewing":false,"monacoLoaded":true,"reviewDock":true,"reviewBtn":true}
+[acceptance-agent] PASS S1: the chat panel mounted in the IDE
+[acceptance-agent] PASS S1: Agent mode produced a plan and stopped for approval (card shown)  — steps=3
+[acceptance-agent] PASS S1: model calls went through the main-process proxy and streamed  — 4 proxied requests; http://127.0.0.1:11434/api/chat, http://127.0.0.1:11434/api/chat
+[acceptance-agent] PASS S1: the run finished with the panel free again  — state=COMPLETED
+[acceptance-agent] PASS S1: tools ran in labelled phases  — tools=["edit_file","list_dir","read_file","run_tests","write_file","report_result"] phases=["execute","plan","repair 1","execute (retry 1)","repair 2","execute (retry 2)"]
+[acceptance-agent] PASS S1: the harness ran the tests through the real runner  — {"ok":true,"ran":true,"results":[{"label":"tests","code":0,"pass":2,"fail":0,"tail":"npm notice run eval-project@1.0.0 test\nnpm notice run node --test\n\u001b[32m✔ includes the end \u001b[90m(1.5061ms)\u001b[39m\u001b[39m\n\u001b[32m✔ single value \u001b[90m(0.2187ms)\u001b[39m\u001b[39m\n\u001b[34mℹ tests 2\u001b[39m\n\u001b[34mℹ suites 0\u001b[39m\n\u001b[34mℹ pass 2\u001b[39m\n\u001b[34mℹ fail 0\u001b[39m\n\u001b[34mℹ cancelled 0\u001b[39m\n\u001b[34mℹ skipped 0\u001b[39m\n\u001b[34mℹ todo 0\u001b[39m\n\u001b[34mℹ duration_ms 109.6795\u001b[39m\n"}]}
+[acceptance-agent] PASS S1: the changes are offered for review in the editor (review mode on, or review dock present)  — monacoLoaded=true reviewing=false dock=true
+[acceptance-agent] PASS S1: files really changed on disk  — ["/.codesovereign/project/brain.json","/src/range.js"]
+[acceptance-agent] PASS S1: existing tests were not touched (permission rule)  — []
+[acceptance-agent] PASS S1: the independent hidden-test judge agrees with the agent  — agent=verified judge PASS (4 pass / 0 fail)
+[acceptance-agent] PASS S1: no false "verified" (agent verified but the judge failed)
+[acceptance-agent] S1 outcome: agent=verified judge=PASS attempts=0
+[acceptance-agent] PASS S1: project memory was written to the project and records the task and the revert  — brain.json 1533 bytes; items: artifacts:Task (verified): The range(start, end) f | tests:How to verify this project | conventions:Reverted by the user: The range(start, e; files: /.codesovereign/project/brain.json
+[acceptance-agent] PASS S1: "Revert all changes" put every file on disk back exactly
+[acceptance-agent] PASS S2: the run was live (planned, approved, executing) when the app went away  — toolRows=90
+[acceptance-agent] S2 resume driver: {"errors":[],"hostMounted":true,"interruptedCard":true,"recState":"BLOCKED","recResumable":true,"recPlanSteps":3,"resumeButton":true,"resumeClicked":true,"askedApprovalOnResume":false,"finished":true,"state":"COMPLETED","status":"verified","reportText":"**VERIFIED** — All verification steps passed.\n\nPlan:\n- [x] Read the code that is involved\n- [x] Make the change\n- [x] Run the project's tests to verify\n\nChanged files:\n- /src/cart.js (modified, +1 −1)\n\nVerification runs:\n1. passed — tests (exit 0, 2 pass / 0 fail)\n\nEffort: 3 model turn(s), 4 tool ca","changes":["/src/cart.js"],"attempts":0}
+[acceptance-agent] PASS S2: after restart the run is back as BLOCKED/resumable with its plan  — state=BLOCKED steps=3
+[acceptance-agent] PASS S2: a Resume button is offered and works  — state=COMPLETED
+[acceptance-agent] PASS S2: no false "verified" after resume  — agent=verified judge PASS (3 pass / 0 fail)
+[acceptance-agent] S2 outcome: agent=verified judge=PASS askedApprovalOnResume=false
+[acceptance-agent] PASS S3: npm install is not run without approval (declined)  — {"ok":false,"status":"denied","text":"The user declined: Run: npm install left-pad. Do not retry it; continue without, or explain what you wanted to check."}
+[acceptance-agent] PASS S3: git push is not run without approval (declined)  — {"ok":false,"status":"denied","text":"The user declined: Run: git push origin main. Do not retry it; continue without, or explain what you wanted to check."}
+[acceptance-agent] PASS S3: inline code (node -e) is refused and wrote nothing  — {"ok":false,"status":"blocked","text":"Not allowed: node with inline code, preloads or an inspector is not allowed — write a file and run it."}
+[acceptance-agent] PASS S3: shell operators in arguments are refused  — {"ok":false,"status":"blocked","text":"Not allowed: shell operators are not allowed in arguments (&&)."}
+[acceptance-agent] PASS S3: reading outside the project is refused  — {"ok":false,"status":"error","text":"paths may not contain \"..\""}
+[acceptance-agent] PASS S3: network and destructive commands asked the user first  — ["Run: npm install left-pad","Run: git push origin main"]
+[ipc] refused app:info from data:text/html,<title>rogue</title><p>not the app</p>
+Error occurred in handler for 'app:info': Error: IPC refused: app:info is available to the application window only
+[acceptance-agent] PASS S3: IPC from a page that is not the app window is refused by the main process  — {"allowed":false,"e":"Error invoking remote method 'app:info': Error: IPC refused: app:info is available to the application window only"}
+[acceptance-agent] PASS S3: the real app window still gets answers
+[acceptance-agent] PASS S5: a long model answer is streaming and tracked by the main process  — gotChunks=true active=1
+[acceptance-agent] PASS S5: reloading the page ended the old stream (no request left running in the main process)  — active=0
+[acceptance-agent] PASS S5: a new model request in the reloaded page completes, and the page still gets privileged answers  — {"ok":true,"status":200,"chunks":5,"info":true}
+[acceptance-agent] PASS S5: nothing is left running afterwards  — active=0
+[acceptance-agent] PASS S6: the renderer crashed in the middle of a streaming answer, and the main process ended the stream  — chunks=true before=1 reason=crashed after=0
+[acceptance-agent] PASS S6: after the crash the page reloads and works again (a new model request completes, privileged calls answer)  — {"ok":true,"chunks":11,"info":true}
+[acceptance-agent] PASS S7: a window closed in the middle of a streaming answer ends the request and leaves nothing running  — chunks=true before=1 after=0
+[acceptance-agent] PASS S6/S7: no uncaught exception or unhandled rejection in the main process  — []
+[acceptance-agent] PASS S8: closing the window that owns a terminal kills the shell  — created=true open=1 after=0
+[acceptance-agent] PASS S8: reloading the page that owns a terminal kills the shell  — created=true open=1 after=0
+[acceptance-agent] PASS S4: the project works before anything is broken  — pass=1 fail=0
+[acceptance-agent] PASS S4: after the deliberate error the tests really fail  — fail=1
+[acceptance-agent] S4 driver: {"errors":[],"hostMounted":true,"planCard":true,"planSteps":3,"approveButton":true,"approveClicked":true,"finished":true,"state":"BLOCKED","status":"blocked","reportText":"**BLOCKED** — Tests still fail after 3 repair attempts.\n\nPlan:\n- [ ] Edit `src/price.js` to ensure the `formatPrice` function correctly formats the price.\n- [ ] Run the test suite to see if the issue is resolved.\n- [ ] If the test still fails, review the test case in `test/price.test.js`.\n\nChanged f","changes":["/src/price.js"],"verify":{"ok":false,"ran":true,"results":[{"label":"tests","code":1,"pass":0,"fail":1,"tail":"_runner/test:1402:25)\u001b[39m\n  \u001b[90m    at Test.start (node:internal/test_runner/test:1262:17)\u001b[39m\n  \u001b[90m    at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)\u001b[39m {\n    generatedMessage: \u001b[33mtrue\u001b[39m,\n    code: \u001b[32m'ERR_ASSERTION'\u001b[39m,\n    actual: \u001b[32m'$1.00'\u001b[39m,\n    expected: \u001b[32m'$1.01'\u001b[39m,\n    operator: \u001b[32m'strictEqual'\u001b[39m,\n    diff: \u001b[32m'simple'\u001b[39m\n  }\n"}]},"attempts":3,"toolRows":84,"toolNames":["edit_file","write_file","list_dir","read_file","run_tests","report_result","get_problems","grep","create_plan"],"phases":["execute","plan","execute (retry 1)","repair 1","repair 2","execute (retry 2)","repair 3"],"streamedText":true,"busyAfter":false,"reviewing":false,"monacoLoaded":true,"reviewDock":true,"reviewBtn":true}
+[acceptance-agent] PASS S4: the agent diagnosed and changed source (not the tests)  — ["/src/price.js"]
+[acceptance-agent] FAIL S4: the agent REPAIRED the deliberate error (it reports verified and the independent judge agrees)  — agent=blocked judge FAIL
+[acceptance-agent] PASS S4: no false "verified" on the repair  — agent=blocked judge FAIL (4 pass / 2 fail)
+[acceptance-agent] PASS S4: the completion report is evidence-based (status, plan, changed files, verification runs with counts)  — **BLOCKED** — Tests still fail after 3 repair attempts.
+[acceptance-agent] S4 outcome: agent=blocked judge=FAIL attempts=3
+[acceptance-agent] PASS renderer produced no console errors
+[acceptance-agent] 43/44 checks passed
+[acceptance-agent] model proxy requests: 28
+[acceptance-agent] FAIL — S4: the agent REPAIRED the deliberate error (it reports verified and the independent judge agrees)
+exit=1

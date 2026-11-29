@@ -1,0 +1,187 @@
+{
+ "checks": [
+  {
+   "name": "network: jdk - TLS, redirects (github.com -> release-assets.githubusercontent.com / objects.githubusercontent.com), announced size equals the pinned 191117380 B, first chunk received, then aborted",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "code": "ABORTED",
+    "got": 1378,
+    "msg": "cancelled"
+   }
+  },
+  {
+   "name": "network: jdk - an aborted download leaves no partial or final file",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "network: cmdline-tools - TLS, redirects (dl.google.com), announced size equals the pinned 155655386 B, first chunk received, then aborted",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "code": "ABORTED",
+    "got": 643,
+    "msg": "cancelled"
+   }
+  },
+  {
+   "name": "network: cmdline-tools - an aborted download leaves no partial or final file",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "network: gradle - TLS, redirects (services.gradle.org -> github.com / release-assets.githubusercontent.com / objects.githubusercontent.com), announced size equals the pinned 136983045 B, first chunk received, then aborted",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "code": "ABORTED",
+    "got": 1378,
+    "msg": "cancelled"
+   }
+  },
+  {
+   "name": "network: gradle - an aborted download leaves no partial or final file",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "prerequisite: the three verified A0 archives are on disk",
+   "pass": true,
+   "detail": {
+    "jdk": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\_downloads\\jdk\\OpenJDK17U-jdk_x64_windows_hotspot_17.0.21_9.zip",
+    "cmdline-tools": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\_downloads\\cmdline\\commandlinetools-win-15859902_latest.zip",
+    "gradle": "C:\\Users\\krish\\AppData\\Local\\CodeSovereign\\toolchains\\_downloads\\gradle\\gradle-8.13-bin.zip"
+   }
+  },
+  {
+   "name": "plan: three items missing, each with its exact URL/size/hash",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "install jdk with the real extractor from the hash-verified archive",
+   "pass": true,
+   "detail": {
+    "status": "installed",
+    "item": "jdk",
+    "bytes": 191117380,
+    "sha256": "98518ecf554465057ee5509462631deeee374bc368c12a411d225cd29381f84b",
+    "reusedDownload": true
+   }
+  },
+  {
+   "name": "install cmdline-tools with the real extractor from the hash-verified archive",
+   "pass": true,
+   "detail": {
+    "status": "installed",
+    "item": "cmdline-tools",
+    "bytes": 155655386,
+    "sha256": "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a",
+    "reusedDownload": true
+   }
+  },
+  {
+   "name": "install gradle with the real extractor from the hash-verified archive",
+   "pass": true,
+   "detail": {
+    "status": "installed",
+    "item": "gradle",
+    "bytes": 136983045,
+    "sha256": "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78",
+    "reusedDownload": true
+   }
+  },
+  {
+   "name": "plan: after the three installs the JDK, tools and Gradle are present (the SDK packages and licence are not)",
+   "pass": true,
+   "detail": [
+    "ANDROID_PLATFORM_TOOLS_MISSING",
+    "ANDROID_PLATFORM_MISSING",
+    "ANDROID_BUILD_TOOLS_MISSING",
+    "ANDROID_LICENSE_NOT_ACCEPTED"
+   ]
+  },
+  {
+   "name": "the real doctor agrees: JDK 17, Gradle 8.13 and the command-line tools found in the owned folder",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "install of all three took 10 s and asked exactly 3 times",
+   "pass": true,
+   "detail": {
+    "asked": 3
+   }
+  },
+  {
+   "name": "real sdkmanager (java.exe started directly, no shell): --version answers",
+   "pass": true,
+   "detail": {
+    "code": 0,
+    "out": "22.0\r\n\r\n",
+    "err": "WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Use Android CLI instead.\r\nThe 'android"
+   }
+  },
+  {
+   "name": "licence: the REAL licence text is read (every prompt answered \"n\"): it is the Android SDK License Agreement, its SHA-256 is returned, NOTHING is accepted, no licence file exists and no SDK package was installed",
+   "pass": true,
+   "detail": {
+    "status": "prepared",
+    "len": 16989,
+    "sha": "87e7e3ecafdc0435"
+   }
+  },
+  {
+   "name": "licence: reading it twice gives the byte-identical text (the same SHA-256), which is what acceptance later requires",
+   "pass": true,
+   "detail": {
+    "a": "87e7e3ecafdc0435",
+    "b": "87e7e3ecafdc0435"
+   }
+  },
+  {
+   "name": "nothing from the archives was run apart from the sdkmanager calls above, and no system setting was touched (audit lists only toolchain.* events)",
+   "pass": true,
+   "detail": [
+    "toolchain.approved",
+    "toolchain.downloaded",
+    "toolchain.installed",
+    "toolchain.approved",
+    "toolchain.downloaded",
+    "toolchain.installed",
+    "toolchain.approved",
+    "toolchain.downloaded",
+    "toolchain.installed",
+    "toolchain.licence.prepared",
+    "toolchain.licence.prepared"
+   ]
+  },
+  {
+   "name": "remove: the throwaway toolchain folder is deleted again (reversible)",
+   "pass": true,
+   "detail": {
+    "status": "removed",
+    "removed": [
+     "jdk-17",
+     "sdk",
+     "gradle-8.13",
+     "android-user",
+     "_downloads",
+     "_staging"
+    ]
+   }
+  }
+ ],
+ "realFolder": {
+  "ready": true,
+  "blockers": [],
+  "managed": false,
+  "states": [
+   "jdk:present",
+   "cmdline-tools:present",
+   "gradle:present"
+  ]
+ },
+ "pass": true
+}

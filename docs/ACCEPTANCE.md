@@ -43,14 +43,15 @@ After the readiness gate, the harness exercises the P0 pipeline
    endpoint for `Clear all`, a real `Help` panel — then the loop re-runs
    `analyze → runEvidence → observe → Recovery` until each control is observed
    **REAL**.
-5. The DoD gate flips to **PASS** and `Engine.DoD.certificate()` writes
-   `release-certificate.md` — **SOVEREIGN VERIFIED**.
+5. The DoD gate flips to **PASS** (nothing failed) and `Engine.DoD.certificate()` writes
+   `release-certificate.md`. The check requires the certificate to say exactly what its evidence supports. On 2026-11-29 that
+   was **CHECKS PASSED — NOT FULLY PROVEN**: performance was not checked and 20 of 30 requirements had no passing evidence.
 
 This is the proof the eight engines close the loop on *generated* code, not only
 on imported repos: **intent → contract → generate → execute → observe → repair →
 prove → certify**.
 
-## What the gate asserts (38 checks)
+## What the gate asserts (39 checks)
 
 Real execution (`npm test`/`build`/`lint` exit 0, twice), a genuine runtime
 classification spread (REAL / MOCK / BROKEN), the broken control caught at
@@ -59,7 +60,7 @@ auto-activated, no non-loopback requests allowed, the recovery loop applying
 patches without a full rollback, a regenerated fingerprint with drift detection,
 and the full evidence set present on disk.
 
-## `npm run acceptance:build` — repo-scale generation (22 checks)
+## `npm run acceptance:build` — repo-scale generation (26 checks)
 
 `electron/acceptance-build.js` starts from an **empty** workspace and proves the
 build half of the loop:
@@ -72,11 +73,11 @@ build half of the loop:
 3. **Real `npm test` + `npm run build` + `npm run lint`** — all exit 0.
 4. `observe()` boots the generated server and crawls it — a real control observed,
    nothing observed fake.
-5. Evidence ledger + **Definition-of-Done gate: all 14 criteria PASS** →
-   `release-certificate.md` = **SOVEREIGN VERIFIED**.
+5. Evidence ledger + **Definition-of-Done gate: nothing failing** → `release-certificate.md` states the level the evidence
+   supports. On 2026-11-29 that was **CHECKS PASSED — NOT FULLY PROVEN** (performance was not checked).
 
-This is the proof that CodeSovereign can *build* verified software from a spec,
-not only verify software that already exists. CI job **Desktop → acceptance-build**.
+This shows that CodeSovereign can *build* software from a spec and run its checks,
+not only check software that already exists. CI job **Desktop → acceptance-build**.
 
 ## Ultra Mode — removed
 

@@ -129,9 +129,9 @@ Evidence: `.sovereign/mobile-ios-evidence.json` (the spec's schema — `target`,
 `support`, `host`, `projectType`, per-stage results, `runtimeAdapter`,
 `blockers[]` each with a stage-specific `reason`).
 
-The DoD splits into the same stages; the certificate reads
-**`SOVEREIGN VERIFIED — PARTIAL`** when build/runtime need host tooling and lists
-the host-limited stages.
+The DoD splits into the same stages; when build/runtime need host tooling the certificate reads
+**`CHECKS PASSED — NOT FULLY PROVEN`** and lists the host-limited stages. iOS records no test run, so it cannot reach
+`SOVEREIGN VERIFIED`.
 
 ### ML model training — `Engine.ML`
 
@@ -171,7 +171,10 @@ contracts + on-chain transaction count; for ML, the model metric.
 
 ## What this host can do right now
 
-`npm run acceptance:ultramode` proves, in the real Electron renderer:
+*Historical: the `acceptance:ultramode` command and `Engine.UltraMode` have since been removed. This is what it showed then,
+under the older verdict wording.*
+
+`npm run acceptance:ultramode` proved, in the real Electron renderer:
 
 - an **ERC-20** prompt → real `solc` compile → deploy on a local chain → real
   transfer / approve / transferFrom / revert transactions → every assertion
@@ -218,6 +221,6 @@ credential-gated.
 `Engine.RuntimeRouter` exposes `desktop` and `extension` as first-class targets
 (`contract.target`); the DoD has a **staged** `targetEvaluate` for them (like iOS:
 generation + compile/validation PASS everywhere; packaged-build / runtime-
-inspection stages may be host-limited → `SOVEREIGN VERIFIED — PARTIAL`). The
+inspection stages may be host-limited → `CHECKS PASSED — NOT FULLY PROVEN`). The
 non-target capabilities (audio / vision / registry / signing / otel) attach to a
 web build and fold into `Sovereign.analyze()` + the `/delivery/` archive.

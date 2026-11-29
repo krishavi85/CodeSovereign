@@ -1,0 +1,184 @@
+{
+  "when": "2026-11-09T22:53:02.007Z",
+  "electron": "43.6.0",
+  "model": "qwen2.5:7b-instruct",
+  "shots": [
+    "01-settings-agents-off",
+    "02-settings-switch-on",
+    "03-settings-starting",
+    "04-settings-both-running",
+    "05-chat-running-empty",
+    "06-chat-working",
+    "07-chat-answered",
+    "08-chat-after-stop",
+    "09-settings-file-access-off",
+    "10-settings-folder-chosen",
+    "11-settings-folder-refused",
+    "12-settings-file-access-on",
+    "13-chat-waiting-for-approval",
+    "14-approval-window",
+    "15-chat-after-approval-receipt",
+    "16-approval-window-after",
+    "17-chat-denied-with-runtime-note",
+    "17b-chat-agent-stopped-noticed",
+    "18-chat-model-server-unreachable",
+    "19-chat-error-after-send",
+    "20-chat-narrow-1024",
+    "21-settings-narrow-1024"
+  ],
+  "a11y": {
+    "settings-off": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "INPUT \"\"",
+        "BUTTON \"Set up approvals…\"",
+        "BUTTON \"Choose folder…\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-empty": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stops the SovereignMind agent (not just the curren\"",
+        "BUTTON \"New chat\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-busy": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stops the SovereignMind agent (not just the curren\"",
+        "BUTTON \"New chat\"",
+        "BUTTON \"In two sentences, what can you help me w\"",
+        "BUTTON \"Stop generating\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-conversation": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stops the SovereignMind agent (not just the curren\"",
+        "BUTTON \"New chat\"",
+        "BUTTON \"In two sentences, what can you help me w\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "settings-file-access": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "INPUT \"\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Disable file access\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "approval-window-skipped": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stops the SovereignMind agent (not just the curren\"",
+        "BUTTON \"New chat\"",
+        "BUTTON \"Please create a new file meeting-notes.t\"",
+        "BUTTON \"In two sentences, what can you help me w\"",
+        "BUTTON \"Open approval window\"",
+        "BUTTON \"Stop generating\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-with-notes-receipts": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [],
+      "lowContrast": [],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stops the SovereignMind agent (not just the curren\"",
+        "BUTTON \"New chat\"",
+        "BUTTON \"Please create a new file meeting-notes.t\"",
+        "BUTTON \"In two sentences, what can you help me w\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "settings-narrow": {
+      "error": "no root"
+    }
+  },
+  "timings": {
+    "startBothMs": 778,
+    "firstAnswerMs": 5856,
+    "enableButtonBecameAvailableByItself": true,
+    "approvalWindowOpenedByItself": true,
+    "pageNoticedAgentStoppedByItself": true
+  },
+  "notes": [
+    "screenshot 01-settings-agents-off",
+    "a11y settings-off done",
+    "screenshot 02-settings-switch-on",
+    "screenshot 03-settings-starting",
+    "both started via buttons: true in 778 ms",
+    "screenshot 04-settings-both-running",
+    "screenshot 05-chat-running-empty",
+    "a11y chat-empty done",
+    "screenshot 06-chat-working",
+    "a11y chat-busy done",
+    "first answer in 5856 ms",
+    "screenshot 07-chat-answered",
+    "screenshot 08-chat-after-stop",
+    "a11y chat-conversation done",
+    "screenshot 09-settings-file-access-off",
+    "screenshot 10-settings-folder-chosen",
+    "screenshot 11-settings-folder-refused",
+    "Enable file access became available by itself after approvals were registered outside the page: true",
+    "screenshot 12-settings-file-access-on",
+    "a11y settings-file-access done",
+    "screenshot 13-chat-waiting-for-approval",
+    "screenshot 14-approval-window",
+    "a11y approval-window-skipped done",
+    "screenshot 15-chat-after-approval-receipt",
+    "screenshot 16-approval-window-after",
+    "screenshot 17-chat-denied-with-runtime-note",
+    "a11y chat-with-notes-receipts done",
+    "the page noticed by itself that the agent was stopped: true",
+    "screenshot 17b-chat-agent-stopped-noticed",
+    "screenshot 18-chat-model-server-unreachable",
+    "screenshot 19-chat-error-after-send",
+    "screenshot 20-chat-narrow-1024",
+    "screenshot 21-settings-narrow-1024",
+    "a11y settings-narrow done"
+  ]
+}

@@ -1,0 +1,649 @@
+{
+  "when": "2026-11-10T12:04:45.471Z",
+  "electron": "43.6.0",
+  "model": "qwen2.5:7b-instruct",
+  "request": "A small notes app with tags: a Node.js HTTP server with a JSON API, an in-memory store, a simple HTML page and tests.",
+  "steps": [
+    {
+      "name": "the throwaway folder is open as a REAL desktop workspace (disk-backed, not the in-memory preview)",
+      "ok": true,
+      "detail": "C:\\Users\\krish\\AppData\\Local\\Temp\\cs-ws-s2-tLkdfs"
+    },
+    {
+      "name": "SovereignMind starts against the real model",
+      "ok": true
+    },
+    {
+      "name": "the Plan proposal flag is turned on (native confirmation answered by the harness)",
+      "ok": true
+    },
+    {
+      "name": "the Memory write-back flag is turned on (native confirmation answered by the harness)",
+      "ok": true
+    },
+    {
+      "name": "a real plan is proposed in the real page (attempts: 3)",
+      "ok": true,
+      "detail": "Proposed plan (model-generated) | Suggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project. | Create project directory and files (Scaffold (DB, backend, auth, frontend)) | Define project scope (Product (contract)) | Design API and"
+    },
+    {
+      "name": "merely showing the proposal changed nothing on disk",
+      "ok": true,
+      "detail": "1 files before, 1 after"
+    },
+    {
+      "name": "the builder finished the run and the page shows its per-step statuses (75 s)",
+      "ok": true,
+      "detail": "Result, as reported by the builder's own checks | Create project directory and files: COMPLETE | Define project scope: ALREADY_MET | Design API and in-memory store: COMPLETE | Architect server and HTML: COMPLETE | Integrate API and in-memory store: ALREADY_MET | Write tests for server and API: ALREADY_MET | Verify server and tests: COMPLETE | Document the project: ALREADY_MET | Definition-of-Done: 14 of 14 checks met | Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in. | To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its c"
+    },
+    {
+      "name": "files were written to the workspace only after the click (1 -> 232)",
+      "ok": true,
+      "detail": ".data/notes.json:232, .data/tags.json:28, .env.example:140, .github/release.yml:223, .github/workflows/ci.yml:812, .github/workflows/release.yml:1506, .gitignore:68, .gitlab-ci.yml:504, .sovereign/a11y-findings.json:1050, .sovereign/a11y-report.md:209, .sovereign/adapters.json:1328, .sovereign/analysis-summary.md:689, .sovereign/architecture-findings.json:199, .sovereign/architecture-rules.md:205, .sovereign/architecture.md:13602, .sovereign/asset-licenses.json:177, .sovereign/assumptions.md:1097, .sovereign/bootstrap-report.md:288, .sovereign/bootstrap.json:351, .sovereign/build-matrix.json:1681, .sovereign/changes.md:2300, .sovereign/cicd-report.md:282, .sovereign/cicd.json:343, .sovereign/completion-audit.json:1911, .sovereign/completion-audit.md:885, .sovereign/components.json:36970, .sovereign/connection-graph.json:15052, .sovereign/connection-health.json:19249, .sovereign/conventions.json:2332, .sovereign/conventions.md:765, .sovereign/cost-analysis.json:321, .sovereign/cost-sovereignty.md:219, .sovereign/decision-log.json:2450, .sovereign/decision-report.md:2080, .sovereign/decision-state.json:1357, .sovereign/definition-of-done.json:1394, .sovereign/delivery-manifest.json:7272, .sovereign/dependency-intel.json:899, .sovereign/dependency-report.md:310, .sovereign/design-findings.json:132"
+    },
+    {
+      "name": "the page reports the builder's own Definition-of-Done count and the result section makes no verified claim of its own",
+      "ok": true,
+      "detail": "Definition-of-Done: 14 of 14 checks met"
+    },
+    {
+      "name": "the generated data model is about the request (a notes table), not the default projects/tasks app",
+      "ok": true,
+      "detail": "tables: notes, tags"
+    },
+    {
+      "name": "the stored contract (what the checks measure) carries the typed request as its objective, not the README text",
+      "ok": true,
+      "detail": "A small notes app with tags: a Node"
+    },
+    {
+      "name": "the page says which contract the checks measure",
+      "ok": true,
+      "detail": "Contract derived from your request: note, tag; 9 requirements. The checks below measure this contract."
+    },
+    {
+      "name": "independent check: the builder's \"tests succeed\" criterion (true) agrees with a separate npm test (exit 0)",
+      "ok": true,
+      "detail": "{\"implementationExists\":true,\"dependenciesConnected\":true,\"buildSucceeds\":true,\"testsSucceed\":true,\"runtimeActionSucceeds\":true,\"noFakeImplementation\":true,\"securityGatesPass\":true,\"architectureSound\":true,\"privacyRespected\":true,\"accessibilityPass\":true,\"visualIntegrityPass\":true,\"licensesCompatible\":true,\"performanceHealthy\":true,\"acceptanceCriteriaPass\":true}"
+    },
+    {
+      "name": "the memory panel is shown after the run, and nothing has been sent to SovereignMind without a click",
+      "ok": true,
+      "detail": "Notes from this verified run | Written by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there. | Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED). | Stack that verified f"
+    },
+    {
+      "name": "the page offers notes only because the builder's own certificate says SOVEREIGN VERIFIED (certificate on disk: **SOVEREIGN VERIFIED**)",
+      "ok": true,
+      "detail": "**SOVEREIGN VERIFIED**"
+    },
+    {
+      "name": "after the click the notes exist in SovereignMind as PENDING, origin app_evidence, class external",
+      "ok": true,
+      "detail": "Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Def || Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, stora || To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its c"
+    },
+    {
+      "name": "before approval none of them can be recalled",
+      "ok": true
+    },
+    {
+      "name": "the notes name the request's entities and contain no sentence from the model",
+      "ok": true
+    },
+    {
+      "name": "the app lists exactly those waiting notes for review (id and text only)",
+      "ok": true,
+      "detail": "3 notes"
+    },
+    {
+      "name": "approving through the app shows a native confirmation with the exact note text, then approves",
+      "ok": true,
+      "detail": "Approve a note"
+    },
+    {
+      "name": "after approval that note (and only that one) is recallable",
+      "ok": true
+    },
+    {
+      "name": "its provenance still says app_evidence / external after approval (not raised to a user note)",
+      "ok": true
+    },
+    {
+      "name": "rejecting needs no dialog and removes the note from the waiting list",
+      "ok": true
+    },
+    {
+      "name": "the approved note is listed separately for review",
+      "ok": true,
+      "detail": "1 approved"
+    },
+    {
+      "name": "deleting an approved note asks natively, then removes it, and it can no longer be recalled",
+      "ok": true
+    },
+    {
+      "name": "a note that is not one of the builder's waiting notes cannot be decided through the app",
+      "ok": true,
+      "detail": "That note is not waiting for approval."
+    },
+    {
+      "name": "the app's audit logged the offer and all three decisions (approve, reject, delete) with sizes only (no note text)",
+      "ok": true
+    },
+    {
+      "name": "SovereignClaw starts (real process, fast scheduler for the test)",
+      "ok": true
+    },
+    {
+      "name": "the Claw events flag is turned on (native confirmation answered by the harness)",
+      "ok": true
+    },
+    {
+      "name": "a re-verify reminder exists in the real Claw scheduler (made as its owner would)",
+      "ok": true,
+      "detail": "200 cs-ws-s2-tLkdfs"
+    },
+    {
+      "name": "the scheduler's firing is read back by the app as ONE request for this project",
+      "ok": true,
+      "detail": "{\"id\":\"evt-ac2c478f9e3bb132\",\"project\":\"cs-ws-s2-tLkdfs\",\"scheduledFor\":\"2026-11-10T12:06:58.886Z\",\"earlier\":0}"
+    },
+    {
+      "name": "the request is shown in the real page with Re-verify now, and nothing ran or changed on disk while it waited",
+      "ok": true,
+      "detail": "Requests from SovereignClaw | A reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project's checks and refreshes its evidence files, the generated README and the deli"
+    },
+    {
+      "name": "the click re-verified the open project through the real builder (22 s)",
+      "ok": true,
+      "detail": "Re-verify finished for cs-ws-s2-tLkdfs: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records)."
+    },
+    {
+      "name": "what the page said matches the builder's own records on disk (counts and certificate)",
+      "ok": true,
+      "detail": "{\"n\":14,\"met\":14,\"pass\":true,\"at\":1794312443212}"
+    },
+    {
+      "name": "re-verifying refreshed only evidence and generated documentation (.sovereign, .data, delivery/, logs/, README.md); no source, test, database or package file changed (50 changed)",
+      "ok": true,
+      "detail": "none outside those folders"
+    },
+    {
+      "name": "Claw received the result as a fixed-shape event with no tools",
+      "ok": true,
+      "detail": "{\"project\":\"cs-ws-s2-tLkdfs\",\"outcome\":\"verified\",\"kind\":\"reverify\",\"checksMet\":14,\"checksTotal\":14}"
+    },
+    {
+      "name": "the request is consumed: no request is waiting any more",
+      "ok": true
+    },
+    {
+      "name": "the same request cannot be resolved (run) a second time",
+      "ok": true
+    },
+    {
+      "name": "the audit holds the report and the request decision with fingerprints only (no project name)",
+      "ok": true
+    }
+  ],
+  "welcomeHasButton": false,
+  "proposalPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML (Architecture)\nIntegrate API and in-memory store (Integrations)\nWrite tests for server and API (Testing)\nVerify server and tests (Verify (build, run, observe))\nDocument the project (Documentation)\nRun this plan\nDismiss",
+  "resultPanel": "Proposed plan (model-generated)\nSuggestions from a local model. Only steps for the builder's own specialists were kept. Nothing runs until you click Run this plan; running uses the normal builder and its checks, and these steps can write files in the current project.\nCreate project directory and files (Scaffold (DB, backend, auth, frontend))\nDefine project scope (Product (contract))\nDesign API and in-memory store (UI / design system)\nArchitect server and HTML (Architecture)\nIntegrate API and in-memory store (Integrations)\nWrite tests for server and API (Testing)\nVerify server and tests (Verify (build, run, observe))\nDocument the project (Documentation)\nContract derived from your request: note, tag; 9 requirements. The checks below measure this contract.\nResult, as reported by the builder's own checks\nCreate project directory and files: COMPLETE\nDefine project scope: ALREADY_MET\nDesign API and in-memory store: COMPLETE\nArchitect server and HTML: COMPLETE\nIntegrate API and in-memory store: ALREADY_MET\nWrite tests for server and API: ALREADY_MET\nVerify server and tests: COMPLETE\nDocument the project: ALREADY_MET\nDefinition-of-Done: 14 of 14 checks met\nNotes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind\nDismiss",
+  "runSeconds": 75,
+  "dod": {
+    "criteria": {
+      "implementationExists": true,
+      "dependenciesConnected": true,
+      "buildSucceeds": true,
+      "testsSucceed": true,
+      "runtimeActionSucceeds": true,
+      "noFakeImplementation": true,
+      "securityGatesPass": true,
+      "architectureSound": true,
+      "privacyRespected": true,
+      "accessibilityPass": true,
+      "visualIntegrityPass": true,
+      "licensesCompatible": true,
+      "performanceHealthy": true,
+      "acceptanceCriteriaPass": true
+    },
+    "verdict": null
+  },
+  "filesAfter": [
+    ".data/notes.json:232",
+    ".data/tags.json:28",
+    ".env.example:140",
+    ".github/release.yml:223",
+    ".github/workflows/ci.yml:812",
+    ".github/workflows/release.yml:1506",
+    ".gitignore:68",
+    ".gitlab-ci.yml:504",
+    ".sovereign/a11y-findings.json:1050",
+    ".sovereign/a11y-report.md:209",
+    ".sovereign/adapters.json:1328",
+    ".sovereign/analysis-summary.md:689",
+    ".sovereign/architecture-findings.json:199",
+    ".sovereign/architecture-rules.md:205",
+    ".sovereign/architecture.md:13602",
+    ".sovereign/asset-licenses.json:177",
+    ".sovereign/assumptions.md:1097",
+    ".sovereign/bootstrap-report.md:288",
+    ".sovereign/bootstrap.json:351",
+    ".sovereign/build-matrix.json:1681",
+    ".sovereign/changes.md:2300",
+    ".sovereign/cicd-report.md:282",
+    ".sovereign/cicd.json:343",
+    ".sovereign/completion-audit.json:1911",
+    ".sovereign/completion-audit.md:885",
+    ".sovereign/components.json:36970",
+    ".sovereign/connection-graph.json:15052",
+    ".sovereign/connection-health.json:19249",
+    ".sovereign/conventions.json:2332",
+    ".sovereign/conventions.md:765",
+    ".sovereign/cost-analysis.json:321",
+    ".sovereign/cost-sovereignty.md:219",
+    ".sovereign/decision-log.json:2450",
+    ".sovereign/decision-report.md:2080",
+    ".sovereign/decision-state.json:1357",
+    ".sovereign/definition-of-done.json:1394",
+    ".sovereign/delivery-manifest.json:7272",
+    ".sovereign/dependency-intel.json:899",
+    ".sovereign/dependency-report.md:310",
+    ".sovereign/design-findings.json:132",
+    ".sovereign/diagnostics/console-2026-11-10T12-06-13-009Z.json:559",
+    ".sovereign/diagnostics/console-2026-11-10T12-06-44-642Z.json:559",
+    ".sovereign/diagrams/component.mmd:12544",
+    ".sovereign/diagrams/dataflow.mmd:106",
+    ".sovereign/diagrams/system-context.mmd:471",
+    ".sovereign/documentation-index.json:629",
+    ".sovereign/documentation-report.md:374",
+    ".sovereign/evidence-ledger.json:4698",
+    ".sovereign/execution-evidence.json:3760",
+    ".sovereign/feasibility.json:1521",
+    ".sovereign/feature-graph.json:1256",
+    ".sovereign/feature-graph.md:458",
+    ".sovereign/interaction-inventory.json:4587",
+    ".sovereign/journey-evidence.json:1002",
+    ".sovereign/journey-report.md:305",
+    ".sovereign/known-issues.md:4520",
+    ".sovereign/license-report.json:470",
+    ".sovereign/localization-findings.json:328",
+    ".sovereign/localization-report.md:203",
+    ".sovereign/orchestrator-run.json:4082",
+    ".sovereign/otel-evidence.json:600",
+    ".sovereign/packaging-evidence.json:261",
+    ".sovereign/perf-findings.json:206",
+    ".sovereign/perf-report.json:196",
+    ".sovereign/pipeline-gaps.json:571",
+    ".sovereign/pipeline-graph.json:2452",
+    ".sovereign/pipeline-inventory.json:15928",
+    ".sovereign/privacy-findings.json:124",
+    ".sovereign/privacy-report.md:173",
+    ".sovereign/product-brief.md:2213",
+    ".sovereign/product-contract.json:13064",
+    ".sovereign/production-readiness.md:1581",
+    ".sovereign/project.json:210",
+    ".sovereign/quality-findings.json:2882",
+    ".sovereign/refactor-plan.json:541",
+    ".sovereign/refactor-report.md:506",
+    ".sovereign/registry-evidence.json:222",
+    ".sovereign/release-certificate.md:1532",
+    ".sovereign/release-notes.json:257",
+    ".sovereign/release-notes.md:1171",
+    ".sovereign/repairs/repair-ledger.md:92",
+    ".sovereign/requirement-traceability.json:4200",
+    ".sovereign/requirements-verification.json:11095",
+    ".sovereign/requirements.json:9186",
+    ".sovereign/risk-register.json:1550",
+    ".sovereign/runtime-trace.json:7190",
+    ".sovereign/security-findings.json:634",
+    ".sovereign/security-report.md:395",
+    ".sovereign/signing-evidence.json:540",
+    ".sovereign/simulation-report.json:1065",
+    ".sovereign/upgrade-plan.json:113",
+    ".sovereign/upgrade-report.md:196",
+    ".sovereign/visual-findings.json:3524",
+    ".sovereign/visual-observations.json:6491",
+    ".sovereign/visual-report.md:1485",
+    ".sovereign/wiring-trace.json:2273",
+    "CHANGELOG.md:1035",
+    "Dockerfile:262",
+    "Jenkinsfile:521",
+    "README.md:1673",
+    "RELEASE_NOTES.md:1171",
+    "SBOM.spdx.json:680",
+    "azure-pipelines.yml:391",
+    "bitbucket-pipelines.yml:273",
+    "db/migrations/001_init.down.sql:115",
+    "db/migrations/001_init.sql:469",
+    "delivery/MANIFEST.json:7272",
+    "delivery/README.md:1357",
+    "delivery/docs/API.md:3567",
+    "delivery/docs/CHANGELOG.md:1035",
+    "delivery/docs/DATABASE.md:2124",
+    "delivery/docs/DATA_MODEL.md:339",
+    "delivery/docs/DECISIONS.md:2080",
+    "delivery/docs/DEPLOYMENT.md:1870",
+    "delivery/docs/DEVELOPMENT.md:758",
+    "delivery/docs/README.md:1673",
+    "delivery/docs/RELEASE_NOTES.md:1171",
+    "delivery/docs/SBOM.spdx.json:680",
+    "delivery/docs/TROUBLESHOOTING.md:4013",
+    "delivery/docs/provenance.json:843",
+    "delivery/evidence/a11y-findings.json:1050",
+    "delivery/evidence/adapters.json:1328",
+    "delivery/evidence/architecture-findings.json:199",
+    "delivery/evidence/asset-licenses.json:177",
+    "delivery/evidence/bootstrap.json:351",
+    "delivery/evidence/build-matrix.json:1681",
+    "delivery/evidence/cicd.json:343",
+    "delivery/evidence/completion-audit.json:1911",
+    "delivery/evidence/components.json:36970",
+    "delivery/evidence/connection-graph.json:15052",
+    "delivery/evidence/connection-health.json:19249",
+    "delivery/evidence/conventions.json:2332",
+    "delivery/evidence/cost-analysis.json:321",
+    "delivery/evidence/decision-log.json:2450",
+    "delivery/evidence/decision-state.json:1357",
+    "delivery/evidence/definition-of-done.json:1394",
+    "delivery/evidence/delivery-manifest.json:7272",
+    "delivery/evidence/dependency-intel.json:899",
+    "delivery/evidence/design-findings.json:132",
+    "delivery/evidence/documentation-index.json:629",
+    "delivery/evidence/evidence-ledger.json:4698",
+    "delivery/evidence/execution-evidence.json:3760",
+    "delivery/evidence/feasibility.json:1521",
+    "delivery/evidence/feature-graph.json:1256",
+    "delivery/evidence/interaction-inventory.json:4587",
+    "delivery/evidence/journey-evidence.json:1002",
+    "delivery/evidence/license-report.json:470",
+    "delivery/evidence/localization-findings.json:328",
+    "delivery/evidence/otel-evidence.json:600",
+    "delivery/evidence/packaging-evidence.json:261",
+    "delivery/evidence/perf-findings.json:206",
+    "delivery/evidence/pipeline-gaps.json:571",
+    "delivery/evidence/pipeline-graph.json:2452",
+    "delivery/evidence/pipeline-inventory.json:15928",
+    "delivery/evidence/privacy-findings.json:124",
+    "delivery/evidence/product-contract.json:13064",
+    "delivery/evidence/project.json:210",
+    "delivery/evidence/quality-findings.json:2882",
+    "delivery/evidence/refactor-plan.json:541",
+    "delivery/evidence/registry-evidence.json:222",
+    "delivery/evidence/release-notes.json:257",
+    "delivery/evidence/requirement-traceability.json:4200",
+    "delivery/evidence/requirements-verification.json:11095",
+    "delivery/evidence/requirements.json:9186",
+    "delivery/evidence/risk-register.json:1550",
+    "delivery/evidence/runtime-trace.json:7190",
+    "delivery/evidence/security-findings.json:634",
+    "delivery/evidence/signing-evidence.json:540",
+    "delivery/evidence/simulation-report.json:1065",
+    "delivery/evidence/upgrade-plan.json:113",
+    "delivery/evidence/visual-findings.json:3524",
+    "delivery/evidence/visual-observations.json:6491",
+    "delivery/evidence/wiring-trace.json:2273",
+    "delivery/known-issues.md:4520",
+    "dist/app.css:1408",
+    "dist/app.js:2681",
+    "dist/design-tokens.css:334",
+    "dist/i18n.js:2828",
+    "dist/i18n/en.json:1132",
+    "dist/i18n/pseudo.json:1718",
+    "dist/index.html:1947",
+    "dist/manifest.json:159",
+    "docs/API.md:3567",
+    "docs/DATABASE.md:2124",
+    "docs/DATA_MODEL.md:339",
+    "docs/DECISIONS.md:2080",
+    "docs/DEPLOYMENT.md:1870",
+    "docs/DEVELOPMENT.md:758",
+    "docs/TROUBLESHOOTING.md:4013",
+    "logs/access.log:6970",
+    "otel-collector-config.yaml:637",
+    "otel-compose.yml:343",
+    "package.json:559",
+    "project-docs/api.md:194",
+    "project-docs/architecture.md:629",
+    "project-docs/constraints.md:490",
+    "project-docs/product-spec.md:257",
+    "project-docs/requirements.md:3598",
+    "provenance.json:843",
+    "public/app.css:1408",
+    "public/app.js:2681",
+    "public/design-tokens.css:334",
+    "public/i18n.js:2828",
+    "public/i18n/en.json:1132",
+    "public/i18n/pseudo.json:1718",
+    "public/index.html:1947",
+    "scripts/build.js:513",
+    "scripts/diagnose.js:1679",
+    "scripts/doctor.js:1746",
+    "scripts/lint.js:947",
+    "scripts/migrate.js:98",
+    "scripts/release.js:2611",
+    "scripts/setup.ps1:370",
+    "scripts/setup.sh:356",
+    "scripts/sign.js:2315",
+    "scripts/version.js:1139",
+    "server.js:10296",
+    "src/db.js:240",
+    "src/db.json.js:5208",
+    "src/db.pg.js:3739",
+    "src/otel.js:2072",
+    "src/schema.js:1930",
+    "src/services/note.js:844",
+    "src/services/tag.js:843",
+    "test/api.test.js:860",
+    "test/behaviour-note.test.js:2566",
+    "test/behaviour-tag.test.js:3660",
+    "test/db.test.js:536",
+    "test/entities-api.test.js:1398",
+    "test/entities.test.js:1311",
+    "test/page.test.js:12178",
+    "test/perf.test.js:2747"
+  ],
+  "tables": [
+    "notes",
+    "tags"
+  ],
+  "contractObjective": "A small notes app with tags: a Node",
+  "independentJudge": {
+    "ran": true,
+    "status": 0,
+    "tail": "✔ page: text typed by a user is escaped in the list (no markup is injected) (59.6174ms)\n[perf] {\"requests\":250,\"errors\":0,\"p50\":2,\"p95\":5,\"p99\":7,\"heapStartBytes\":6226624,\"heapEndBytes\":14051672,\"heapGrowthBytes\":7825048,\"heapSlopeBytesPerSample\":542312}\n✔ perf: p95 latency + no runaway memory over a load burst (687.1107ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2974.6923\nnpm notice run smallnotestags@0.1.0 test\nnpm notice run node --test --test-concurrency=1\n"
+  },
+  "statuses": [
+    "COMPLETE",
+    "ALREADY_MET",
+    "COMPLETE",
+    "COMPLETE",
+    "ALREADY_MET",
+    "ALREADY_MET",
+    "COMPLETE",
+    "ALREADY_MET"
+  ],
+  "runLog": [
+    {
+      "at": 1794312337535,
+      "tasks": [
+        "scaffold:scaffold",
+        "product:product",
+        "design:design",
+        "architect:architect",
+        "integration:integration",
+        "test:test",
+        "verify:verify",
+        "docs:docs"
+      ],
+      "ctxKeys": [
+        "objective",
+        "spec",
+        "contract"
+      ],
+      "ctxEntities": [
+        "note",
+        "tag"
+      ]
+    }
+  ],
+  "memoryPanel": "Notes from this verified run\nWritten by the app from its check results (not by a model). They stay pending in SovereignMind until you approve them there.\nBuilder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).\nStack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.\nTo verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).\nOffer these to SovereignMind",
+  "certificateVerified": true,
+  "certificateStatus": "**SOVEREIGN VERIFIED**",
+  "pendingNotes": [
+    {
+      "id": "mem-19d1e59ce2541c2f",
+      "text": "Builder result for \"cs-ws-s2-tLkdfs\": a web app with note, tag passed all 14 Definition-of-Done checks (SOVEREIGN VERIFIED).",
+      "trust": "external",
+      "status": "pending"
+    },
+    {
+      "id": "mem-000249b69f49bd86",
+      "text": "Stack that verified for \"cs-ws-s2-tLkdfs\": frontend vanilla, backend node, storage postgres, without sign-in.",
+      "trust": "external",
+      "status": "pending"
+    },
+    {
+      "id": "mem-58d45675ee1291ec",
+      "text": "To verify \"cs-ws-s2-tLkdfs\" again: open the project in the builder and run its checks, or run npm test in the generated folder (11 assertions were recorded in the last run).",
+      "trust": "external",
+      "status": "pending"
+    }
+  ],
+  "memoryAudit": [
+    {
+      "t": "2026-11-10T12:06:56.303Z",
+      "kind": "memory",
+      "outcome": "done",
+      "ms": 40,
+      "sha256": "dd1cad295a39087a3230211bc9b7865e886c5cbda1289c71a199ef1fdd6b2984",
+      "items": 3,
+      "proposed": 3,
+      "duplicates": 0
+    },
+    {
+      "t": "2026-11-10T12:06:56.800Z",
+      "kind": "note",
+      "decision": "approve"
+    },
+    {
+      "t": "2026-11-10T12:06:56.830Z",
+      "kind": "note",
+      "decision": "reject"
+    },
+    {
+      "t": "2026-11-10T12:06:56.868Z",
+      "kind": "note",
+      "decision": "delete"
+    }
+  ],
+  "clawRequest": {
+    "id": "evt-ac2c478f9e3bb132",
+    "project": "cs-ws-s2-tLkdfs",
+    "scheduledFor": "2026-11-10T12:06:58.886Z",
+    "earlier": 0
+  },
+  "clawBanner": "Requests from SovereignClaw\nA reminder only asks. Nothing runs until you click Re-verify now. Re-verifying runs the project's checks and refreshes its evidence files, the generated README and the delivery folder; it does not change the source code.\nSovereignClaw asks to re-verify cs-ws-s2-tLkdfs (scheduled 2026-11-10T12:06:58.886Z). Re-verify now Dismiss",
+  "consoleErrors": [
+    "Could not create web worker(s). Falling back to loading web worker code in main thread, which might cause UI freezes. Please see https://github.com/microsoft/monaco-editor#faq",
+    "workers are not available here",
+    "Could not create web worker(s). Falling back to loading web worker code in main thread, which might cause UI freezes. Please see https://github.com/microsoft/monaco-editor#faq",
+    "workers are not available here",
+    "Could not create web worker(s). Falling back to loading web worker code in main thread, which might cause UI freezes. Please see https://github.com/microsoft/monaco-editor#faq",
+    "workers are not available here",
+    "workers are not available here"
+  ],
+  "clawResult": "Re-verify finished for cs-ws-s2-tLkdfs: 14 of 14 checks met. Certificate: SOVEREIGN VERIFIED (as reported by the builder's own records).",
+  "reverifySeconds": 22,
+  "reverifyChangedFiles": [
+    ".sovereign/analysis-summary.md",
+    ".sovereign/architecture.md",
+    ".sovereign/changes.md",
+    ".sovereign/components.json",
+    ".sovereign/connection-graph.json",
+    ".sovereign/decision-state.json",
+    ".sovereign/definition-of-done.json",
+    ".sovereign/delivery-manifest.json",
+    ".sovereign/diagnostics/console-2026-11-10T12-07-21-407Z.json",
+    ".sovereign/diagrams/component.mmd",
+    ".sovereign/documentation-index.json",
+    ".sovereign/execution-evidence.json",
+    ".sovereign/known-issues.md",
+    ".sovereign/orchestrator-run.json",
+    ".sovereign/perf-findings.json",
+    ".sovereign/perf-report.md",
+    ".sovereign/pipeline-gaps.json",
+    ".sovereign/pipeline-graph.json",
+    ".sovereign/pipeline-inventory.json",
+    ".sovereign/release-certificate.md",
+    ".sovereign/requirement-traceability.json",
+    ".sovereign/requirements-verification.json",
+    ".sovereign/runtime-trace.json",
+    ".sovereign/simulation-report.json",
+    ".sovereign/visual-observations.json",
+    "README.md",
+    "delivery/MANIFEST.json",
+    "delivery/README.md",
+    "delivery/docs/README.md",
+    "delivery/evidence/components.json",
+    "delivery/evidence/connection-graph.json",
+    "delivery/evidence/decision-state.json",
+    "delivery/evidence/definition-of-done.json",
+    "delivery/evidence/delivery-manifest.json",
+    "delivery/evidence/documentation-index.json",
+    "delivery/evidence/execution-evidence.json",
+    "delivery/evidence/orchestrator-run.json",
+    "delivery/evidence/perf-findings.json",
+    "delivery/evidence/perf-report.json",
+    "delivery/evidence/pipeline-gaps.json",
+    "delivery/evidence/pipeline-graph.json",
+    "delivery/evidence/pipeline-inventory.json",
+    "delivery/evidence/requirement-traceability.json",
+    "delivery/evidence/requirements-verification.json",
+    "delivery/evidence/runtime-trace.json",
+    "delivery/evidence/simulation-report.json",
+    "delivery/evidence/visual-observations.json",
+    "delivery/known-issues.md",
+    "delivery/release-certificate.md",
+    "logs/access.log"
+  ],
+  "clawBuildEvent": {
+    "id": "evt-112f0b28c5281db5",
+    "type": "builder.build",
+    "payload": {
+      "project": "cs-ws-s2-tLkdfs",
+      "outcome": "verified",
+      "kind": "reverify",
+      "checksMet": 14,
+      "checksTotal": 14
+    },
+    "prompt": "Acknowledge this build result in one short sentence.",
+    "source": "api",
+    "tools": [],
+    "depth": 0,
+    "status": "running",
+    "attempts": 1,
+    "createdAt": "2026-11-10T12:07:28.741Z",
+    "startedAt": "2026-11-10T12:07:28.747Z"
+  },
+  "clawAudit": [
+    {
+      "t": "2026-11-10T12:07:07.863Z",
+      "kind": "claw-request",
+      "outcome": "run",
+      "folded": 1
+    },
+    {
+      "t": "2026-11-10T12:07:28.748Z",
+      "kind": "claw-report",
+      "outcome": "sent",
+      "sha256": "5401dee48ec1cd49244562c81430a5558df22a2da9a03e185a0518e1f77e0a11",
+      "event": "evt-112f0b28c5281db5"
+    },
+    {
+      "t": "2026-11-10T12:07:29.820Z",
+      "kind": "claw-request",
+      "outcome": "refused",
+      "decision": "run"
+    }
+  ]
+}

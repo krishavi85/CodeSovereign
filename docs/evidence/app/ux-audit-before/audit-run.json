@@ -1,0 +1,214 @@
+{
+  "when": "2026-11-09T22:45:37.139Z",
+  "electron": "43.6.0",
+  "model": "qwen2.5:7b-instruct",
+  "shots": [
+    "01-settings-agents-off",
+    "02-settings-switch-on",
+    "03-settings-starting",
+    "04-settings-both-running",
+    "05-chat-running-empty",
+    "06-chat-working",
+    "07-chat-answered",
+    "08-chat-after-stop",
+    "09-settings-file-access-off",
+    "10-settings-folder-chosen",
+    "11-settings-folder-refused",
+    "12-settings-file-access-on",
+    "13-chat-waiting-for-approval",
+    "15-chat-after-approval-receipt",
+    "17-chat-denied-with-runtime-note",
+    "18-chat-model-server-unreachable",
+    "19-chat-error-after-send",
+    "20-chat-narrow-1024",
+    "21-settings-narrow-1024"
+  ],
+  "a11y": {
+    "settings-off": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [
+        "10.5px \"Stopped\"",
+        "10.5px \"Stopped\"",
+        "10.5px \"Off\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"Turn on the experimental switch first\"",
+        "3.85:1 (12px) \"Enable file access…\""
+      ],
+      "tabbable": [
+        "INPUT \"\"",
+        "BUTTON \"Choose folder…\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-empty": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [
+        "10.5px \"Running\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"New chat\"",
+        "3.85:1 (12px) \"Send\""
+      ],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"New chat\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-busy": {
+      "unnamed": [],
+      "clickableNotFocusable": [
+        "DIV.sov-sess active \"In two sentences, what can you help me w\""
+      ],
+      "smallText": [
+        "10.5px \"Running\"",
+        "11px \"SovereignMind\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"New chat\""
+      ],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"New chat\"",
+        "BUTTON \"Stop generating\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-conversation": {
+      "unnamed": [],
+      "clickableNotFocusable": [
+        "DIV.sov-sess active \"In two sentences, what can you help me w\""
+      ],
+      "smallText": [
+        "10.5px \"Running\"",
+        "11px \"SovereignMind\"",
+        "11.5px \"Generation stopped.\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"New chat\"",
+        "3.85:1 (12px) \"Send\""
+      ],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"New chat\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "settings-file-access": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [
+        "10.5px \"Running\"",
+        "10.5px \"Running\"",
+        "10.5px \"Off\"",
+        "11px \"Chosen\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"Enable file access…\""
+      ],
+      "tabbable": [
+        "INPUT \"\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Choose a different folder…\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "chat-with-notes-receipts": {
+      "unnamed": [],
+      "clickableNotFocusable": [
+        "DIV.sov-sess active \"Please create a new file meeting-notes.t\"",
+        "DIV.sov-sess \"In two sentences, what can you help me w\""
+      ],
+      "smallText": [
+        "10.5px \"Running\"",
+        "11px \"SovereignMind\"",
+        "11px \"SovereignMind\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"New chat\"",
+        "3.85:1 (12px) \"Send\""
+      ],
+      "tabbable": [
+        "BUTTON \"Approvals open in a separate, isolated window\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"New chat\"",
+        "TEXTAREA \"\"",
+        "BUTTON \"Send\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    },
+    "settings-narrow": {
+      "unnamed": [],
+      "clickableNotFocusable": [],
+      "smallText": [
+        "10.5px \"Running\"",
+        "10.5px \"Running\"",
+        "10.5px \"Off\"",
+        "11px \"Chosen\""
+      ],
+      "lowContrast": [
+        "3.85:1 (12px) \"Enable file access…\""
+      ],
+      "tabbable": [
+        "INPUT \"\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Stop\"",
+        "BUTTON \"Choose a different folder…\""
+      ],
+      "overflowX": false,
+      "textareaLabel": []
+    }
+  },
+  "timings": {
+    "startBothMs": 869,
+    "firstAnswerMs": 6581,
+    "approvalWindowOpenedByItself": false
+  },
+  "notes": [
+    "screenshot 01-settings-agents-off",
+    "a11y settings-off done",
+    "screenshot 02-settings-switch-on",
+    "screenshot 03-settings-starting",
+    "both started via buttons: true in 869 ms",
+    "screenshot 04-settings-both-running",
+    "screenshot 05-chat-running-empty",
+    "a11y chat-empty done",
+    "screenshot 06-chat-working",
+    "a11y chat-busy done",
+    "first answer in 6581 ms",
+    "screenshot 07-chat-answered",
+    "screenshot 08-chat-after-stop",
+    "a11y chat-conversation done",
+    "screenshot 09-settings-file-access-off",
+    "screenshot 10-settings-folder-chosen",
+    "screenshot 11-settings-folder-refused",
+    "screenshot 12-settings-file-access-on",
+    "a11y settings-file-access done",
+    "screenshot 13-chat-waiting-for-approval",
+    "screenshot 15-chat-after-approval-receipt",
+    "screenshot 17-chat-denied-with-runtime-note",
+    "a11y chat-with-notes-receipts done",
+    "screenshot 18-chat-model-server-unreachable",
+    "screenshot 19-chat-error-after-send",
+    "screenshot 20-chat-narrow-1024",
+    "screenshot 21-settings-narrow-1024",
+    "a11y settings-narrow done"
+  ]
+}

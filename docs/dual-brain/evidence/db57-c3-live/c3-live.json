@@ -1,0 +1,132 @@
+{
+ "startedAt": "2026-11-12T21:07:49.141Z",
+ "checks": [
+  {
+   "name": "two runs were created and wait for approval",
+   "pass": true,
+   "detail": [
+    {
+     "ok": true,
+     "runId": "drun_4f89f99796c4d905",
+     "status": "awaiting_approval"
+    },
+    {
+     "ok": true,
+     "runId": "drun_a75b486b912ef1e8",
+     "status": "awaiting_approval"
+    }
+   ]
+  },
+  {
+   "name": "the project folder (with the junction) was opened through the app's own workspace bridge",
+   "pass": true,
+   "detail": {
+    "ok": true
+   }
+  },
+  {
+   "name": "run \"link\" ended verified with a stored patch proposal",
+   "pass": true,
+   "detail": "verified"
+  },
+  {
+   "name": "run \"clean\" ended verified with a stored patch proposal",
+   "pass": true,
+   "detail": "verified"
+  },
+  {
+   "name": "IPC: the proposal behind the junction is REFUSED (through_link); the contract filter had accepted its name",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "artifactId": "dart_b31b8392425b4347",
+    "workspaceOpen": true,
+    "clean": false,
+    "verdicts": [
+     {
+      "target": "link/evil.txt",
+      "status": "rejected",
+      "code": "through_link",
+      "reason": "the path leads out of the project through a symlink or junction"
+     }
+    ]
+   }
+  },
+  {
+   "name": "IPC: the clean new file passes the workspace guard",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "artifactId": "dart_4b79249e576426f0",
+    "workspaceOpen": true,
+    "clean": true,
+    "verdicts": [
+     {
+      "target": "src/new-c3.txt",
+      "status": "ok",
+      "code": "ok",
+      "reason": "passes the workspace guard"
+     }
+    ]
+   }
+  },
+  {
+   "name": "IPC: neither answer contains an absolute path, the temp folders or file content",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "screen: the Dual-Brain proposal box shows \"Workspace guard (preflight)\", the refusal with its reason, and that a pass is not a permission",
+   "pass": true,
+   "detail": "Proposal (display only)\n{\n  \"schemaVersion\": 1,\n  \"summary\": \"Patch: \",\n  \"changes\": [\n    {\n      \"target\": \"link/evil.txt\",\n      \"op\": \"create\",\n      \"content\": \"implemented hello\\n\"\n    }\n  ]\n}\nCheck against the open project\nRead-only: nothing is written to the project.\nWorkspace guard (preflight)\n1 of 1 file(s) are refused; this proposal cannot be applied as it is. A pass is not a permission"
+  },
+  {
+   "name": "screen: the verifier checks of a verified run read pass (regression guard: they once all read fail because the page read the wrong field)",
+   "pass": true,
+   "detail": "Independent structural check\n\nThe structural check looks at the shape of the patch: it parses, matches the contract, uses safe file names, stays within size limits, contains no secrets or embedded ins"
+  },
+  {
+   "name": "screen: the clean proposal shows \"pass the application's own workspace guard\"",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "NOTHING was written: the project folder and the folder behind the junction are exactly as before",
+   "pass": true,
+   "detail": {
+    "before": "link@|src/|src\\a.js",
+    "after": "link@|src/|src\\a.js"
+   }
+  }
+ ],
+ "checkLink": {
+  "ok": true,
+  "artifactId": "dart_b31b8392425b4347",
+  "workspaceOpen": true,
+  "clean": false,
+  "verdicts": [
+   {
+    "target": "link/evil.txt",
+    "status": "rejected",
+    "code": "through_link",
+    "reason": "the path leads out of the project through a symlink or junction"
+   }
+  ]
+ },
+ "checkClean": {
+  "ok": true,
+  "artifactId": "dart_4b79249e576426f0",
+  "workspaceOpen": true,
+  "clean": true,
+  "verdicts": [
+   {
+    "target": "src/new-c3.txt",
+    "status": "ok",
+    "code": "ok",
+    "reason": "passes the workspace guard"
+   }
+  ]
+ },
+ "pass": true,
+ "endedAt": "2026-11-12T21:08:16.034Z"
+}

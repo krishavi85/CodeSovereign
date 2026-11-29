@@ -117,7 +117,9 @@
     if (m && m.files) return { measured: true, pct: 100, basis: (m.files || []).length + ' files in the delivery archive (delivery/manifest.json)' };
     if (hasDelivery) return { measured: true, pct: 80, basis: 'a /delivery bundle exists (no manifest)' };
     var cert = S() && S().read('release-certificate.md');
-    if (cert && /SOVEREIGN VERIFIED/.test(cert)) return { measured: true, pct: 60, basis: 'a release certificate exists; delivery archive not assembled' };
+    // a certificate exists for a record in which nothing failed (this says nothing about how well it is proven)
+    var rec = j('definition-of-done.json');
+    if (cert && rec && rec.PASS === true) return { measured: true, pct: 60, basis: 'a release certificate exists; delivery archive not assembled' };
     return { measured: false, pct: 0, basis: 'no delivery bundle assembled (Engine.Delivery.write())' };
   }
 

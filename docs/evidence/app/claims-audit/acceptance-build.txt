@@ -1,0 +1,147 @@
+
+(node:22888) electron: Failed to load URL: http://localhost:4319/ with error: ERR_CONNECTION_REFUSED
+(Use `electron --trace-warnings ...` to show where the warning was created)
+
+[acceptance-build] ---- report ----
+{
+  "generated": {
+    "files": 36,
+    "entities": [
+      "user",
+      "session",
+      "project",
+      "task"
+    ],
+    "has": [
+      "/server.js",
+      "/src/db.js",
+      "/src/auth.js",
+      "/db/migrations/001_init.sql",
+      "/package.json",
+      "/test/db.test.js",
+      "/test/api.test.js",
+      "/public/index.html",
+      "/.github/workflows/ci.yml",
+      "/Dockerfile"
+    ],
+    "migrationHasFK": true,
+    "serverIsHttp": true
+  },
+  "contract": {
+    "requirements": 4,
+    "machineCriteria": 4
+  },
+  "execute": {
+    "ok": true,
+    "gates": {
+      "testsPass": true,
+      "buildPasses": true,
+      "lintClean": true,
+      "typesClean": null
+    },
+    "steps": {
+      "test": 0,
+      "build": 0,
+      "lint": 0
+    }
+  },
+  "observe": {
+    "ok": true,
+    "url": "http://localhost:4319/#main",
+    "controlsExercised": 3,
+    "byStatus": {
+      "REAL": 3,
+      "HIDDEN": 3
+    },
+    "apiCalls": 1,
+    "realControls": [
+      "Skip to content",
+      "Sign in",
+      "Create account"
+    ],
+    "fakeControls": []
+  },
+  "graph": {
+    "brokenTotal": 42,
+    "brokenReal": 0,
+    "realList": [],
+    "allList": [
+      "fs:MISSING",
+      "path:MISSING",
+      "fs:MISSING",
+      "path:MISSING",
+      "fs:MISSING",
+      "path:MISSING",
+      "vm:MISSING",
+      "fs:MISSING",
+      "path:MISSING",
+      "child_process:MISSING",
+      "fs:MISSING",
+      "path:MISSING",
+      "crypto:MISSING",
+      "fs:MISSING",
+      "path:MISSING",
+      "node:path:MISSING",
+      "node:os:MISSING",
+      "node:test:MISSING",
+      "node:assert:MISSING",
+      "node:path:MISSING"
+    ]
+  },
+  "gate": {
+    "criteria": {
+      "implementationExists": true,
+      "dependenciesConnected": true,
+      "buildSucceeds": true,
+      "testsSucceed": true,
+      "runtimeActionSucceeds": true,
+      "noFakeImplementation": true,
+      "securityGatesPass": true,
+      "architectureSound": true,
+      "privacyRespected": true,
+      "accessibilityPass": true,
+      "visualIntegrityPass": true,
+      "licensesCompatible": true,
+      "performanceHealthy": true,
+      "acceptanceCriteriaPass": true
+    },
+    "PASS": true,
+    "assertions": 4,
+    "failing": [],
+    "certificate": true
+  },
+  "sovereignFiles": 84
+}
+[acceptance-build] --------------------
+
+[acceptance-build] PASS GENERATE: a repo-scale project (>= 20 files)  — 36 files · entities: user,session,project,task
+[acceptance-build] PASS GENERATE: backend + data layer + auth + migrations + tests + CI all present  — 10/10
+[acceptance-build] PASS GENERATE: server is a real HTTP server; migration has FK + ON DELETE
+[acceptance-build] PASS DETECT: Sovereign analysed the generated repo  — 84 .sovereign files
+[acceptance-build] PASS CONTRACT: derived with machine-checkable criteria
+[acceptance-build] PASS EXECUTE: the generated app’s real npm test + build + lint all pass  — {"test":0,"build":0,"lint":0}
+[acceptance-build] PASS OBSERVE: the generated app booted and was crawled  — http://localhost:4319/#main · {"REAL":3,"HIDDEN":3}
+[acceptance-build] PASS OBSERVE: a real control was observed, nothing observed fake  — real=["Skip to content","Sign in","Create account"] fake=[]
+[acceptance-build] PASS GRAPH: no real broken dependency edges in the generated code  — 0 / 42
+[acceptance-build] PASS GATE: implementationExists  — true
+[acceptance-build] PASS GATE: dependenciesConnected  — true
+[acceptance-build] PASS GATE: buildSucceeds  — true
+[acceptance-build] PASS GATE: testsSucceed  — true
+[acceptance-build] PASS GATE: runtimeActionSucceeds  — true
+[acceptance-build] PASS GATE: noFakeImplementation  — true
+[acceptance-build] PASS GATE: securityGatesPass  — true
+[acceptance-build] PASS GATE: architectureSound  — true
+[acceptance-build] PASS GATE: privacyRespected  — true
+[acceptance-build] PASS GATE: accessibilityPass  — true
+[acceptance-build] PASS GATE: visualIntegrityPass  — true
+[acceptance-build] PASS GATE: licensesCompatible  — true
+[acceptance-build] PASS GATE: performanceHealthy  — true
+[acceptance-build] PASS GATE: acceptanceCriteriaPass  — true
+[acceptance-build] PASS DEFINITION-OF-DONE PASSES for the generated app  — assertions=4
+[acceptance-build] PASS Sovereign Release Certificate: SOVEREIGN VERIFIED
+[acceptance-build] PASS renderer produced no console errors
+
+[acceptance-build] 26/26 checks passed
+[acceptance-build] PASS
+[acceptance-build] reaped :4319 orphan ["0"]
+exit=0

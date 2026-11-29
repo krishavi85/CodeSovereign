@@ -26,6 +26,7 @@ function makeWin() {
     }
   };
   vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'engine.dod.js'), 'utf8'), win, { filename: 'engine.dod.js' });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'dist', 'engine.delivery.js'), 'utf8'), win, { filename: 'engine.delivery.js' });
   return win;
 }
@@ -39,7 +40,7 @@ module.exports = async function (t) {
   // ---- seed a verified run ----
   Sov.write('product-contract.json', { name: 'taskboard', type: 'web-app', requirements: [{ statement: 'CRUD tasks', priority: 'mandatory' }] });
   Sov.write('evidence-ledger.json', { claims: [{ id: 'C1', evidence: 'execution-evidence.json', confidence: 'high' }] });
-  Sov.write('definition-of-done.json', { pass: true, criteria: { implementationExists: true, buildSucceeds: true, testsSucceed: true, accessibilityPass: true, performanceHealthy: true }, failing: [] });
+  Sov.write('definition-of-done.json', { PASS: true, level: 'verified', pass: true, criteria: { implementationExists: true, buildSucceeds: true, testsSucceed: true, accessibilityPass: true, performanceHealthy: true }, failing: [] });
   Sov.write('execution-evidence.json', { ok: true, summary: 'npm test 42/42, build ok' });
   Sov.write('a11y-findings.json', { score: 98, byImpact: {} });
   Sov.write('perf-findings.json', { present: true, p50: 3, p95: 21, p99: 55, errors: 0, leak: false });
@@ -91,6 +92,6 @@ module.exports = async function (t) {
   const win2 = makeWin();
   win2.Engine.Sovereign.write('definition-of-done.json', { pass: false, criteria: { implementationExists: true, testsSucceed: false }, failing: ['testsSucceed'] });
   const m2 = win2.Engine.Delivery.manifest();
-  t.equal('manifest: no cert + failing DoD -> INCOMPLETE', m2.verdict, 'INCOMPLETE');
+  t.equal('manifest: no cert + failing DoD -> NOT VERIFIED', m2.verdict, 'NOT VERIFIED');
   t.equal('manifest: failing criteria listed', m2.definitionOfDone.failing[0], 'testsSucceed');
 };

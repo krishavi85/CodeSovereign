@@ -32,7 +32,9 @@
     { id: 'product', label: 'Product', needs: [],
       run: function (ctx) {
         if (!Engine.Contract) return Promise.resolve({ note: 'Engine.Contract not loaded' });
-        return Engine.Contract.derive({ useLLM: (ctx && ctx.useLLM) !== false }).then(function (c) {
+        // a contract already derived from the person's request (and stored) is kept: re-deriving from the README would replace it with a generic one
+        if (ctx && ctx.contract && Array.isArray(ctx.contract.requirements)) return Promise.resolve({ report: { requirements: ctx.contract.requirements.length, machine: ctx.contract.totals && ctx.contract.totals.withMachineCriteria }, note: 'product contract kept (derived from the request)' });
+        return Engine.Contract.derive({ prompt: ctx && ctx.objective, useLLM: (ctx && ctx.useLLM) !== false }).then(function (c) {
           return { report: { requirements: (c.requirements || []).length, machine: c.totals && c.totals.withMachineCriteria }, note: 'product contract derived' };
         });
       } },
@@ -79,7 +81,7 @@
         if (allowed('observe')) chain = chain.then(function () { return S.observe({ max: 25 }).catch(function () {}); });
         return chain.then(function () { try { S.analyze(); } catch (_) {} return flush(); }).then(function () {
           var ev = null; try { ev = JSON.parse(S.read('execution-evidence.json') || 'null'); } catch (_) {}
-          return { evidence: ev && ev.gates, note: 'verified' };
+          return { evidence: ev && ev.gates, note: 'analysis, tests and observation finished' };
         });
       } },
 
@@ -130,8 +132,9 @@
         try { Engine.Ledger && Engine.Ledger.build(); } catch (_) {}
         var dod = Engine.DoD.evaluate();
         var cert = ''; try { cert = Engine.DoD.certificate(); } catch (_) {}
-        return Promise.resolve({ report: { pass: dod.PASS, failing: Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }) },
-          note: dod.PASS ? 'SOVEREIGN VERIFIED' : 'not verified: ' + Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }).join(', ') });
+        var level = Engine.DoD.levelOf(dod);
+        return Promise.resolve({ report: { pass: dod.PASS, level: level, failing: Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }) },
+          note: dod.PASS ? Engine.DoD.headline(level) : 'not verified: ' + Object.keys(dod.criteria || {}).filter(function (k) { return !dod.criteria[k]; }).join(', ') });
       } }
   ];
 
@@ -155,8 +158,7 @@
     });
     return chain.then(function () {
       var dod = Engine.DoD && Engine.DoD.load();
-      var cert = ''; try { cert = (Engine.Sovereign && Engine.Sovereign.read('release-certificate.md')) || ''; } catch (_) {}
-      var rec = { at: Date.now(), autonomy: auto() && auto().get(), ran: ran, dod: dod, sovereignVerified: /SOVEREIGN VERIFIED/.test(cert) };
+      var rec = { at: Date.now(), autonomy: auto() && auto().get(), ran: ran, dod: dod, sovereignVerified: !!(Engine.DoD && Engine.DoD.levelOf(dod) === 'verified') };
       try { Engine.Sovereign && Engine.Sovereign.write('agents-run.json', rec); } catch (_) {}
       return rec;
     });

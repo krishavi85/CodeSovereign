@@ -1,0 +1,25 @@
+diff --git a/agents/shared/approvals.js b/agents/shared/approvals.js
+index 6b84a47..83e6ee0 100644
+--- a/agents/shared/approvals.js
++++ b/agents/shared/approvals.js
+@@ -17,11 +17,18 @@ class ApprovalQueue {
+     const p = this.pending.get(id);
+     if (!p) return false;
+     clearTimeout(p.timer); this.pending.delete(id);
+-    p.resolve({ decision, reason: why || 'decided by the user' });
++    // M3.8 proposal: the answer names the request it answers (id), the operation hash the request carried (bind) and when it was settled, so a consumer can
++    // reject an answer that belongs to another request or operation and can record an approval reference. Additive: existing consumers ignore the new fields.
++    p.resolve({ decision, reason: why || 'decided by the user', id, bind: p.info && p.info.bind !== undefined ? p.info.bind : undefined, decidedAt: now() });
+     this.onChange('decided', { id, decision });
+     return true;
+   }
+-  decide(id, decision) { return this._settle(id, decision === 'allow' ? 'allow' : 'deny'); }
++  // optional `bind`: the operation hash the user was shown. When given, an approval for a request that carries a different hash is refused (the request stays pending).
++  decide(id, decision, bind) {
++    const p = this.pending.get(id);
++    if (p && decision === 'allow' && bind !== undefined && p.info && p.info.bind !== undefined && p.info.bind !== bind) return false;
++    return this._settle(id, decision === 'allow' ? 'allow' : 'deny');
++  }
+   list() { return Array.from(this.pending.values()).map((p) => ({ id: p.id, createdAt: p.createdAt, info: p.info })); }
+   denyAll(why) { for (const id of Array.from(this.pending.keys())) this._settle(id, 'deny', why || 'shutting down'); }
+ }

@@ -1,0 +1,90 @@
+{
+ "when": "2026-11-15T18:37:22.374Z",
+ "label": "built and launched in an emulator, NOT isolated",
+ "phases": {
+  "build": {
+   "status": "passed",
+   "reason": null,
+   "stages": [
+    {
+     "id": "toolchain",
+     "status": "passed",
+     "ms": 7
+    },
+    {
+     "id": "dependencyResolution",
+     "status": "passed",
+     "ms": 17695
+    },
+    {
+     "id": "build",
+     "status": "passed",
+     "ms": 24432
+    },
+    {
+     "id": "unitTests",
+     "status": "passed",
+     "ms": 24369
+    },
+    {
+     "id": "apkInspection",
+     "status": "passed",
+     "ms": 13
+    }
+   ]
+  },
+  "emulator": {
+   "status": "passed",
+   "failedStep": null,
+   "reason": null,
+   "seconds": 155,
+   "steps": [
+    {
+     "id": "gate",
+     "status": "passed",
+     "ms": 14
+    },
+    {
+     "id": "accel",
+     "status": "passed",
+     "ms": 152
+    },
+    {
+     "id": "avd",
+     "status": "passed",
+     "ms": 1876
+    },
+    {
+     "id": "boot",
+     "status": "passed",
+     "ms": 133694
+    },
+    {
+     "id": "install",
+     "status": "passed",
+     "ms": 5710
+    },
+    {
+     "id": "launch",
+     "status": "passed",
+     "ms": 3942
+    },
+    {
+     "id": "observe",
+     "status": "passed",
+     "ms": 1291
+    },
+    {
+     "id": "shutdown",
+     "status": "passed",
+     "ms": 1942
+    }
+   ],
+   "accel": "accel: 0 WHPX(10.0.26300) is installed and usable. accel ",
+   "applicationId": "com.codesovereign.workoutlog",
+   "processAlive": true,
+   "crashed": false,
+   "logcatTail": "11-15 15:40:57.744  1835  1835 I ActivityThread: ApplicationInfo updating for com.codesovereign.workoutlog, new timestamp: 128549\r\n11-15 15:40:57.984   708   806 D CoreBackPreview: Window{3ff44aa u0 com.codesovereign.workoutlog/com.codesovereign.workoutlog.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@844a250, mPriority=-1, mIsAnimationCallback=false, mOverrideBehavior=0}\r\n11-15 15:40:58.813   708  1734 I WindowManager: finishDrawing of relaunch: Window{3ff44aa u0 com.codesovereign.workoutlog/com.codesovereign.workoutlog.MainActivity} 1789ms\r\n11-15 15:40:59.288   708   746 D LauncherAppsService: onPackageAdded: triggering onPackageAdded for user=UserHandle{0}, packageName=com.codesovereign.workoutlog\r\n11-15 15:40:59.335   708   741 I BLASTSyncEngine: Unfinished container: Task{6edbaca #7 type=standard A=10216:com.codesovereign.workoutlog}\r\n11-15 15:40:59.335   708   741 I BLASTSyncEngine:   Window{6a2ffb3 u0 Splash Screen com.codesovereign.workoutlog} DRAW_PENDING\r\n11-15 15:40:59.335   708   741 I BLASTSyncEngine:   Window{3ff44aa u0 com.codesovereign.workoutlog/com.codesovereign.workoutlog.MainActivity} HAS_DRAWN\r\n11-15 15:40:59.419   708   847 I ImeTracker: com.codesovereign.workoutlog:71d8451: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false\r\n11-15 15:40:59.580  1835  1835 I ImeTracker: com.codesovereign.workoutlog:71d8451: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN\r\n11-15 15:40:59.597  1554  1554 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1293 onStartInput(EditorInfo{EditorInfo{packageName=com.codesovereign.workoutlog, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)\r\n11-15 15:40:59.600   708   806 W PackageConfigPersister: App-specific configuration not found for packageName: com.codesovereign.workoutlog and userId: 0\r\n11-15 15:41:00.204   708   738 I ActivityTaskManager: Displayed com.codesovereign.workoutlog/.MainActivity for user 0: +5s546ms\r"
+  }
+ }
+}

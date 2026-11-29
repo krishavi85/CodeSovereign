@@ -1,0 +1,187 @@
+{
+ "when": "2026-11-16T01:18:07.047Z",
+ "what": "a project built inside Windows Sandbox",
+ "label": "built / unit-tested inside Windows Sandbox (a disposable VM: toolchain and project read-only, your other files not mapped, network on for dependencies); not \"verified\"",
+ "runId": "sbx_3c4c485e2f2c",
+ "status": "passed",
+ "reason": null,
+ "failedStage": null,
+ "seconds": 499,
+ "stages": [
+  {
+   "id": "toolchain",
+   "status": "passed"
+  },
+  {
+   "id": "dependencyResolution",
+   "status": "passed",
+   "ms": 178000,
+   "dependencies": 61
+  },
+  {
+   "id": "build",
+   "status": "passed",
+   "ms": 190000
+  },
+  {
+   "id": "unitTests",
+   "status": "passed",
+   "ms": 98000,
+   "tests": 2
+  },
+  {
+   "id": "apkInspection",
+   "status": "passed"
+  }
+ ],
+ "resolution": {
+  "count": 61
+ },
+ "unitTests": {
+  "suites": 1,
+  "tests": 2,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0
+ },
+ "apk": {
+  "bytes": 5766141,
+  "sha256": "bcc946824558decf304ffb265f67994f856ec030031ac2c4c447fa999ed2c036"
+ },
+ "controls": {
+  "pass": true,
+  "checks": [
+   {
+    "name": "the host canary outside the mapped folders is not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host projects folder and the host user profile are not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host's own toolchain path is not visible inside (it is reached only through the read-only mapping)",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "writing to the toolchain (root and SDK) is refused",
+    "pass": true,
+    "detail": {
+     "root": "refused",
+     "sdk": "refused"
+    }
+   },
+   {
+    "name": "writing to or deleting in the read-only project snapshot is refused",
+    "pass": true,
+    "detail": {
+     "write": "refused",
+     "del": "refused"
+    }
+   },
+   {
+    "name": "the Sandbox's Users folder has no host profile name",
+    "pass": true,
+    "detail": null
+   }
+  ],
+  "networkOn": true
+ },
+ "unexpectedOutputs": [],
+ "ledgerValid": true,
+ "ledgerEntries": [
+  {
+   "seq": 2,
+   "prev": "c323357249657b9d1c5ba279ac367fa6821309511c7b874198e5c0fdfeb922fc",
+   "at": "2026-11-16T01:09:48.641Z",
+   "event": "started",
+   "runId": "sbx_3c4c485e2f2c",
+   "sandbox": {
+    "wsbSha256": "6237d3a3524e689f85ca5129a940448ca75f689df0412c689bd9c5ac3cca94d9",
+    "networking": "Enable",
+    "clipboard": "Disable",
+    "printers": "Disable",
+    "audioVideo": "Disable",
+    "vGpu": "Disable",
+    "mapped": [
+     {
+      "sandbox": "C:\\sbx\\toolchain",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\in",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\out",
+      "mode": "read-write"
+     }
+    ]
+   },
+   "command": "powershell -File C:\\sbx\\in\\run-build.ps1",
+   "driverSha256": "36171f71d9c0968fb4843942e528ee1d34f5eacbd0a29f88fc0c13305a9c3912",
+   "project": {
+    "name": "a5-project",
+    "files": 16,
+    "bytes": 7204,
+    "treeSha256": "b53a0a72d088c50a0c9fdddbf6cc93d8980fecda2bc3ae7a35c19788394e8b0e"
+   },
+   "toolchain": {
+    "matrix": {
+     "jdkMajor": 17,
+     "gradle": "8.13",
+     "agp": "8.13.2",
+     "kotlin": "2.1.21",
+     "apiLevel": 36,
+     "platform": "android-36",
+     "buildTools": "35.0.0"
+    },
+    "provisionLedgerSha256": "0ae05395cec5ca93adcfa59879d7c0a0783a014c3e7d2d0d49781223bcc2e4f4"
+   },
+   "hash": "9a171afde718611b879999caa9e5f92fb56f8ea3b72c5c447b96a9f9bade7eb6"
+  },
+  {
+   "seq": 3,
+   "prev": "9a171afde718611b879999caa9e5f92fb56f8ea3b72c5c447b96a9f9bade7eb6",
+   "at": "2026-11-16T01:18:07.037Z",
+   "event": "finished",
+   "runId": "sbx_3c4c485e2f2c",
+   "outcome": "ok",
+   "status": "passed",
+   "reason": null,
+   "seconds": 498,
+   "stages": [
+    {
+     "id": "toolchain",
+     "status": "passed"
+    },
+    {
+     "id": "dependencyResolution",
+     "status": "passed"
+    },
+    {
+     "id": "build",
+     "status": "passed"
+    },
+    {
+     "id": "unitTests",
+     "status": "passed"
+    },
+    {
+     "id": "apkInspection",
+     "status": "passed"
+    }
+   ],
+   "controlsPass": true,
+   "unexpectedOutputs": 0,
+   "apkSha256": "bcc946824558decf304ffb265f67994f856ec030031ac2c4c447fa999ed2c036",
+   "apkBytes": 5766141,
+   "dependencies": 61,
+   "tests": 2,
+   "hash": "697996d4c73d733357916b343e92441e054bca03cbc9aba33c6126f653b826eb"
+  }
+ ]
+}

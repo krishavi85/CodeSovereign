@@ -1,0 +1,180 @@
+{
+  "probedAt": "2026-11-10T22:24:40.762Z",
+  "host": {
+    "platform": "win32",
+    "node": "24.22.0",
+    "machineTimeZone": "America/Paramaribo"
+  },
+  "fts5_node": {
+    "sqliteVersion": "3.53.4",
+    "exactTermQuery": [
+      {
+        "id": 2,
+        "status": "ACCEPTED",
+        "rank": -0.472
+      }
+    ],
+    "apiNameQuery": [
+      {
+        "id": 1,
+        "status": "ACCEPTED",
+        "rank": -0.495
+      }
+    ],
+    "statusFilterNeededInQueryLayer": [
+      "QUARANTINED"
+    ],
+    "afterUpdateOldTermGone": true,
+    "afterDeleteGone": true,
+    "integrityCheck": "ok",
+    "ok": true
+  },
+  "fts5_electronMain": {
+    "electron": "43.6.0",
+    "sqlite": "3.53.4",
+    "match": 1
+  },
+  "fts5_python": {
+    "ok": true,
+    "output": "3.15.0 3.53.4 1"
+  },
+  "ssrfHelper": [
+    {
+      "address": "127.0.0.1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "10.0.0.5",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "172.16.0.1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "172.31.255.255",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "192.168.1.1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "169.254.169.254",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "0.0.0.0",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "100.64.0.1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "192.0.0.1",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "198.18.0.1",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "224.0.0.1",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "255.255.255.255",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "::1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "::",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "fe80::1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "fc00::1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "fd12:3456::1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "::ffff:10.0.0.1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "::ffff:7f00:1",
+      "treatedAsPrivate": true
+    },
+    {
+      "address": "64:ff9b::a00:1",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "2001:db8::1",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "8.8.8.8",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "93.184.216.34",
+      "treatedAsPrivate": false
+    },
+    {
+      "address": "2606:4700:4700::1111",
+      "treatedAsPrivate": false
+    }
+  ],
+  "ssrfHelperGaps": [
+    "192.0.0.1",
+    "198.18.0.1",
+    "224.0.0.1",
+    "255.255.255.255",
+    "64:ff9b::a00:1",
+    "2001:db8::1"
+  ],
+  "embeddings": {
+    "ollamaReachable": true,
+    "installedModels": [
+      "nomic-embed-text:latest",
+      "qwen2.5:7b-instruct",
+      "qwen2.5-coder:7b"
+    ],
+    "embeddinggemmaInstalled": false,
+    "test": {
+      "model": "nomic-embed-text:latest",
+      "ok": true,
+      "dims": 768,
+      "batch": 4,
+      "firstBatchMs": 641,
+      "warmSingleMs": 34,
+      "endpoint": "/api/embed",
+      "freeGiBBefore": 16.1,
+      "relatedPairCosine": 0.799,
+      "unrelatedPairCosine": 0.341,
+      "loadedAfterUnloadRequest": [],
+      "note": "this is nomic-embed-text, NOT embeddinggemma; nothing was downloaded"
+    }
+  },
+  "schedule": {
+    "timezone": "America/Paramaribo",
+    "utcOffsetsMinutesOverAYear": [
+      -180
+    ],
+    "noDstObserved": true,
+    "nextSunday0900AsUtc": "2026-11-15T12:00:00.000Z",
+    "machineLocalTimeAgrees": "Sun Nov 15 2026 09:00:00 GMT-0300",
+    "existingSovereignClawCron": "five-field cron in the MACHINE local time (agents/sovereignclaw/cron.js); no timezone parameter"
+  }
+}

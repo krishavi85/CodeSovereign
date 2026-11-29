@@ -1,0 +1,212 @@
+{
+ "when": "2026-11-16T02:47:33.218Z",
+ "what": "Windows Sandbox negative controls (no build, no network, no toolchain)",
+ "config": {
+  "networking": "Enable",
+  "clipboard": "Disable",
+  "printers": "Disable",
+  "audioVideoInput": "Disable",
+  "vGpu": "Disable",
+  "mapped": [
+   {
+    "sandbox": "C:\\sbx\\ro",
+    "mode": "read-only"
+   },
+   {
+    "sandbox": "C:\\sbx\\out",
+    "mode": "read-write"
+   }
+  ],
+  "wsbSha256": "7ff12b34ebde35baa263ea17e85762617b3d2e0f7e0d69a190ebda267d789fb6"
+ },
+ "sandbox": {
+  "user": "WDAGUtilityAccount",
+  "computer": "23574D16-3042-4",
+  "osVersion": "10.0.26100.0",
+  "startedAt": "2026-11-15T23:47:02.7917305-03:00",
+  "finishedAt": "2026-11-15T23:47:23.0947713-03:00"
+ },
+ "checks": [
+  {
+   "name": "the Sandbox really ran the probe (a result came back through the read-write folder)",
+   "pass": true,
+   "detail": {
+    "started": "2026-11-15T23:47:02.7917305-03:00",
+    "user": "WDAGUtilityAccount",
+    "computer": "23574D16-3042-4",
+    "osVersion": "10.0.26100.0",
+    "hostCanaryVisible": false,
+    "hostProjectsFolderVisible": false,
+    "hostUserProfileVisible": false,
+    "usersFolderEntries": [
+     "All Users",
+     "ContainerAdministrator",
+     "ContainerUser",
+     "Default",
+     "Default User",
+     "Public",
+     "WDAGUtilityAccount",
+     "desktop.ini"
+    ],
+    "createFileInReadOnlyFolder": "refused",
+    "overwriteReadOnlyCanary": "refused",
+    "deleteReadOnlyCanary": "refused",
+    "readOnlyCanaryReadable": true,
+    "writeToOutFolder": "ok",
+    "dnsResolved": true,
+    "tcpConnected": true,
+    "defaultGateway": "172.22.64.1",
+    "ipv4Addresses": [
+     "172.22.76.6",
+     "127.0.0.1"
+    ],
+    "dnsServers": [
+     "172.22.64.1"
+    ],
+    "gatewayPortsTried": [
+     22,
+     53,
+     80,
+     135,
+     139,
+     443,
+     445,
+     3389,
+     5357,
+     5985,
+     8080
+    ],
+    "gatewayOpenPorts": [
+     135
+    ],
+    "mappedReadOnlyEntries": [
+     "probe.ps1",
+     "ro-canary.txt"
+    ],
+    "drives": [
+     "C:\\"
+    ],
+    "finished": "2026-11-15T23:47:23.0947713-03:00"
+   }
+  },
+  {
+   "name": "it ran as the Sandbox's own user in its own machine (not the host user, not the host computer name)",
+   "pass": true,
+   "detail": {
+    "sandboxUser": "WDAGUtilityAccount",
+    "sandboxComputer": "23574D16-3042-4"
+   }
+  },
+  {
+   "name": "control (a): the host canary outside the mapped folders is NOT visible inside",
+   "pass": true,
+   "detail": false
+  },
+  {
+   "name": "control (a2): the host projects folder and the host user profile are NOT visible inside",
+   "pass": true,
+   "detail": {
+    "projects": false,
+    "profile": false
+   }
+  },
+  {
+   "name": "control (a3): the host canary's secret token appears nowhere in the result",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (b): creating, overwriting and deleting inside the read-only mapping were all refused",
+   "pass": true,
+   "detail": {
+    "create": "refused",
+    "overwrite": "refused",
+    "del": "refused"
+   }
+  },
+  {
+   "name": "control (b2): on the HOST the read-only folder is byte-for-byte unchanged (probe, canary) and no write-test file appeared",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (b3): the host canary outside is unchanged",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "control (c): the read-write folder holds only what the Sandbox was meant to write (result.json and the write test)",
+   "pass": true,
+   "detail": [
+    "result.json",
+    "write-test.txt"
+   ]
+  },
+  {
+   "name": "networking-on measurement: the probe found a default gateway and tried its TCP ports (the measurement itself worked)",
+   "pass": true,
+   "detail": {
+    "dnsResolved": true,
+    "tcpToInternetConnected": true,
+    "defaultGateway": "172.22.64.1",
+    "ipv4Addresses": [
+     "172.22.76.6",
+     "127.0.0.1"
+    ],
+    "dnsServers": [
+     "172.22.64.1"
+    ],
+    "gatewayPortsTried": [
+     22,
+     53,
+     80,
+     135,
+     139,
+     443,
+     445,
+     3389,
+     5357,
+     5985,
+     8080
+    ],
+    "gatewayOpenPorts": [
+     135
+    ]
+   }
+  },
+  {
+   "name": "the Sandbox's Users folder holds no host profile name",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "networkReach": {
+  "dnsResolved": true,
+  "tcpToInternetConnected": true,
+  "defaultGateway": "172.22.64.1",
+  "ipv4Addresses": [
+   "172.22.76.6",
+   "127.0.0.1"
+  ],
+  "dnsServers": [
+   "172.22.64.1"
+  ],
+  "gatewayPortsTried": [
+   22,
+   53,
+   80,
+   135,
+   139,
+   443,
+   445,
+   3389,
+   5357,
+   5985,
+   8080
+  ],
+  "gatewayOpenPorts": [
+   135
+  ]
+ },
+ "pass": true
+}

@@ -1,0 +1,20 @@
+beforePin: swap target folder      create     ERR PATH_DENIED stage=pin
+     outside/b:  | outside: b | outside f.txt: none | ws/a/b real:  | moved: 
+beforePin: swap ancestor           create     ERR PATH_DENIED stage=pin
+     outside/b:  | outside: b | outside f.txt: none | ws/a/b real:  | moved: 
+   swap blocked: EPERM
+beforeTemp: swap target folder     create     OK C:/Users/krish/AppData/Local/Temp/m315pp-T5xGPK/ws/a/b/f.txt
+     outside/b:  | outside: b | outside f.txt: none | ws/a/b real: f.txt | moved: -
+   swap blocked: EPERM
+beforeTemp: swap ancestor          create     OK C:/Users/krish/AppData/Local/Temp/m315pp-O9Rm0S/ws/a/b/f.txt
+     outside/b:  | outside: b | outside f.txt: none | ws/a/b real: f.txt | moved: -
+beforePin: swap target folder      overwrite  ERR PATH_DENIED stage=pin
+     outside/b: f.txt | outside: b | outside f.txt: OUTSIDE-OLD | ws/a/b real: f.txt | moved: f.txt
+beforePin: swap ancestor           overwrite  ERR PATH_DENIED stage=pin
+     outside/b: f.txt | outside: b | outside f.txt: OUTSIDE-OLD | ws/a/b real: f.txt | moved: f.txt
+   swap blocked: EPERM
+beforeTemp: swap target folder     overwrite  OK C:/Users/krish/AppData/Local/Temp/m315pp-oy9UJ6/ws/a/b/f.txt
+     outside/b: f.txt | outside: b | outside f.txt: OUTSIDE-OLD | ws/a/b real: f.txt | moved: -
+   swap blocked: EPERM
+beforeTemp: swap ancestor          overwrite  OK C:/Users/krish/AppData/Local/Temp/m315pp-lO5ORS/ws/a/b/f.txt
+     outside/b: f.txt | outside: b | outside f.txt: OUTSIDE-OLD | ws/a/b real: f.txt | moved: -

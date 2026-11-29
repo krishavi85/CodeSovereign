@@ -9,6 +9,9 @@ and documents it. Runs two ways:
 - **Browser** (secondary) — the same UI as a static site; files live in
   IndexedDB, Supabase sync is optional.
 
+> **Beta, not a release.** There is no OS-level sandbox: commands the app runs have your full user rights, so use it only on
+> projects you trust. The installer is not code-signed and only Windows is tested. Read [`docs/BETA.md`](docs/BETA.md) first.
+
 ## Run — desktop
 
 ```bash
@@ -46,7 +49,6 @@ artifact as-is. The `dist/desktop/` scripts are inert without Electron.
 | `CodeSovereign.dc.html` | Original Claude Design canvas mock-up (design reference only). |
 | `test_codesovereign.mjs` | Playwright smoke test — **targets a remote deployment URL**, edit `BASE_URL` before use. |
 | `screenshots/` | Output of the smoke test. |
-| `_archive/` | Superseded material moved out during cleanup (old `app/` tree, dev scripts, venv). Safe to delete. |
 
 ## Screens
 
@@ -63,8 +65,14 @@ The top bar shows the model that is actually connected (it says so when none is)
 closed loop: one natural-language request →
 the engine derives a machine-readable contract, generates a real
 project, runs its real tests/build, observes it running, repairs what fails, and
-returns **SOVEREIGN VERIFIED** or an honest blocked/failed result, gated on a
+returns a verdict (verified, not fully proven, blocked or failed), gated on a
 14-criterion Definition-of-Done (adds accessibility, visual-integrity, licence-compatibility and performance-health gates).
+
+The result has three levels. **SOVEREIGN VERIFIED** means nothing failed and everything that applies was checked.
+**CHECKS PASSED — NOT FULLY PROVEN** means nothing failed, but the certificate lists what was not checked: for example no
+test script, a check that did not run, or a requirement with no passing evidence. Requirements that only a person can judge
+cannot be signed off yet, so a project that has one stays at this level. **NOT VERIFIED** means something failed. The app
+does not count tests: a test script that does nothing still counts as passing tests.
 
 Every run also produces, offline: the **documentation set** (`README` + `docs/API`
 + `DATABASE` + `DEPLOYMENT` + `TROUBLESHOOTING`), generated **e2e / install /
@@ -84,11 +92,14 @@ environment `doctor.js`, CI for 5 providers, and an ADR **decision log**
 `engine.depintel.js`.
 
 **Web targets** — generated → run → verified: vanilla **or**
-React/Preact/Vue/Svelte/Angular frontends (vendored VDOM runtime, no build);
+React/Preact/Vue/Svelte frontends (vendored VDOM runtime, no build; asking for
+Angular produces a Svelte app of the same shape and a recorded note, because
+Angular needs its full CLI toolchain);
 Node **or** pure-stdlib Python backends; REST **and/or** a zero-dep GraphQL
 executor; RFC 6455 WebSockets; monolith **or** microservices (gateway +
-per-domain services + compose); SQLite/Postgres/JSON; Docker/Compose/Kubernetes/
-Helm/Terraform IaC.
+per-domain services + compose); SQLite/Postgres/JSON. Docker/Compose/Kubernetes/
+Helm/Terraform IaC is **generated and syntax-checked only**; it is not run
+(that needs Docker, kubectl, Helm and Terraform on the host).
 
 **Runtime-adapter targets** — native **Android** (`gradle assembleDebug` + a
 headless emulator + adb install/launch/screenshot/logcat), native **iOS**
@@ -109,8 +120,34 @@ signing** — SHA-256 + SPDX SBOM + SLSA provenance + Cosign (`engine.signing.js
 **OpenTelemetry** to a local collector (`engine.observability.js`). Only the
 *final external publish* — npmjs.com, a signed GitHub Release, a hosted
 Sentry/APM account — needs the user's credentials. See
-[`docs/RUNTIME_ADAPTERS.md`](docs/RUNTIME_ADAPTERS.md) and
-[`docs/ULTRAMODE_CLOSED_LOOP.md`](docs/ULTRAMODE_CLOSED_LOOP.md).
+[`docs/RUNTIME_ADAPTERS.md`](docs/RUNTIME_ADAPTERS.md).
+
+## Other experimental features (off by default)
+
+Each is found in **Settings**. None of them is release-ready.
+
+| Feature | What it does today | Details |
+|---|---|---|
+| Model Studio | Prepares datasets and runs training jobs with a **mock** worker. No real model is trained. | [`docs/modelstudio/README.md`](docs/modelstudio/README.md) |
+| Dual-Brain | Two local models propose and check changes; a checked proposal can be handed to the coding agent. Its tests cannot run isolated, so it never reports them as passed. | [`docs/dual-brain/`](docs/dual-brain) |
+| Autonomous Learning | Collects from sources you approve, checks and publishes them as cited knowledge. A collection from a real website had not been run when its report was written. | [`docs/sale/`](docs/sale) |
+| Hosted GPU | Runs a batch of prompts on your own Kaggle GPU after you approve the upload, or on this PC. One successful live run. | [`docs/hosted-gpu/HOSTED_GPU_REPORT.md`](docs/hosted-gpu/HOSTED_GPU_REPORT.md) |
+| Android toolchain | Installs approved Android build tools; builds in Windows Sandbox (needs that Windows feature), with a separately approved emulator step that is not network-restricted. | [roadmap](docs/plans/ANDROID_BUILDER_ROADMAP.md), [security review](docs/plans/ANDROID_A15_SECURITY_REVIEW.md) |
+
+## SovereignMind, SovereignClaw and the builder (experimental, off by default)
+
+Two local agents can run beside the app (**Settings → Agents**): SovereignMind (chat, approved memory, skills, approvals and receipts, guarded file writing) and SovereignClaw (scheduler, gateway, event queue). They run as **your Windows account**. Their controls are application-level (scoped tokens, allowlists, approvals); this is **not OS-level isolation**, and no independent security review has been done. Nothing here changes how a build is judged: "SOVEREIGN VERIFIED" comes only from the builder's own checks, never from what an agent says.
+
+**Settings → Builder integration** has four separate switches, each needing a native confirmation and each off by default. Plan: [`docs/plans/BUILDER_INTEGRATION_PLAN.md`](docs/plans/BUILDER_INTEGRATION_PLAN.md).
+
+| Switch | What it does | Report |
+|---|---|---|
+| Planner brief | SovereignMind suggests questions, risks and an outline before you generate (advice only, tool-free, read-only channel). | [S1](docs/agents/BUILDER_S1_CONTEXT_BRIEF_REPORT.md) |
+| Plan proposal | SovereignMind proposes build steps; only the builder's own specialists survive a fixed schema; nothing runs until you click Run. The request is turned into a contract first, so the checks measure what you asked for. | [S2](docs/agents/BUILDER_S2_PLAN_PROPOSAL_REPORT.md), [real workspace](docs/agents/BUILDER_S2_REAL_WORKSPACE_REPORT.md) |
+| Memory write-back | After a run the builder's own certificate calls SOVEREIGN VERIFIED, the app can offer SovereignMind three notes it writes from fixed templates (not by a model). They stay pending until you approve them in Settings; approved notes remain low-authority records. | [S3](docs/agents/BUILDER_S3_MEMORY_WRITEBACK_REPORT.md) |
+| Claw events | The app records build results in SovereignClaw; SovereignClaw's scheduler can raise a "re-verify" reminder that appears as a request and runs only when you click it, for the open project. Re-verify refreshes evidence, README and the delivery folder; it does not change source code. | [S4](docs/agents/BUILDER_S4_CLAW_EVENTS_REPORT.md) |
+
+What is **not** claimed: these screens have been exercised by automated tests and a scripted real-app harness, not by a person; plan quality from a small local model is weak; the packaged app was rebuilt with these changes and passed the same acceptance runs from `win-unpacked` ([report](docs/agents/BUILDER_PACKAGED_BUILD_REPORT.md)), but the new installer was not run, nothing is signed, and no person has driven the packaged build; the production release gate is still BLOCKED (see [`docs/CLAIMS_AUDIT.md`](docs/CLAIMS_AUDIT.md)).
 
 ## Backend / Supabase
 
@@ -130,6 +167,10 @@ Generation goes to the model you connect in **Settings → AI & Models** (a loca
 ## Deploy
 
 `dist/` is a static bundle — deploy it to any static host. The CSP `connect-src` allows loopback model servers and the listed API hosts; `oauth-callback.html` must be served from the same origin.
+
+## Licence
+
+MIT, Copyright (c) 2026 Krishan Oedairadjsingh: see [`LICENSE`](LICENSE). Third-party components keep their own licences.
 
 ## Checks you can run
 

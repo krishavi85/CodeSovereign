@@ -1,0 +1,79 @@
+{
+ "version": 1,
+ "tunedOn": {
+  "split": "dev",
+  "dataset": "agents/eval-data/m31-memory.json",
+  "datasetSha256": "5d7383f8c6db1f3dc42691208d0042618bf5f6eaf51f2c03c23657dfe72e5023",
+  "cases": 55,
+  "notes": 43,
+  "at": "2026-11-04T21:22:12.456Z"
+ },
+ "byEmbedder": {
+  "hash-v1-512": {
+   "strict": {
+    "cov": 1.01,
+    "cos": 0.2,
+    "z": 3.5,
+    "semMinCov": 0.2,
+    "gap": 0.05,
+    "jac": 0.7,
+    "noteCos": 1.01
+   },
+   "lenient": {
+    "cov": 1.01,
+    "cos": 0.2,
+    "z": 3.5,
+    "semMinCov": 0.2,
+    "gap": 0.05,
+    "jac": 0.7,
+    "noteCos": 1.01
+   }
+  },
+  "ollama:nomic-embed-text": {
+   "strict": {
+    "cov": 1.01,
+    "cos": 0.65,
+    "z": 3,
+    "semMinCov": 0.1,
+    "gap": 0.05,
+    "jac": 0.7,
+    "noteCos": 1.01
+   },
+   "lenient": {
+    "cov": 1.01,
+    "cos": 0.55,
+    "z": 3,
+    "semMinCov": 0,
+    "gap": 0.05,
+    "jac": 0.7,
+    "noteCos": 1.01
+   }
+  }
+ },
+ "devCost": {
+  "hash-v1-512": {
+   "strict": {
+    "weightFalseRetrieval": 2,
+    "cost": 20.2,
+    "combinationsTried": 8644
+   },
+   "lenient": {
+    "weightFalseRetrieval": 0.5,
+    "cost": 17.2,
+    "combinationsTried": 8644
+   }
+  },
+  "ollama:nomic-embed-text": {
+   "strict": {
+    "weightFalseRetrieval": 2,
+    "cost": 13.1,
+    "combinationsTried": 8644
+   },
+   "lenient": {
+    "weightFalseRetrieval": 0.5,
+    "cost": 11,
+    "combinationsTried": 8644
+   }
+  }
+ }
+}

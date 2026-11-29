@@ -1,0 +1,249 @@
+{
+ "when": "2026-11-16T21:15:27.578Z",
+ "what": "a project built inside Windows Sandbox with NO network, dependencies from the offline cache",
+ "label": "built / unit-tested inside Windows Sandbox with NO network (a disposable VM: toolchain, project and the dependency cache read-only, your other files not mapped; checked: no DNS, no TCP). Dependencies came from the offline cache prepared earlier from an app-owned template. Not \"verified\"",
+ "runId": "sbx_241b2a61f2e1",
+ "networking": "off",
+ "status": "passed",
+ "reason": null,
+ "failedStage": null,
+ "seconds": 449,
+ "stages": [
+  {
+   "id": "toolchain",
+   "status": "passed"
+  },
+  {
+   "id": "dependencyResolution",
+   "status": "passed",
+   "ms": 141000,
+   "dependencies": 61
+  },
+  {
+   "id": "build",
+   "status": "passed",
+   "ms": 179000
+  },
+  {
+   "id": "unitTests",
+   "status": "passed",
+   "ms": 87000,
+   "tests": 2
+  },
+  {
+   "id": "apkInspection",
+   "status": "passed"
+  }
+ ],
+ "controls": {
+  "pass": true,
+  "checks": [
+   {
+    "name": "the host canary outside the mapped folders is not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host projects folder and the host user profile are not visible inside",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the host's own toolchain path is not visible inside (it is reached only through the read-only mapping)",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "writing to the toolchain (root and SDK) is refused",
+    "pass": true,
+    "detail": {
+     "root": "refused",
+     "sdk": "refused"
+    }
+   },
+   {
+    "name": "writing to or deleting in the read-only project snapshot is refused",
+    "pass": true,
+    "detail": {
+     "write": "refused",
+     "del": "refused"
+    }
+   },
+   {
+    "name": "the Sandbox's Users folder has no host profile name",
+    "pass": true,
+    "detail": null
+   },
+   {
+    "name": "the network is OFF inside the VM: no DNS answer, no TCP connection to the internet, no TCP 135 on a gateway",
+    "pass": true,
+    "detail": {
+     "dns": false,
+     "tcp": false,
+     "gateway135": false
+    }
+   },
+   {
+    "name": "the offline cache is mapped read-only (a write is refused) and its host path is not visible",
+    "pass": true,
+    "detail": {
+     "write": "refused",
+     "hostPathVisible": false
+    }
+   }
+  ],
+  "networkOn": false
+ },
+ "hostObserved": {
+  "toolchainUnchanged": true,
+  "hostCanaryUnchanged": true,
+  "readOnlyInputUnchanged": true,
+  "outputFolderIsPlain": true,
+  "linksRemovedFromOutput": 0,
+  "offlineCacheUnchanged": true,
+  "ok": true
+ },
+ "unexpectedOutputs": [],
+ "cache": {
+  "present": true,
+  "files": 886,
+  "bytes": 222529944,
+  "preparedAt": "2026-11-16T20:42:10.085Z",
+  "treeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415"
+ },
+ "resolution": {
+  "count": 61
+ },
+ "unitTests": {
+  "suites": 1,
+  "tests": 2,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0
+ },
+ "apk": {
+  "bytes": 5766141,
+  "sha256": "dddb77ecb64fc2c1e7c7ede66a21b8fdd0c4abe9702204350563698b8d1822a2"
+ },
+ "ledgerValid": true,
+ "ledgerEntries": [
+  {
+   "seq": 10,
+   "prev": "b79f64f75d0b470f4c6dc6e10fbca8d15a27da7d2f65cd827062f87432ca7940",
+   "at": "2026-11-16T21:08:02.318Z",
+   "event": "started",
+   "runId": "sbx_241b2a61f2e1",
+   "sandbox": {
+    "wsbSha256": "64b0ec0e3a2dbf86a61ac8bf28be28f00dd7ca66475d6f3f973682608e76da0b",
+    "networking": "Disable",
+    "clipboard": "Disable",
+    "printers": "Disable",
+    "audioVideo": "Disable",
+    "vGpu": "Disable",
+    "mapped": [
+     {
+      "sandbox": "C:\\sbx\\toolchain",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\in",
+      "mode": "read-only"
+     },
+     {
+      "sandbox": "C:\\sbx\\out",
+      "mode": "read-write"
+     },
+     {
+      "sandbox": "C:\\sbx\\cache",
+      "mode": "read-only"
+     }
+    ]
+   },
+   "offlineCache": {
+    "treeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415",
+    "files": 886,
+    "bytes": 222529944,
+    "preparedAt": "2026-11-16T20:42:10.085Z",
+    "templateSha256": "18d5dd8521b44bdea130308842f962d9b3ab5af8266cf8156eb14d58c2e7ea60"
+   },
+   "command": "powershell -File C:\\sbx\\in\\run-build.ps1",
+   "driverSha256": "2a7c27e826cf238d56791008e7f2db456081911cc05e01c1498d3257101fd2a9",
+   "hostScan": "enforced",
+   "hostObservedBefore": {
+    "toolchainFingerprint": "9d37319d16a37dca45c18a9cac76aca5d2b41802a99b729a5b8cadf06d698c85:32410",
+    "canarySha256": "ddaa07a9de1d33877103ad1f8b069e69ac4c8fdb3f1b967f7d6059544572bb14",
+    "inputTreeSha256": "d330369ad77938ad6b50994b240f6d990f412b66b25cff3924b141e2827c0353"
+   },
+   "project": {
+    "name": "a5-project",
+    "files": 16,
+    "bytes": 7204,
+    "treeSha256": "b53a0a72d088c50a0c9fdddbf6cc93d8980fecda2bc3ae7a35c19788394e8b0e"
+   },
+   "toolchain": {
+    "matrix": {
+     "jdkMajor": 17,
+     "gradle": "8.13",
+     "agp": "8.13.2",
+     "kotlin": "2.1.21",
+     "apiLevel": 36,
+     "platform": "android-36",
+     "buildTools": "35.0.0"
+    },
+    "provisionLedgerSha256": "0ae05395cec5ca93adcfa59879d7c0a0783a014c3e7d2d0d49781223bcc2e4f4"
+   },
+   "hash": "c533cd341a08c2f52fdce8a921c7e9ee632a5957cdd540dfce39e5f2d4711b87"
+  },
+  {
+   "seq": 11,
+   "prev": "c533cd341a08c2f52fdce8a921c7e9ee632a5957cdd540dfce39e5f2d4711b87",
+   "at": "2026-11-16T21:15:27.572Z",
+   "event": "finished",
+   "runId": "sbx_241b2a61f2e1",
+   "outcome": "ok",
+   "status": "passed",
+   "reason": null,
+   "networking": "off",
+   "seconds": 441,
+   "stages": [
+    {
+     "id": "toolchain",
+     "status": "passed"
+    },
+    {
+     "id": "dependencyResolution",
+     "status": "passed"
+    },
+    {
+     "id": "build",
+     "status": "passed"
+    },
+    {
+     "id": "unitTests",
+     "status": "passed"
+    },
+    {
+     "id": "apkInspection",
+     "status": "passed"
+    }
+   ],
+   "controlsPass": true,
+   "hostObserved": {
+    "toolchainUnchanged": true,
+    "hostCanaryUnchanged": true,
+    "readOnlyInputUnchanged": true,
+    "outputFolderIsPlain": true,
+    "linksRemovedFromOutput": 0,
+    "offlineCacheUnchanged": true,
+    "ok": true
+   },
+   "junkBytes": 0,
+   "unexpectedOutputs": 0,
+   "apkSha256": "dddb77ecb64fc2c1e7c7ede66a21b8fdd0c4abe9702204350563698b8d1822a2",
+   "apkBytes": 5766141,
+   "dependencies": 61,
+   "tests": 2,
+   "hash": "1632193d65161c23e54a7c1186f7a898d963c11f045ea57ccb5c1fb29edf5f59"
+  }
+ ]
+}

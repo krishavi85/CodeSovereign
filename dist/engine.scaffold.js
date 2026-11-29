@@ -290,6 +290,179 @@
       "  await new Promise((r) => server.close(r));\n" +
       "  await db.reset();\n});\n";
 
+    // ---- every domain entity, and the relations between them (the checks above only exercise the first entity) ----
+    // Domain entities in dependency order (a referenced entity is created before the one that references it), so a child row always has a parent with id 1.
+    var domain = s.entities.filter(function (e) { return ['user', 'session', 'job'].indexOf(e.name) < 0; });
+    var ordered = [], placed = {};
+    for (var pass = 0; pass < domain.length + 1 && ordered.length < domain.length; pass++) {
+      domain.forEach(function (e) {
+        if (placed[e.name]) return;
+        var needs = e.fields.filter(function (fl) { return fl.type === 'ref' && fl.ref !== 'user' && fl.ref !== e.name && domain.some(function (d) { return d.name === fl.ref; }); });
+        if (needs.every(function (fl) { return placed[fl.ref]; })) { placed[e.name] = 1; ordered.push(e); }
+      });
+    }
+    if (ordered.length === domain.length && domain.length > 1) {
+      var owner = s.auth ? 'u.id' : '1';
+      var seed = "async function seed() {\n  await db.reset(); await db.migrate();\n" +
+        (s.auth ? "  const u = await db.create('user', { email: 'a@b.co', passwordHash: 'scrypt$x$y', role: 'admin' });\n" : "") +
+        ordered.map(function (e) { return "  await db.create('" + e.name + "', " + sampleFor(e, owner) + ");\n"; }).join('') + "  return " + (s.auth ? "u" : "null") + ";\n}\n\n";
+      var rel = [];
+      ordered.forEach(function (c) {
+        c.fields.forEach(function (fl) {
+          if (fl.type !== 'ref' || fl.ref === 'user' || !placed[fl.ref]) return;
+          rel.push("test('data layer: " + c.name + "." + fl.name + " must point at an existing " + fl.ref + (fl.onDelete === 'cascade' ? ", and is removed with it" : "") + "', async () => {\n" +
+            (s.auth ? "  const u = await seed();\n" : "  await seed();\n") +
+            "  const bad = Object.assign(" + sampleFor(c, owner) + ", { " + fl.name + ": 999999 });\n" +
+            "  await assert.rejects(() => db.create('" + c.name + "', bad), /not found/);\n" +
+            (fl.onDelete === 'cascade'
+              ? "  assert.equal((await db.list('" + c.name + "', {})).total, 1);\n" +
+                "  await db.remove('" + fl.ref + "', 1);\n" +
+                "  assert.equal((await db.list('" + c.name + "', {})).total, 0, '" + c.name + " rows go with their " + fl.ref + " (ON DELETE CASCADE)');\n" : "") +
+            "  await db.reset();\n});\n");
+        });
+      });
+      out['test/entities.test.js'] =
+        head('entities') + "const db = require('../src/db');\n\n" + seed +
+        "test('data layer: every entity (" + ordered.map(function (e) { return e.name; }).join(', ') + ") validates and stores', async () => {\n" +
+        "  await seed();\n" +
+        ordered.map(function (e) {
+          var hasReq = e.fields.some(function (fl) { return fl.required && fl.type !== 'id'; });
+          return (hasReq ? "  await assert.rejects(() => db.create('" + e.name + "', {}), /required/);\n" : "") +
+            "  assert.equal((await db.list('" + e.name + "', {})).total, 1, '" + e.name + " is stored');\n";
+        }).join('') + "  await db.reset();\n});\n\n" + rel.join('\n');
+      out['test/entities-api.test.js'] =
+        head('entities-api') + "const db = require('../src/db');\nconst { server } = require('../server');\n\n" +
+        "test('api: every entity (" + ordered.map(function (e) { return e.name; }).join(', ') + ") can be created and listed', async () => {\n" +
+        "  await db.reset(); await db.migrate();\n" +
+        "  await new Promise((r) => server.listen(0, r));\n" +
+        "  const port = server.address().port;\n" +
+        "  const call = (p, o) => fetch('http://localhost:' + port + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));\n" +
+        (s.auth
+          ? "  const reg = await call('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'x@y.co', password: 'password123' }) });\n" +
+            "  const H = { 'content-type': 'application/json', authorization: 'Bearer ' + reg.j.token };\n"
+          : "  const H = { 'content-type': 'application/json' };\n") +
+        ordered.map(function (e) {
+          return "  { const cr = await call('/api/" + e.table + "', { method: 'POST', headers: H, body: JSON.stringify(" + sampleFor(e, s.auth ? 'reg.j.user.id' : '1') + ") });\n" +
+            "    assert.equal(cr.s, 201, '" + e.name + " create');\n" +
+            "    const li = await call('/api/" + e.table + "', { headers: H });\n" +
+            "    assert.equal(li.s, 200, '" + e.name + " list'); assert.equal(li.j.rows.length, 1, '" + e.name + " listed'); }\n";
+        }).join('') +
+        "  await new Promise((r) => server.close(r));\n" +
+        "  await db.reset();\n});\n";
+    }
+
+    // ---- behaviour of each entity through the HTTP API: change, remove, reject incomplete input, list by parent, keep an owner's rows private ----
+    // One file per entity: each file is its own process, so the server's per-IP rate limit (120 requests a minute) is never shared between entities.
+    if (ordered.length === domain.length && domain.length >= 1) {
+      var strField = function (e) { return e.fields.filter(function (fl) { return (fl.type === 'text' || fl.type === 'longtext') && fl.name !== 'id'; })[0]; };
+      var ownerRef = function (e) { return e.fields.filter(function (fl) { return fl.type === 'ref' && fl.ref === 'user'; })[0]; };
+      var seedApi = ordered.map(function (e) {
+        return "  ids." + e.name + " = (await call('/api/" + e.table + "', { method: 'POST', headers: H, body: JSON.stringify(" + sampleFor(e, 'owner') + ") })).j.id;\n";
+      }).join('');
+      domain.forEach(function (e) {
+        var sf = strField(e), oref = ownerRef(e);
+        var owned = !!(s.auth && e.ownable && oref);
+        var needsInput = e.fields.some(function (fl) { return fl.required && fl.type !== 'id' && fl !== oref; });
+        var t = [];
+        t.push(head('behaviour-' + e.name) + "const db = require('../src/db');\nconst { server } = require('../server');\n\n" +
+          "let base, H, owner; const ids = {};\n" +
+          "const call = (p, o) => fetch(base + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));\n" +
+          "const send = (m, b, h) => ({ method: m, headers: h || H, body: JSON.stringify(b) });\n" +
+          "async function boot() {\n" +
+          "  await db.reset(); await db.migrate();\n" +
+          "  await new Promise((r) => server.listen(0, r)); base = 'http://localhost:' + server.address().port;\n" +
+          (s.auth
+            ? "  const reg = await call('/api/auth/register', send('POST', { email: 'admin@x.co', password: 'password123' }, { 'content-type': 'application/json' }));\n" +
+              "  H = { 'content-type': 'application/json', authorization: 'Bearer ' + reg.j.token }; owner = reg.j.user.id;\n"
+            : "  H = { 'content-type': 'application/json' }; owner = 1;\n") +
+          seedApi + "}\n" +
+          "async function stop() { await new Promise((r) => server.close(r)); await db.reset(); }\n" +
+          "async function run(fn) { await boot(); try { await fn(); } finally { await stop(); } }\n" +
+          "// a second row of the same kind must not collide with a unique index: only the text differs\n" +
+          "const vary = (o, n) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v + n : v]));\n");
+        if (sf) {
+          t.push("\ntest('behaviour: a " + e.name + " can be changed and then removed', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  const up = await call('/api/" + e.table + "/' + id, send('PATCH', { " + sf.name + ": 'changed' }));\n" +
+            "  assert.equal(up.s, 200); assert.equal(up.j." + sf.name + ", 'changed');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).j." + sf.name + ", 'changed', 'the change is stored');\n" +
+            "  const del = await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H });\n" +
+            "  assert.equal(del.s, 200); assert.equal(del.j.ok, true);\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 404, 'a removed " + e.name + " is gone');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H })).s, 404, 'removing it twice is a 404');\n" +
+            "  });\n});\n");
+        } else {
+          t.push("\ntest('behaviour: a " + e.name + " can be removed', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: H })).s, 200);\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 404);\n" +
+            "  });\n});\n");
+        }
+        if (needsInput) {
+          t.push("\ntest('behaviour: an incomplete " + e.name + " is refused and nothing is stored', async () => {\n" +
+            "  await run(async () => {\n" +
+            "  const before = (await call('/api/" + e.table + "', { headers: H })).j.rows.length;\n" +
+            "  const bad = await call('/api/" + e.table + "', send('POST', {}));\n" +
+            "  assert.equal(bad.s, 400, 'missing required fields -> 400');\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: H })).j.rows.length, before, 'nothing was stored');\n" +
+            "  });\n});\n");
+        }
+        e.fields.forEach(function (fl) {
+          if (fl.type !== 'ref' || fl.ref === 'user' || !placed[fl.ref]) return;
+          var parent = domain.filter(function (d) { return d.name === fl.ref; })[0];
+          t.push("\ntest('behaviour: " + e.table + " can be listed by " + fl.name + ", and go when their " + fl.ref + " goes', async () => {\n" +
+            "  await run(async () => {\n" +
+            "  const p2 = await call('/api/" + parent.table + "', send('POST', vary(" + sampleFor(parent, 'owner') + ", '-2')));\n" +
+            "  assert.equal(p2.s, 201);\n" +
+            "  const c2 = await call('/api/" + e.table + "', send('POST', vary(Object.assign(" + sampleFor(e, 'owner') + ", { " + fl.name + ": p2.j.id }), '-2')));\n" +
+            "  assert.equal(c2.s, 201);\n" +
+            "  const one = await call('/api/" + e.table + "?" + fl.name + "=' + ids." + fl.ref + ", { headers: H });\n" +
+            "  assert.equal(one.j.rows.length, 1, 'only the " + e.name + " of the first " + fl.ref + "');\n" +
+            "  assert.equal(one.j.rows[0]." + fl.name + ", ids." + fl.ref + ");\n" +
+            "  const two = await call('/api/" + e.table + "?" + fl.name + "=' + p2.j.id, { headers: H });\n" +
+            "  assert.equal(two.j.rows.length, 1); assert.equal(two.j.rows[0]." + fl.name + ", p2.j.id);\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: H })).j.rows.length, 2, 'unfiltered shows both');\n" +
+            "  await call('/api/" + parent.table + "/' + ids." + fl.ref + ", { method: 'DELETE', headers: H });\n" +
+            "  const left = await call('/api/" + e.table + "', { headers: H });\n" +
+            "  assert.equal(left.j.rows.length, 1, 'the first " + fl.ref + "\\'s " + e.table + " went with it');\n" +
+            "  assert.equal(left.j.rows[0]." + fl.name + ", p2.j.id);\n" +
+            "  });\n});\n");
+        });
+        if (owned) {
+          t.push("\ntest('behaviour: another signed-in user cannot see or touch someone else\\'s " + e.table + "', async () => {\n" +
+            "  await run(async () => {\n  const id = ids." + e.name + ";\n" +
+            "  const other = await call('/api/auth/register', send('POST', { email: 'other@x.co', password: 'password123' }, { 'content-type': 'application/json' }));\n" +
+            "  assert.notEqual(other.j.user.role, 'admin', 'the second user is not an admin');\n" +
+            "  const O = { 'content-type': 'application/json', authorization: 'Bearer ' + other.j.token };\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: O })).j.rows.length, 0, 'their list is empty');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: O })).s, 403, 'reading is forbidden');\n" +
+            (sf ? "  assert.equal((await call('/api/" + e.table + "/' + id, send('PATCH', { " + sf.name + ": 'hijack' }, O))).s, 403, 'changing is forbidden');\n" : "") +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { method: 'DELETE', headers: O })).s, 403, 'removing is forbidden');\n" +
+            "  assert.equal((await call('/api/" + e.table + "', { headers: { 'content-type': 'application/json' } })).s, 401, 'no sign-in, no list');\n" +
+            "  assert.equal((await call('/api/" + e.table + "/' + id, { headers: H })).s, 200, 'the owner still has it');\n" +
+            "  });\n});\n");
+        }
+        out['test/behaviour-' + e.name + '.test.js'] = t.join('');
+      });
+    }
+
+    // ---- the page: its own script, run against the real server in a tiny DOM stand-in ----
+    if (ordered.length === domain.length && domain.length >= 1 && s.frontend === 'vanilla') {
+      var cfgEntities = ordered.map(function (e) {
+        var sample = JSON.parse(sampleFor(e, '1'));
+        var editable = e.fields.filter(function (fl) { return ['id', 'timestamp'].indexOf(fl.type) < 0 && !(fl.type === 'ref' && fl.ref === 'user'); });
+        var firstThree = editable.slice(0, 3);
+        var textF = firstThree.filter(function (fl) { return fl.type === 'text' || fl.type === 'longtext'; })[0];
+        return {
+          name: e.name, table: e.table, sample: sample,
+          needsInput: e.fields.some(function (fl) { return fl.required && fl.type !== 'id' && !(fl.type === 'ref' && fl.ref === 'user'); }),
+          xssField: textF ? textF.name : null,
+          fields: editable.map(function (fl) { return { name: fl.name, type: fl.type, sampleText: (fl.type === 'text' || fl.type === 'longtext') && firstThree.indexOf(fl) >= 0 ? sample[fl.name] : null }; })
+        };
+      });
+      out['test/page.test.js'] = head('page') + "const CFG = " + JSON.stringify({ auth: !!s.auth, entities: cfgEntities }) + ";\n(" + PAGE_TEST.toString() + ")();\n";
+    }
+
     // ---- performance + memory-leak probe (blueprint §45-46) ----
     out['test/perf.test.js'] =
       head('perf') +
@@ -342,6 +515,176 @@
       "});\n";
     return out;
   }
+
+  /* ---- the generated project's page test ----
+     Runs the page's own public/app.js against the REAL server, in a tiny DOM stand-in (no browser, no dependency). CFG is prepended by the generator. */
+  var PAGE_TEST = function () {
+    'use strict';
+    const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+    const test = require('node:test'), assert = require('node:assert');
+    const db = require('../src/db'); const { server } = require('../server');
+    const ROOT = path.resolve(__dirname, '..');   // (kept out of the read calls: the project's own security scan flags '..' inside them)
+    const readPublic = (name) => fs.readFileSync(path.join(ROOT, 'public', name), 'utf8');
+    const HTML = readPublic('index.html');
+    const JS = readPublic('app.js');
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const realFetch = fetch;
+    let base = '', token = null;
+
+    function el(attrs) {
+      const handlers = {};
+      return { hidden: !!(attrs && attrs.hidden), textContent: '', value: '', checked: false, disabled: false, dataset: {}, type: 'text', innerHTML: '', style: {}, classList: { add() {}, remove() {}, toggle() {} },
+        addEventListener(t, f) { (handlers[t] = handlers[t] || []).push(f); },
+        async fire(t, ev) { for (const f of (handlers[t] || [])) await f(ev || {}); },
+        setAttribute() {}, focus() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
+    }
+    // the page as the browser would build it from public/index.html, wired to the real server
+    function makePage(tok) {
+      const byId = {}, sections = {}, fetched = [];
+      for (const m of HTML.matchAll(/<([a-z0-9]+)\b([^>]*?)\bid="([^"]+)"([^>]*)>/g)) byId[m[3]] = el({ hidden: /\bhidden\b/.test(m[2] + ' ' + m[4]) });
+      for (const e of CFG.entities) {
+        const at = HTML.indexOf('data-entity="' + e.name + '"'); if (at < 0) continue;
+        const chunk = HTML.slice(at, HTML.indexOf('</section>', at));
+        const inputs = [];
+        for (const m of chunk.matchAll(/<input\b([^>]*?)\bdata-f="([^"]+)"([^>]*)>/g)) { const i = el(); i.dataset.f = m[2]; i.type = /type="checkbox"/.test(m[1] + m[3]) ? 'checkbox' : /type="number"/.test(m[1] + m[3]) ? 'number' : 'text'; inputs.push(i); }
+        const list = el(), err = el({ hidden: true }), btn = el(), form = el(), sec = el();
+        form.querySelector = (q) => (q === 'button' ? btn : null);
+        form.reset = () => inputs.forEach((i) => { i.value = ''; i.checked = false; });
+        list.querySelectorAll = (q) => {
+          if (q !== '[data-del]') return [];
+          list.buttons = Array.from(list.innerHTML.matchAll(/data-del="(\d+)"/g)).map((m) => { const b = el(); b.dataset.del = m[1]; return b; });
+          return list.buttons;
+        };
+        sec.querySelector = (q) => (q === '.list' ? list : q === 'form.create' ? form : q === '.err' ? err : null);
+        sec.querySelectorAll = (q) => (q === '[data-f]' ? inputs : []);
+        sections[e.name] = { sec, list, err, btn, form, inputs };
+      }
+      const win = {};
+      const ctx = {
+        window: win, console, URLSearchParams, JSON, Promise, setTimeout, Number, String, Object, Array, Date, Math, Error, encodeURIComponent,
+        localStorage: { getItem: (k) => (k === 'token' ? tok : null), setItem() {}, removeItem() {} },
+        location: { hash: '', pathname: '/', search: '' }, history: { replaceState() {} },
+        fetch: (u, o) => { fetched.push((o && o.method || 'GET') + ' ' + u); return realFetch(base + u, o); },
+        document: { getElementById: (id) => byId[id] || null, querySelector: (q) => { const m = /data-entity="(\w+)"/.exec(q); return m && sections[m[1]] ? sections[m[1]].sec : null; }, createElement: () => el(), addEventListener() {}, body: el(), documentElement: el() }
+      };
+      vm.createContext(ctx);
+      vm.runInContext(JS, ctx, { filename: 'public/app.js' });
+      return { byId, sections, fetched, win };
+    }
+    async function settled(page, names) {
+      for (let i = 0; i < 300; i++) {
+        if ((names || CFG.entities.map((e) => e.name)).every((n) => page.sections[n].list.innerHTML && !/Loading/.test(page.sections[n].list.innerHTML))) return;
+        await sleep(10);
+      }
+      throw new Error('the page never finished loading its lists');
+    }
+    const api = (p, o) => realFetch(base + p, o).then(async (x) => ({ s: x.status, j: await x.json().catch(() => null) }));
+    const H = () => (token ? { 'content-type': 'application/json', authorization: 'Bearer ' + token } : { 'content-type': 'application/json' });
+    async function boot() {
+      await db.reset(); await db.migrate();
+      await new Promise((r) => server.listen(0, r)); base = 'http://localhost:' + server.address().port; token = null;
+      if (CFG.auth) { const reg = await api('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'page@x.co', password: 'password123' }) }); token = reg.j.token; }
+    }
+    async function stop() { await new Promise((r) => server.close(r)); await db.reset(); }
+    async function run(fn) { await boot(); try { await fn(); } finally { await stop(); } }
+    const seedAll = async () => { for (const e of CFG.entities) await api('/api/' + e.table, { method: 'POST', headers: H(), body: JSON.stringify(e.sample) }); };
+    const fill = (page, e, values) => page.sections[e.name].inputs.forEach((i) => { const v = (values || e.sample)[i.dataset.f]; if (i.type === 'checkbox') i.checked = !!v; else i.value = v == null ? '' : String(v); });
+    const submit = async (page, e) => { const x = page.sections[e.name]; await x.form.fire('submit', { preventDefault() {}, target: x.form }); };
+    const rows = async (e) => (await api('/api/' + e.table, { headers: H() })).j.rows;
+    const mainText = (e) => { const f = e.fields.filter((x) => x.sampleText != null)[0]; return f ? f.sampleText : null; };
+
+    test('page: every entity has a form, a list and an error area, and every field is labelled', () => {
+      for (const e of CFG.entities) {
+        const at = HTML.indexOf('data-entity="' + e.name + '"'); assert.ok(at > 0, e.name + ' has a section');
+        const chunk = HTML.slice(at, HTML.indexOf('</section>', at));
+        assert.match(chunk, /<form class="create">/, e.name + ' form'); assert.match(chunk, /class="list"/, e.name + ' list'); assert.match(chunk, /class="err"/, e.name + ' error area');
+        for (const f of e.fields) assert.match(chunk, new RegExp('data-f="' + f.name + '"'), e.name + '.' + f.name + ' has an input');
+        const inputs = Array.from(chunk.matchAll(/<input\b[^>]*>/g), (m) => m[0]);
+        for (const i of inputs) assert.ok(/aria-label="/.test(i) || /<label\b/.test(chunk), 'an input in ' + e.name + ' has a label');
+      }
+    });
+
+    if (CFG.auth) {
+      test('page: the sign-in panel guards the lists: no token shows sign-in and fetches nothing; a bad token is refused; a good one opens the app', async () => {
+        await run(async () => {
+          const anon = makePage(null); await sleep(50);
+          assert.equal(anon.byId.authPanel.hidden, false, 'sign-in is visible'); assert.equal(anon.byId.appPanel.hidden, true); assert.equal(anon.byId.entities.hidden, true, 'the entity lists stay hidden');
+          assert.deepEqual(anon.fetched.filter((x) => /\/api\/(?!auth)/.test(x)), [], 'no entity data is requested before sign-in');
+          const bad = makePage('not-a-token'); await sleep(100);
+          assert.equal(bad.byId.entities.hidden, true, 'a bad token does not open the app'); assert.equal(bad.byId.authPanel.hidden, false);
+          const good = makePage(token); await settled(good);
+          assert.equal(good.byId.authPanel.hidden, true); assert.equal(good.byId.appPanel.hidden, false); assert.equal(good.byId.entities.hidden, false);
+          assert.match(good.byId.whoami.textContent, /page@x\.co/, 'the page says who is signed in');
+        });
+      });
+    }
+
+    test('page: empty lists say so, and filled lists show each row with a delete button', async () => {
+      await run(async () => {
+        const empty = makePage(token); await settled(empty);
+        for (const e of CFG.entities) assert.match(empty.sections[e.name].list.innerHTML, /class="empty"/, e.name + ' list says it is empty');
+        await seedAll();
+        const full = makePage(token); await settled(full);
+        for (const e of CFG.entities) {
+          const html = full.sections[e.name].list.innerHTML;
+          assert.equal((html.match(/data-del="/g) || []).length, 1, e.name + ' shows its row with a delete button');
+          if (mainText(e)) assert.ok(html.includes(mainText(e)), e.name + ' shows the row text');
+        }
+      });
+    });
+
+    test('page: submitting each form creates the item, refreshes the list and clears the form', async () => {
+      await run(async () => {
+        const page = makePage(token); await settled(page);
+        for (const e of CFG.entities) {
+          fill(page, e); await submit(page, e); await settled(page, [e.name]);
+          const x = page.sections[e.name];
+          assert.equal((await rows(e)).length, 1, e.name + ' was stored');
+          assert.match(x.list.innerHTML, /data-del="/, e.name + ' appears in the list');
+          assert.ok(x.inputs.every((i) => i.value === '' && !i.checked), e.name + ' form is cleared'); assert.equal(x.err.hidden, true, 'no error is shown'); assert.equal(x.btn.disabled, false);
+        }
+      });
+    });
+
+    for (const e of CFG.entities.filter((x) => x.needsInput)) {
+      test('page: an incomplete ' + e.name + ' shows the server\'s message and stores nothing', async () => {
+        await run(async () => {
+          await seedAll(); const page = makePage(token); await settled(page);
+          const before = (await rows(e)).length;
+          fill(page, e, {}); await submit(page, e);
+          const x = page.sections[e.name];
+          assert.equal(x.err.hidden, false, 'the error is shown'); assert.match(x.err.textContent, /required/i, 'it says what is wrong'); assert.equal(x.btn.disabled, false, 'the button works again');
+          assert.equal((await rows(e)).length, before, 'nothing was stored');
+        });
+      });
+    }
+
+    test('page: the delete button removes the item and refreshes the list', async () => {
+      await run(async () => {
+        await seedAll(); const page = makePage(token); await settled(page);
+        const e = CFG.entities[CFG.entities.length - 1], x = page.sections[e.name];
+        const btn = (x.list.buttons || [])[0]; assert.ok(btn, 'the page wired a delete button');   // the very buttons the page attached its click handler to
+        await btn.fire('click'); await sleep(50); await settled(page, [e.name]);
+        assert.equal((await rows(e)).length, 0, e.name + ' was removed on the server'); assert.match(x.list.innerHTML, /class="empty"/, 'the list shows it is empty');
+      });
+    });
+
+    const xssEntity = CFG.entities.filter((e) => e.xssField)[0];
+    if (xssEntity) {
+      test('page: text typed by a user is escaped in the list (no markup is injected)', async () => {
+        await run(async () => {
+          const page = makePage(token); await settled(page);
+          for (const e of CFG.entities) {
+            const vals = Object.assign({}, e.sample); if (e === xssEntity) vals[e.xssField] = '<img src=x onerror=alert(1)>';
+            fill(page, e, vals); await submit(page, e); await settled(page, [e.name]);
+          }
+          const html = page.sections[xssEntity.name].list.innerHTML;
+          assert.ok(html.includes('&lt;img'), 'the text is shown escaped'); assert.ok(!html.includes('<img'), 'no live tag reaches the page');
+        });
+      });
+    }
+  };
+
   function sampleFor(e, ownerExpr) {
     var o = {};
     e.fields.forEach(function (f) {

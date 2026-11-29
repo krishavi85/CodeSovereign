@@ -134,12 +134,11 @@
 
     // 8) the release decision
     if (dod) {
-      var verdict = (run && (run.result || run.state)) ||
-        (dod.PASS ? 'VERIFIED' : 'NOT VERIFIED');
-      add('Release', 'Release decision: ' + verdict, dod.PASS || verdict === 'PARTIAL' ? 'accepted' : 'proposed',
+      var verdict = Engine.DoD && Engine.DoD.verdictOf ? Engine.DoD.verdictOf(dod, run) : 'UNKNOWN';
+      add('Release', 'Release decision: ' + verdict, verdict === 'VERIFIED' || verdict === 'UNPROVEN' ? 'accepted' : 'proposed',
         'The Definition-of-Done gate evaluated ' + (dod.criteria ? Object.keys(dod.criteria).length : 14) + ' criteria against the evidence.',
         verdict === 'VERIFIED' ? 'Shipped as SOVEREIGN VERIFIED.'
-          : verdict === 'PARTIAL' ? 'Shipped as SOVEREIGN VERIFIED — PARTIAL (everything this host can verify passed).'
+          : verdict === 'UNPROVEN' ? 'Nothing failed, but it is not fully proven: ' + ((dod.unproven && dod.unproven.join(' ')) || 'this record does not say what was checked.')
             : 'Not certified — failing: ' + ((dod.failing || (dod.criteria ? Object.keys(dod.criteria).filter(function (k) { return !dod.criteria[k]; }) : [])).join(', ') || 'see the DoD report') + '.',
         [], ['definition-of-done.json', 'release-certificate.md']);
     }

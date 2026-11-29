@@ -1,0 +1,31 @@
+{
+  "when": "2026-11-09T13:37:09.952Z",
+  "model": "qwen2.5:7b-instruct",
+  "note": "Best effort: a small real model may not call the write tool. Real agent, broker, panel and Ollama via the manager under plain Node.",
+  "steps": [
+    {
+      "name": "file access enabled for the dedicated folder; the agent reports the write tools and a running confined broker",
+      "ok": true
+    },
+    {
+      "name": "the real model requested a privileged write and the run is waiting for approval",
+      "ok": true,
+      "detail": "write_workspace_file"
+    },
+    {
+      "name": "the panel shows the exact request (item ok, bound)",
+      "ok": true,
+      "detail": "text shown: \"APPROVAL REQUEST apr-be71baafd1bc5cdd\\nOperation: file (write_workspace_file)\\nTarget: file:C:/Users/krish/AppData/Local/Temp/live-write-ws-zQ1poL/dedicated-test-folder/notes.txt\\nRequested by agent sovereignmind for user o\""
+    },
+    {
+      "name": "approved: exactly one file exists and its content equals what the panel showed",
+      "ok": true,
+      "detail": "file [\"notes.txt\"] content \"Hello from the live check.\""
+    },
+    {
+      "name": "the receipt lists the file as verified; no runtime note",
+      "ok": true,
+      "detail": "[{\"tool\":\"write_workspace_file\",\"state\":\"verified\",\"runId\":\"run-422c89d995f96d6a\",\"ts\":\"2026-11-09T13:37:02.447Z\",\"files\":[{\"target\":\"T1\",\"path\":\"C:/Users/krish/AppData/Local/Temp/live-write-ws-zQ1poL"
+    }
+  ]
+}

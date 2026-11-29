@@ -280,7 +280,9 @@ function driverSource() {
           failingClaims: (ledgerAfter.claims || []).filter((c) => (c.failures || 0) > 0)
             .map((c) => ({ claim: c.claim, evidence: c.evidence.filter((e) => e.result === 'FAIL') })),
           certificateWritten: sov('release-certificate.md') != null,
-          certificateVerified: /SOVEREIGN VERIFIED/.test(sov('release-certificate.md') || '')
+          dodAfterLevel: dodAfter && window.Engine.DoD.levelOf(dodAfter),
+          dodAfterUnproven: (dodAfter && dodAfter.unproven) || [],
+          certificateConsistent: (function (d, c) { var D = window.Engine.DoD, level = D.levelOf(d); return level !== 'failed' && c.indexOf('- **Status:** **' + D.headline(level) + '**') >= 0 && /SOVEREIGN VERIFIED/.test(c) === (level === 'verified') && (level !== 'unproven' || (d.unproven || []).length > 0); })(window.Engine.DoD.load(), String(sov('release-certificate.md') || ''))
         };
       }
 
@@ -496,9 +498,9 @@ async function run() {
           'PASS=' + p0.dodAfterPass + ' noFake=' + p0.dodAfterNoFake + ' failing=' +
             JSON.stringify(Object.keys(p0.dodAfterCriteria || {}).filter((k) => !p0.dodAfterCriteria[k])) +
             ' detail=' + JSON.stringify(p0.dodAfterDetail || null).slice(0, 600));
-        check('P0: Sovereign Release Certificate written and SOVEREIGN VERIFIED',
-          p0.certificateWritten && p0.certificateVerified,
-          'written=' + p0.certificateWritten + ' verified=' + p0.certificateVerified);
+        check('P0: the release certificate says exactly what its evidence supports',
+          p0.certificateWritten && p0.certificateConsistent,
+          'written=' + p0.certificateWritten + ' level=' + p0.dodAfterLevel + ' notProven=' + JSON.stringify(p0.dodAfterUnproven));
       }
     }
 

@@ -1,0 +1,241 @@
+{
+ "target": "C:/RecoveredProjects/CodeSovereign-app-agents/release/win-unpacked/CodeSovereign.exe",
+ "checks": [
+  {
+   "name": "flags off: the rail has no Dual-Brain and no Learning button",
+   "pass": true,
+   "detail": [
+    "welcome",
+    "agent",
+    "ide",
+    "settings"
+   ]
+  },
+  {
+   "name": "Settings shows both switches, both OFF",
+   "pass": true,
+   "detail": {
+    "db": true,
+    "lc": true,
+    "dbOn": false,
+    "lcOn": false
+   }
+  },
+  {
+   "name": "switching Dual-Brain on adds its rail button",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "switching Learning on adds its rail button",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "open the Dual-Brain workspace from the rail",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "it shows Resources with free memory and the 4096 MB floor, the shared lease and the model table",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "free memory is a real number and the floor is shown",
+   "pass": true,
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Brain A plans and reviews, Brain B propose"
+  },
+  {
+   "name": "all four Ollama models and both mock brains are listed, gpt-oss:20b shows its memory verdict",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "\"Check model server\" reports the local server state (read only)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "there is NO control that loads a model, downloads one, or forces past the memory check",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "creating a run lists it, waiting for approval, and loads nothing",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the approve button opens the NATIVE dialog; left untouched it is declined, and the page says nothing was approved",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the run is still awaiting approval and there is no Start button",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "open the Learning Center from the rail",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Overview: internet access is NOT granted, nothing published, freshness shows \"never\"",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Collection: every automation setting is shown and OFF (weekly, pause, validate-after, publish-after)",
+   "pass": true,
+   "detail": [
+    [
+     "enabled",
+     false
+    ],
+    [
+     "paused",
+     false
+    ],
+    [
+     "validateAfterSync",
+     false
+    ],
+    [
+     "publishAfterValidate",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "\"Collect\" is disabled while internet access is not granted",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "a hostile source name is either refused with a message or shown as inert text; no script runs",
+   "pass": true,
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become "
+  },
+  {
+   "name": "proposing a source lists it as \"proposed\" (nothing is fetched, no network)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "approving a source opens the NATIVE dialog; untouched it is declined and the source stays \"proposed\"",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "\"train\" is shown OFF for the source and cannot be switched on from the form",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "after the restart both flags persisted (rail buttons are back)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "a seeded source whose name contains markup is displayed literally (not interpreted)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the approved run shows a Start button",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the run is driven to \"structural check passed\" and the page shows the independent checker's checks",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "conversation shows You / Brain A / Brain B / Structural checker entries and the lease events",
+   "pass": true,
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only, nothing is written to any project, no model is ever downloaded)\nDual-Brain: Br"
+  },
+  {
+   "name": "C4: the screen never calls anything \"verified\", says what the check is and is not, and says nothing was executed",
+   "pass": true,
+   "detail": "Dual-Brain workspace\nexperimental\nDB-4: workspace and control plane; mock brains and local Ollama models (proposals only"
+  },
+  {
+   "name": "artifacts are listed with hashes and the proposal can be viewed (display only, no path)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Validate runs the fixed rules and reports counts (2 accepted + 2 disputed pages, 1 rejected hidden directive, 1 held for review)",
+   "pass": true,
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no author"
+  },
+  {
+   "name": "Documents and review: the visible-directive page is in the review queue; the hidden-directive page is REJECTED",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Inspect shows provenance, hash, licence (training not allowed) and the finding for the hidden instruction",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Review… opens the NATIVE dialog; untouched it is declined and the document stays PENDING",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Claims and conflicts: both Widget release dates are shown as disputed, \"sources disagree; not settled\"",
+   "pass": true,
+   "detail": "Learning Center\nexperimental\nSALE-4: collection, provenance validation, versioned snapshots, citations (Learning Center); nothing is embedded, summarised or given to any agent\nCollected pages are quarantined first, checked by fixed rules, and only then become searchable reference data with no author"
+  },
+  {
+   "name": "Publish asks for explicit confirmation first",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "publishing creates snapshot v1 and says so",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "Search (local snapshot only) returns the passage with a numbered citation: title, publisher, licence, revision hash",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "a citation can be inspected down to provenance",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "asking about the disputed release date reports the disagreement and gives no answer from either side",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "no page script ran during any of this",
+   "pass": true,
+   "detail": null
+  }
+ ],
+ "shots": [
+  "01-settings-switches-off.png",
+  "02-dualbrain-resources.png",
+  "03-dualbrain-run-awaiting-approval.png",
+  "04-learning-overview-empty.png",
+  "05-learning-sources.png",
+  "06-dualbrain-run-verified.png",
+  "07-learning-review.png",
+  "08-learning-conflicts.png",
+  "09-learning-publish-confirm.png",
+  "10-learning-search-citations.png",
+  "11-learning-dispute-in-search.png"
+ ],
+ "pass": true
+}

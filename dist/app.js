@@ -1016,8 +1016,6 @@ function renderWelcome() {
   <div style="height:100%;overflow:auto">
     <div style="max-width:1080px;margin:0 auto;padding:52px 32px 60px">
       <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8b93a7;margin-bottom:10px">
-        <span style="display:inline-flex;align-items:center;gap:6px;color:${modelStatus().on ? '#34d399' : '#8b93a7'}"><span style="width:7px;height:7px;border-radius:50%;background:${modelStatus().on ? '#34d399' : '#6b7488'}"></span>${esc(modelStatus().on ? modelStatus().label : 'No model connected')}</span>
-        <span style="color:#3a4256">·</span>
         <span>${Engine.FS.count()} files · ${fmtBytes(Engine.FS.totalSize())}</span>
       </div>
       <h1 style="font-size:36px;font-weight:700;margin:0 0 6px;letter-spacing:-.02em">What do you want to build?</h1>
@@ -2724,7 +2722,7 @@ function renderSettings(){
         <div style="display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid var(--line)">
           ${
             ['artifacts','context','history','exports','patch'].map(a => `
-              <div data-art="${a}" style="padding:8px 14px;cursor:pointer;border-bottom:2px solid ${S.artTab===a?'var(--accent)':'transparent'};color:${S.artTab===a?'var(--accent)':'var(--muted)'};font-size:12.5px;font-weight:600;text-transform:capitalize;user-select:none">${a}</div>
+              <div data-art="${a}" style="padding:8px 14px;cursor:pointer;border-bottom:2px solid ${S.artTab===a?'var(--accent)':'transparent'};color:${S.artTab===a?'var(--accent)':'var(--muted)'};font-size:12.5px;font-weight:600;text-transform:capitalize;user-select:none">${a === 'artifacts' ? 'files' : a}</div>
             `).join('')
           }
         </div>
@@ -3097,6 +3095,10 @@ function renderAll(){
   else if (screen === 'agent') html = renderAgent();
   else if (screen === 'ide') html = renderIDE();
   else if (screen === 'settings') html = renderSettings();
+  else if (screen === 'sovereign' && window.renderSovereign) html = window.renderSovereign();
+  else if (screen === 'modelstudio' && window.renderModelStudio) html = window.renderModelStudio();
+  else if (screen === 'dualbrain' && window.renderDualBrain) html = window.renderDualBrain();
+  else if (screen === 'learning' && window.renderLearning) html = window.renderLearning();
   else { screen = S.screen = 'welcome'; html = renderWelcome(); }
 
   // Replace topnav, rail, and main via outerHTML

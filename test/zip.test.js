@@ -21,8 +21,11 @@ module.exports = async function (t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-zip-'));
     const zpath = path.join(dir, 'a.zip');
     fs.writeFileSync(zpath, buf);
+    // without an inherited PSModulePath Windows PowerShell loads its own Archive module, not the one of the shell that started the tests
+    const env = Object.assign({}, process.env);
+    for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
     execFileSync('powershell', ['-NoProfile', '-Command',
-      `Expand-Archive -LiteralPath '${zpath}' -DestinationPath '${dir}\\out' -Force`]);
+      `Expand-Archive -LiteralPath '${zpath}' -DestinationPath '${dir}\\out' -Force`], { env });
     t.equal('extracted index.html', fs.readFileSync(path.join(dir, 'out', 'index.html'), 'utf8'), '<h1>Test</h1>');
     t.equal('extracted nested file length', fs.readFileSync(path.join(dir, 'out', 'src', 'app.js'), 'utf8').length, 400);
     fs.rmSync(dir, { recursive: true, force: true });

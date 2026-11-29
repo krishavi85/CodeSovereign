@@ -1,0 +1,11 @@
+control: rename C->C0 (no handle) => allowed
+rename C (holds handle in C) => blocked EPERM
+rename B (handle two levels down) => blocked EPERM
+rename A (handle three levels down) => blocked EPERM
+rmdir C (not empty) => blocked ENOTEMPTY
+rm -r C with force => allowed
+state after attempts, C exists: false pin exists: false
+other process rename C allowed
+other process rename B allowed
+other process rename A allowed 
+after close: rename C => blocked ENOENT

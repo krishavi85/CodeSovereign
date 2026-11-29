@@ -1,0 +1,4 @@
+write result "TEMP_LOST"
+attacker results {"rename parent":"EPERM","rename grandparent":"EPERM","rename workspace root":"EPERM","rename base tmp dir":"EPERM","rmdir parent":"ENOTEMPTY","listing":2,"unlink .m37-5187d83":"SUCCEEDED","rename .m37-5187d83":"ENOENT","open .m37-5187d83":"ENOENT","unlink .m37-9ba829a":"EBUSY","rename .m37-9ba829a":"EBUSY","open .m37-9ba829a":"EBUSY"}
+
+after: []

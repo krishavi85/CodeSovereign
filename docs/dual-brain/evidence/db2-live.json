@@ -1,0 +1,312 @@
+{
+ "goal": "Create a small text file that greets the world.",
+ "models": {
+  "planner": "qwen2.5:7b-instruct",
+  "coder": "qwen2.5-coder:7b"
+ },
+ "startedAt": "2026-11-11T01:40:43.733Z",
+ "server": {
+  "version": "0.40.16",
+  "loadedBefore": []
+ },
+ "freeMemoryMbBefore": 14872,
+ "probe": [
+  {
+   "model": "qwen2.5-coder:7b",
+   "installed": true
+  },
+  {
+   "model": "qwen3.5:9b",
+   "installed": false
+  },
+  {
+   "model": "gpt-oss:20b",
+   "installed": false
+  },
+  {
+   "model": "qwen2.5:7b-instruct",
+   "installed": true
+  }
+ ],
+ "elapsedMs": 54240,
+ "run": {
+  "status": "verified",
+  "failure": null,
+  "repairsUsed": 0,
+  "tasks": [
+   "brain_a:plan:done",
+   "brain_b:implement:done"
+  ],
+  "verifications": [
+   {
+    "verdict": "pass",
+    "checks": [
+     {
+      "name": "parses",
+      "ok": true
+     },
+     {
+      "name": "contract",
+      "ok": true
+     },
+     {
+      "name": "paths_safe",
+      "ok": true
+     },
+     {
+      "name": "size_bounds",
+      "ok": true
+     },
+     {
+      "name": "no_secrets",
+      "ok": true
+     },
+     {
+      "name": "no_embedded_instructions",
+      "ok": true
+     },
+     {
+      "name": "acceptance:src/hello.txt",
+      "ok": true,
+      "detail": "token not found"
+     }
+    ]
+   }
+  ]
+ },
+ "events": [
+  {
+   "seq": 1,
+   "kind": "run.created",
+   "actor": "user",
+   "detail": {
+    "models": [
+     "qwen2.5:7b-instruct",
+     "qwen2.5-coder:7b"
+    ],
+    "repairLimit": 1,
+    "acceptance": 1
+   }
+  },
+  {
+   "seq": 2,
+   "kind": "run.awaiting_approval",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 3,
+   "kind": "run.params",
+   "actor": "user",
+   "detail": {
+    "acceptance": [
+     {
+      "name": "src/hello.txt",
+      "mustContain": "hello"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 4,
+   "kind": "run.approved",
+   "actor": "user",
+   "detail": {
+    "params": "347b8d3dc4e63d35"
+   }
+  },
+  {
+   "seq": 5,
+   "kind": "run.planning",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 6,
+   "kind": "task.started",
+   "actor": "orchestrator",
+   "detail": {
+    "taskId": "dtask_8045e33243de8b6b",
+    "owner": "brain_a",
+    "kind": "plan"
+   }
+  },
+  {
+   "seq": 7,
+   "kind": "lease.acquired",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct",
+    "runtime": "ollama"
+   }
+  },
+  {
+   "seq": 8,
+   "kind": "brain.progress",
+   "actor": "brain_a",
+   "detail": {
+    "chars": 202,
+    "thinkingChars": 0
+   }
+  },
+  {
+   "seq": 9,
+   "kind": "brain.stats",
+   "actor": "brain_a",
+   "detail": {
+    "evalCount": 72,
+    "thinkingChars": 0,
+    "totalMs": 24559
+   }
+  },
+  {
+   "seq": 10,
+   "kind": "model.unload",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct",
+    "confirmed": true
+   }
+  },
+  {
+   "seq": 11,
+   "kind": "lease.released",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5:7b-instruct"
+   }
+  },
+  {
+   "seq": 12,
+   "kind": "artifact.created",
+   "actor": "brain_a",
+   "detail": {
+    "artifactId": "dart_d7546df16b89ea45",
+    "kind": "plan",
+    "sha256": "6c04c043fb1abb2b",
+    "bytes": 278
+   }
+  },
+  {
+   "seq": 13,
+   "kind": "run.executing",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 14,
+   "kind": "task.started",
+   "actor": "orchestrator",
+   "detail": {
+    "taskId": "dtask_4b377212c9faac84",
+    "owner": "brain_b",
+    "kind": "implement"
+   }
+  },
+  {
+   "seq": 15,
+   "kind": "lease.acquired",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5-coder:7b",
+    "runtime": "ollama"
+   }
+  },
+  {
+   "seq": 16,
+   "kind": "brain.stats",
+   "actor": "brain_b",
+   "detail": {
+    "evalCount": 58,
+    "thinkingChars": 0,
+    "totalMs": 28435
+   }
+  },
+  {
+   "seq": 17,
+   "kind": "model.unload",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5-coder:7b",
+    "confirmed": true
+   }
+  },
+  {
+   "seq": 18,
+   "kind": "lease.released",
+   "actor": "orchestrator",
+   "detail": {
+    "model": "qwen2.5-coder:7b"
+   }
+  },
+  {
+   "seq": 19,
+   "kind": "artifact.created",
+   "actor": "brain_b",
+   "detail": {
+    "artifactId": "dart_4b7c1799da75532f",
+    "kind": "patch_proposal",
+    "sha256": "5643993010536707",
+    "bytes": 126
+   }
+  },
+  {
+   "seq": 20,
+   "kind": "run.verifying",
+   "actor": "orchestrator",
+   "detail": {}
+  },
+  {
+   "seq": 21,
+   "kind": "verification.pass",
+   "actor": "verifier",
+   "detail": {
+    "artifactId": "dart_4b7c1799da75532f",
+    "failed": []
+   }
+  },
+  {
+   "seq": 22,
+   "kind": "run.verified",
+   "actor": "verifier",
+   "detail": {}
+  }
+ ],
+ "patchProposal": {
+  "schemaVersion": 1,
+  "summary": "Create a Greeting Text File",
+  "changes": [
+   {
+    "target": "src/hello.txt",
+    "op": "create",
+    "content": "hello"
+   }
+  ]
+ },
+ "plan": {
+  "schemaVersion": 1,
+  "summary": "Create a Greeting Text File",
+  "steps": [
+   {
+    "id": "s1",
+    "title": "Define the Content of the File",
+    "type": "analyze"
+   },
+   {
+    "id": "s2",
+    "title": "Create the File and Write the Content",
+    "type": "implement"
+   },
+   {
+    "id": "s3",
+    "title": "Verify the File Content",
+    "type": "test"
+   }
+  ]
+ },
+ "loadedAfter": [],
+ "freeMemoryMbAfter": 15028,
+ "activeLeases": 0,
+ "auditChainOk": true,
+ "projectFilesWritten": false
+}

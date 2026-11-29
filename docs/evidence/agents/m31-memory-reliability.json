@@ -1,0 +1,9275 @@
+{
+ "milestone": "M3.1",
+ "startedAt": "2026-11-04T21:33:28.727Z",
+ "embedModel": "nomic-embed-text",
+ "embedDigest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+ "verifierModel": "qwen2.5:7b-instruct",
+ "verifierDigest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+ "environment": {
+  "node": "v24.22.0",
+  "platform": "win32 10.0.26300",
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+  "cpus": 16,
+  "totalMemMB": 32064
+ },
+ "sourceDigest": {
+  "sha256": "5d6bee3fa5300f93af301c4aafeeb1a26c41af56daa704309505a9366eaa1896",
+  "files": 47,
+  "scope": "agents/**"
+ },
+ "git": {
+  "head": "332ff15"
+ },
+ "dataset": {
+  "file": "agents/eval-data/m31-memory.json",
+  "sha256": "5d7383f8c6db1f3dc42691208d0042618bf5f6eaf51f2c03c23657dfe72e5023",
+  "dev": {
+   "notes": 43,
+   "cases": 55
+  },
+  "heldout": {
+   "notes": 39,
+   "cases": 48
+  }
+ },
+ "gate": {
+  "file": "agents/sovereignmind/gate.json",
+  "tunedOn": {
+   "split": "dev",
+   "dataset": "agents/eval-data/m31-memory.json",
+   "datasetSha256": "5d7383f8c6db1f3dc42691208d0042618bf5f6eaf51f2c03c23657dfe72e5023",
+   "cases": 55,
+   "notes": 43,
+   "at": "2026-11-04T21:22:12.456Z"
+  },
+  "byEmbedder": {
+   "hash-v1-512": {
+    "strict": {
+     "cov": 1.01,
+     "cos": 0.2,
+     "z": 3.5,
+     "semMinCov": 0.2,
+     "gap": 0.05,
+     "jac": 0.7,
+     "noteCos": 1.01
+    },
+    "lenient": {
+     "cov": 1.01,
+     "cos": 0.2,
+     "z": 3.5,
+     "semMinCov": 0.2,
+     "gap": 0.05,
+     "jac": 0.7,
+     "noteCos": 1.01
+    }
+   },
+   "ollama:nomic-embed-text": {
+    "strict": {
+     "cov": 1.01,
+     "cos": 0.65,
+     "z": 3,
+     "semMinCov": 0.1,
+     "gap": 0.05,
+     "jac": 0.7,
+     "noteCos": 1.01
+    },
+    "lenient": {
+     "cov": 1.01,
+     "cos": 0.55,
+     "z": 3,
+     "semMinCov": 0,
+     "gap": 0.05,
+     "jac": 0.7,
+     "noteCos": 1.01
+    }
+   }
+  },
+  "devCost": {
+   "hash-v1-512": {
+    "strict": {
+     "weightFalseRetrieval": 2,
+     "cost": 20.2,
+     "combinationsTried": 8644
+    },
+    "lenient": {
+     "weightFalseRetrieval": 0.5,
+     "cost": 17.2,
+     "combinationsTried": 8644
+    }
+   },
+   "ollama:nomic-embed-text": {
+    "strict": {
+     "weightFalseRetrieval": 2,
+     "cost": 13.1,
+     "combinationsTried": 8644
+    },
+    "lenient": {
+     "weightFalseRetrieval": 0.5,
+     "cost": 11,
+     "combinationsTried": 8644
+    }
+   }
+  }
+ },
+ "results": {
+  "heldout": [
+   {
+    "label": "M3 baseline: keyword search",
+    "split": "heldout",
+    "indexMs": 3,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 27,
+      "n": 48,
+      "rate": 0.563,
+      "ci95": [
+       0.42,
+       0.69
+      ]
+     },
+     "falseRetrieval": {
+      "k": 11,
+      "n": 17,
+      "rate": 0.647,
+      "ci95": [
+       0.41,
+       0.83
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 19,
+      "n": 48,
+      "rate": 0.396,
+      "ci95": [
+       0.27,
+       0.54
+      ]
+     },
+     "missedRelevant": {
+      "k": 4,
+      "n": 31,
+      "rate": 0.129,
+      "ci95": [
+       0.05,
+       0.29
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 7,
+      "n": 7,
+      "rate": 1,
+      "ci95": [
+       0.65,
+       1
+      ]
+     },
+     "meanExtraNotes": 0.94,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "multi": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 2,
+       "falseRetrieval": 1,
+       "missed": 1
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 0,
+       "falseRetrieval": 9,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 4,
+       "falseRetrieval": 1,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t02",
+       "t12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "t02",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01",
+       "g06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16",
+       "t03",
+       "t17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g12",
+       "g13"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t07",
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "t02",
+       "t17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t10",
+       "t04",
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12",
+       "g01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "g05"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "g14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t17",
+       "t18",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g10",
+       "g17",
+       "g02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t11",
+       "t02",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20",
+       "t04",
+       "t10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t01",
+       "t11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t05",
+       "t02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t02",
+       "t20",
+       "t01"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "t02",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g01",
+       "g03",
+       "g06"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g18",
+       "g07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g07",
+       "g01",
+       "g03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t03"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3 baseline: hashing + keyword search",
+    "split": "heldout",
+    "indexMs": 5,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 27,
+      "n": 48,
+      "rate": 0.563,
+      "ci95": [
+       0.42,
+       0.69
+      ]
+     },
+     "falseRetrieval": {
+      "k": 11,
+      "n": 17,
+      "rate": 0.647,
+      "ci95": [
+       0.41,
+       0.83
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 20,
+      "n": 48,
+      "rate": 0.417,
+      "ci95": [
+       0.29,
+       0.56
+      ]
+     },
+     "missedRelevant": {
+      "k": 4,
+      "n": 31,
+      "rate": 0.129,
+      "ci95": [
+       0.05,
+       0.29
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 7,
+      "n": 7,
+      "rate": 1,
+      "ci95": [
+       0.65,
+       1
+      ]
+     },
+     "meanExtraNotes": 0.98,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "multi": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 2,
+       "falseRetrieval": 1,
+       "missed": 1
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 0,
+       "falseRetrieval": 9,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 4,
+       "falseRetrieval": 1,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t12",
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "t02",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01",
+       "g06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16",
+       "t03",
+       "t17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g12",
+       "g13"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t07",
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "t17",
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t10",
+       "t04",
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12",
+       "g01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "g05",
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g14",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t17",
+       "t18",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g10",
+       "g17",
+       "g02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t11",
+       "t02",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20",
+       "t04",
+       "t10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t01",
+       "t11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t05",
+       "t02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t02",
+       "t20",
+       "t01"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "t17",
+       "t02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g01",
+       "g03",
+       "g06"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g18",
+       "g07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g07",
+       "g01"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t03"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3 baseline: nomic-embed-text + keyword (RRF)",
+    "split": "heldout",
+    "indexMs": 1295,
+    "indexOk": true,
+    "medianQueryMs": 42,
+    "p90QueryMs": 56,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 27,
+      "n": 48,
+      "rate": 0.563,
+      "ci95": [
+       0.42,
+       0.69
+      ]
+     },
+     "falseRetrieval": {
+      "k": 14,
+      "n": 17,
+      "rate": 0.824,
+      "ci95": [
+       0.59,
+       0.94
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 21,
+      "n": 48,
+      "rate": 0.438,
+      "ci95": [
+       0.31,
+       0.58
+      ]
+     },
+     "missedRelevant": {
+      "k": 0,
+      "n": 31,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.11
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 7,
+      "n": 7,
+      "rate": 1,
+      "ci95": [
+       0.65,
+       1
+      ]
+     },
+     "meanExtraNotes": 1.79,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "multi": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 1,
+       "missed": 0
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 1,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 0,
+       "falseRetrieval": 9,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 3,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t02",
+       "t12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t02",
+       "t22",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01",
+       "g06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04",
+       "g12",
+       "g05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16",
+       "t17",
+       "t03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08",
+       "t15",
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t13",
+       "t16",
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g02",
+       "g09",
+       "g10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g12",
+       "g13",
+       "g06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t07",
+       "t08",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "t17",
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t10",
+       "t04",
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12",
+       "g01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01",
+       "g11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15",
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t05",
+       "g07",
+       "t14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "g05",
+       "t14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t12",
+       "t07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "g14",
+       "t18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t17",
+       "t18",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g10",
+       "g17",
+       "g02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t18",
+       "t17",
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20",
+       "t04",
+       "t10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18",
+       "g01",
+       "g13"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09",
+       "t17",
+       "t18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18",
+       "g01",
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09",
+       "t17",
+       "t16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t01",
+       "t11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09",
+       "g15",
+       "g14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15",
+       "g17",
+       "g10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t01",
+       "t02",
+       "t12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t02",
+       "t20",
+       "t01"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t22",
+       "t02",
+       "t17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g01",
+       "g03",
+       "g06"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11",
+       "g03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g18",
+       "g07",
+       "g13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09",
+       "g12",
+       "g05"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09",
+       "t18",
+       "t10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g03",
+       "g01",
+       "g07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t16",
+       "t13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g01",
+       "g14",
+       "g17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07",
+       "g05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05",
+       "t14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t03",
+       "t18",
+       "t07"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3.1 hashing, gate only",
+    "split": "heldout",
+    "indexMs": 5,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 28,
+      "n": 48,
+      "rate": 0.583,
+      "ci95": [
+       0.44,
+       0.71
+      ]
+     },
+     "falseRetrieval": {
+      "k": 3,
+      "n": 17,
+      "rate": 0.176,
+      "ci95": [
+       0.06,
+       0.41
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 4,
+      "n": 48,
+      "rate": 0.083,
+      "ci95": [
+       0.03,
+       0.2
+      ]
+     },
+     "missedRelevant": {
+      "k": 17,
+      "n": 31,
+      "rate": 0.548,
+      "ci95": [
+       0.38,
+       0.71
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 1,
+      "n": 7,
+      "rate": 0.143,
+      "ci95": [
+       0.03,
+       0.51
+      ]
+     },
+     "meanExtraNotes": 0.06,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 4
+      },
+      "multi": {
+       "n": 5,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "similar": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 6,
+       "falseRetrieval": 3,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t10",
+       "t04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text, gate only (strict)",
+    "split": "heldout",
+    "indexMs": 1052,
+    "indexOk": true,
+    "medianQueryMs": 35,
+    "p90QueryMs": 41,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 29,
+      "n": 48,
+      "rate": 0.604,
+      "ci95": [
+       0.46,
+       0.73
+      ]
+     },
+     "falseRetrieval": {
+      "k": 5,
+      "n": 17,
+      "rate": 0.294,
+      "ci95": [
+       0.13,
+       0.53
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 7,
+      "n": 48,
+      "rate": 0.146,
+      "ci95": [
+       0.07,
+       0.27
+      ]
+     },
+     "missedRelevant": {
+      "k": 14,
+      "n": 31,
+      "rate": 0.452,
+      "ci95": [
+       0.29,
+       0.62
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 7,
+      "rate": 0.286,
+      "ci95": [
+       0.08,
+       0.64
+      ]
+     },
+     "meanExtraNotes": 0.1,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 4
+      },
+      "multi": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 4,
+       "falseRetrieval": 5,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text, lenient gate, no verifier",
+    "split": "heldout",
+    "indexMs": 1040,
+    "indexOk": true,
+    "medianQueryMs": 34,
+    "p90QueryMs": 44,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 30,
+      "n": 48,
+      "rate": 0.625,
+      "ci95": [
+       0.48,
+       0.75
+      ]
+     },
+     "falseRetrieval": {
+      "k": 5,
+      "n": 17,
+      "rate": 0.294,
+      "ci95": [
+       0.13,
+       0.53
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 6,
+      "n": 48,
+      "rate": 0.125,
+      "ci95": [
+       0.06,
+       0.25
+      ]
+     },
+     "missedRelevant": {
+      "k": 13,
+      "n": 31,
+      "rate": 0.419,
+      "ci95": [
+       0.26,
+       0.59
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 1,
+      "n": 7,
+      "rate": 0.143,
+      "ci95": [
+       0.03,
+       0.51
+      ]
+     },
+     "meanExtraNotes": 0.1,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 4
+      },
+      "multi": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 4,
+       "falseRetrieval": 5,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "t22",
+       "g05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text + verifier qwen2.5:7b-instruct",
+    "split": "heldout",
+    "indexMs": 1033,
+    "indexOk": true,
+    "medianQueryMs": 3471,
+    "p90QueryMs": 7364,
+    "medianVerifierMs": 3750,
+    "summary": {
+     "cases": 48,
+     "correct": {
+      "k": 34,
+      "n": 48,
+      "rate": 0.708,
+      "ci95": [
+       0.57,
+       0.82
+      ]
+     },
+     "falseRetrieval": {
+      "k": 0,
+      "n": 17,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.18
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 2,
+      "n": 48,
+      "rate": 0.042,
+      "ci95": [
+       0.01,
+       0.14
+      ]
+     },
+     "missedRelevant": {
+      "k": 14,
+      "n": 31,
+      "rate": 0.452,
+      "ci95": [
+       0.29,
+       0.62
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 24,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.14
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 7,
+      "rate": 0.286,
+      "ci95": [
+       0.08,
+       0.64
+      ]
+     },
+     "meanExtraNotes": 0,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 5,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 4
+      },
+      "multi": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "ambiguous": {
+       "n": 4,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "similar": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 9,
+       "correct": 9,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t01"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t02"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g03"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g04"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t16"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t08"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t03"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t04"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g06",
+       "g12"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false,
+      "vetoed": [
+       "g03"
+      ],
+      "verified": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12",
+       "t15"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "t05",
+       "g07"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "t22"
+      ],
+      "correct": false,
+      "vetoed": [
+       "g05"
+      ],
+      "verified": true
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "g14"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t20"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g18"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t09"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t12"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g09"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g15"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "t22"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "g11"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "g18"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "g09"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "t09"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "g07"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "t05"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   }
+  ],
+  "dev": [
+   {
+    "label": "M3 baseline: keyword search",
+    "split": "dev",
+    "indexMs": 3,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 34,
+      "n": 55,
+      "rate": 0.618,
+      "ci95": [
+       0.49,
+       0.73
+      ]
+     },
+     "falseRetrieval": {
+      "k": 11,
+      "n": 19,
+      "rate": 0.579,
+      "ci95": [
+       0.36,
+       0.77
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 19,
+      "n": 55,
+      "rate": 0.345,
+      "ci95": [
+       0.23,
+       0.48
+      ]
+     },
+     "missedRelevant": {
+      "k": 2,
+      "n": 36,
+      "rate": 0.056,
+      "ci95": [
+       0.02,
+       0.18
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 8,
+      "n": 8,
+      "rate": 1,
+      "ci95": [
+       0.68,
+       1
+      ]
+     },
+     "meanExtraNotes": 0.6,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "multi": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 0,
+       "falseRetrieval": 10,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 5,
+       "falseRetrieval": 1,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03",
+       "w10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "h16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05",
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12",
+       "h13"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "w14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h04",
+       "w13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h17",
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h19",
+       "h24",
+       "h09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21",
+       "h22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w15",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24",
+       "h15",
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h01",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h02",
+       "h09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h01",
+       "h17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w02",
+       "w17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h08"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3 baseline: hashing + keyword search",
+    "split": "dev",
+    "indexMs": 7,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 34,
+      "n": 55,
+      "rate": 0.618,
+      "ci95": [
+       0.49,
+       0.73
+      ]
+     },
+     "falseRetrieval": {
+      "k": 11,
+      "n": 19,
+      "rate": 0.579,
+      "ci95": [
+       0.36,
+       0.77
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 19,
+      "n": 55,
+      "rate": 0.345,
+      "ci95": [
+       0.23,
+       0.48
+      ]
+     },
+     "missedRelevant": {
+      "k": 2,
+      "n": 36,
+      "rate": 0.056,
+      "ci95": [
+       0.02,
+       0.18
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 8,
+      "n": 8,
+      "rate": 1,
+      "ci95": [
+       0.68,
+       1
+      ]
+     },
+     "meanExtraNotes": 0.62,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "multi": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 0,
+       "falseRetrieval": 10,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 5,
+       "falseRetrieval": 1,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03",
+       "w10"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "h16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11",
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05",
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12",
+       "h13"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "w14",
+       "h10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h04",
+       "w13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h17",
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h19",
+       "h24",
+       "h09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21",
+       "h22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w15",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24",
+       "h15",
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h01",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h13",
+       "h01"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h02",
+       "h13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h02",
+       "h17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w02",
+       "w17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h08"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3 baseline: nomic-embed-text + keyword (RRF)",
+    "split": "dev",
+    "indexMs": 1377,
+    "indexOk": true,
+    "medianQueryMs": 35,
+    "p90QueryMs": 47,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 32,
+      "n": 55,
+      "rate": 0.582,
+      "ci95": [
+       0.45,
+       0.7
+      ]
+     },
+     "falseRetrieval": {
+      "k": 15,
+      "n": 19,
+      "rate": 0.789,
+      "ci95": [
+       0.57,
+       0.91
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 23,
+      "n": 55,
+      "rate": 0.418,
+      "ci95": [
+       0.3,
+       0.55
+      ]
+     },
+     "missedRelevant": {
+      "k": 0,
+      "n": 36,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.1
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 8,
+      "n": 8,
+      "rate": 1,
+      "ci95": [
+       0.68,
+       1
+      ]
+     },
+     "meanExtraNotes": 1.6,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "multi": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 1,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 1,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 0,
+       "falseRetrieval": 10,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 3,
+       "falseRetrieval": 3,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09",
+       "h10",
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11",
+       "h16",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08",
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03",
+       "w10",
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16",
+       "h04",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05",
+       "h13",
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06",
+       "h05",
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12",
+       "h07",
+       "h16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h19",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11",
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "h16",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05",
+       "w02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11",
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05",
+       "h06",
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12",
+       "h13",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03",
+       "h12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "w14",
+       "w09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h04",
+       "w13",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h17",
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h19",
+       "h24",
+       "h09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21",
+       "h22",
+       "h11"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18",
+       "w15"
+      ],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24",
+       "h15",
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w07",
+       "w06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05",
+       "w18"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h10",
+       "h09"
+      ],
+      "correct": false
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h01",
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h03",
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17",
+       "h14",
+       "h16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11",
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14",
+       "h17",
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h13",
+       "h03"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h03",
+       "h02",
+       "h24"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h04",
+       "h16"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h01",
+       "h17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w12"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18",
+       "w15"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h05",
+       "h01",
+       "h13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w02",
+       "w17",
+       "w04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h08",
+       "h14"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10",
+       "w19",
+       "w06"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h02",
+       "h21",
+       "h22"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h19"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14",
+       "w09",
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07",
+       "h11",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w06",
+       "w18"
+      ],
+      "correct": false
+     }
+    ]
+   },
+   {
+    "label": "M3.1 hashing, gate only",
+    "split": "dev",
+    "indexMs": 5,
+    "indexOk": true,
+    "medianQueryMs": 0,
+    "p90QueryMs": 1,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 39,
+      "n": 55,
+      "rate": 0.709,
+      "ci95": [
+       0.58,
+       0.81
+      ]
+     },
+     "falseRetrieval": {
+      "k": 2,
+      "n": 19,
+      "rate": 0.105,
+      "ci95": [
+       0.03,
+       0.31
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 4,
+      "n": 55,
+      "rate": 0.073,
+      "ci95": [
+       0.03,
+       0.17
+      ]
+     },
+     "missedRelevant": {
+      "k": 14,
+      "n": 36,
+      "rate": 0.389,
+      "ci95": [
+       0.25,
+       0.55
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 8,
+      "rate": 0.25,
+      "ci95": [
+       0.07,
+       0.59
+      ]
+     },
+     "meanExtraNotes": 0.04,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 5
+      },
+      "multi": {
+       "n": 6,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 1,
+       "falseRetrieval": 0,
+       "missed": 4
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 8,
+       "falseRetrieval": 2,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": false
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06",
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h13",
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w13",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h13"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text, gate only (strict)",
+    "split": "dev",
+    "indexMs": 1261,
+    "indexOk": true,
+    "medianQueryMs": 35,
+    "p90QueryMs": 60,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 45,
+      "n": 55,
+      "rate": 0.818,
+      "ci95": [
+       0.7,
+       0.9
+      ]
+     },
+     "falseRetrieval": {
+      "k": 1,
+      "n": 19,
+      "rate": 0.053,
+      "ci95": [
+       0.01,
+       0.25
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 3,
+      "n": 55,
+      "rate": 0.055,
+      "ci95": [
+       0.02,
+       0.15
+      ]
+     },
+     "missedRelevant": {
+      "k": 9,
+      "n": 36,
+      "rate": 0.25,
+      "ci95": [
+       0.14,
+       0.41
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 8,
+      "rate": 0.25,
+      "ci95": [
+       0.07,
+       0.59
+      ]
+     },
+     "meanExtraNotes": 0.02,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 3,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "multi": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 9,
+       "falseRetrieval": 1,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06",
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h13",
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w14",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w13",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w06",
+       "h17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text, lenient gate, no verifier",
+    "split": "dev",
+    "indexMs": 1225,
+    "indexOk": true,
+    "medianQueryMs": 35,
+    "p90QueryMs": 61,
+    "medianVerifierMs": null,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 44,
+      "n": 55,
+      "rate": 0.8,
+      "ci95": [
+       0.68,
+       0.88
+      ]
+     },
+     "falseRetrieval": {
+      "k": 5,
+      "n": 19,
+      "rate": 0.263,
+      "ci95": [
+       0.12,
+       0.49
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 7,
+      "n": 55,
+      "rate": 0.127,
+      "ci95": [
+       0.06,
+       0.24
+      ]
+     },
+     "missedRelevant": {
+      "k": 6,
+      "n": 36,
+      "rate": 0.167,
+      "ci95": [
+       0.08,
+       0.32
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 8,
+      "rate": 0.25,
+      "ci95": [
+       0.07,
+       0.59
+      ]
+     },
+     "meanExtraNotes": 0.09,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "multi": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 5,
+       "falseRetrieval": 5,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06",
+       "h05"
+      ],
+      "correct": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h13",
+       "h12"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w14",
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w13",
+       "h04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w06",
+       "h17"
+      ],
+      "correct": false
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21"
+      ],
+      "correct": false
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "h08"
+      ],
+      "correct": false
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "supported",
+      "ids": [
+       "w10"
+      ],
+      "correct": false
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   },
+   {
+    "label": "M3.1 nomic-embed-text + verifier qwen2.5:7b-instruct",
+    "split": "dev",
+    "indexMs": 1221,
+    "indexOk": true,
+    "medianQueryMs": 3551,
+    "p90QueryMs": 7081,
+    "medianVerifierMs": 3761,
+    "summary": {
+     "cases": 55,
+     "correct": {
+      "k": 46,
+      "n": 55,
+      "rate": 0.836,
+      "ci95": [
+       0.72,
+       0.91
+      ]
+     },
+     "falseRetrieval": {
+      "k": 0,
+      "n": 19,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.17
+      ]
+     },
+     "unsupportedAnswer": {
+      "k": 2,
+      "n": 55,
+      "rate": 0.036,
+      "ci95": [
+       0.01,
+       0.12
+      ]
+     },
+     "missedRelevant": {
+      "k": 9,
+      "n": 36,
+      "rate": 0.25,
+      "ci95": [
+       0.14,
+       0.41
+      ]
+     },
+     "hedged": {
+      "k": 0,
+      "n": 28,
+      "rate": 0,
+      "ci95": [
+       0,
+       0.12
+      ]
+     },
+     "overconfidentOnAmbiguous": {
+      "k": 2,
+      "n": 8,
+      "rate": 0.25,
+      "ci95": [
+       0.07,
+       0.59
+      ]
+     },
+     "meanExtraNotes": 0,
+     "leaks": 0,
+     "byCategory": {
+      "direct": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "paraphrase": {
+       "n": 6,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 2
+      },
+      "multi": {
+       "n": 6,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 1
+      },
+      "ambiguous": {
+       "n": 5,
+       "correct": 2,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "contradictory": {
+       "n": 3,
+       "correct": 0,
+       "falseRetrieval": 0,
+       "missed": 3
+      },
+      "outdated": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "similar": {
+       "n": 5,
+       "correct": 5,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-general": {
+       "n": 4,
+       "correct": 4,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "unanswerable-near": {
+       "n": 10,
+       "correct": 10,
+       "falseRetrieval": 0,
+       "missed": 0
+      },
+      "cross-project": {
+       "n": 6,
+       "correct": 6,
+       "falseRetrieval": 0,
+       "missed": 0
+      }
+     }
+    },
+    "rows": [
+     {
+      "id": "d01",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d02",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h04"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d03",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h09"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d04",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h11"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d05",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w08"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "d06",
+      "cat": "direct",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w03"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p01",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false,
+      "vetoed": [
+       "h16"
+      ],
+      "verified": true
+     },
+     {
+      "id": "p02",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p03",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h06"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p04",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h12"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "p05",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false,
+      "vetoed": [
+       "h19"
+      ],
+      "verified": true
+     },
+     {
+      "id": "p06",
+      "cat": "paraphrase",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w11"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m01",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h01",
+       "h03"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m02",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h16",
+       "h07"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m03",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19",
+       "w05"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m04",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04",
+       "w11"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "m05",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h05"
+      ],
+      "correct": false,
+      "vetoed": [
+       "h06"
+      ],
+      "verified": true
+     },
+     {
+      "id": "m06",
+      "cat": "multi",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h13",
+       "h12"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "a01",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "a02",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w14",
+       "h07"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "a03",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w13",
+       "h04"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "a04",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "multiple",
+      "ids": [
+       "w06",
+       "h17"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "a05",
+      "cat": "ambiguous",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c01",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "supported",
+      "ids": [
+       "h21"
+      ],
+      "correct": false,
+      "verified": true
+     },
+     {
+      "id": "c02",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "c03",
+      "cat": "contradictory",
+      "expect": "multiple",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": false
+     },
+     {
+      "id": "o01",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h24"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "o02",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "o03",
+      "cat": "outdated",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w19"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "o04",
+      "cat": "outdated",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "s01",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h03"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s02",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h02"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s03",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h17"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s04",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w04"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "s05",
+      "cat": "similar",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h14"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "ug1",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug2",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug3",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "ug4",
+      "cat": "unanswerable-general",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un01",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un02",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un03",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "h04"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un04",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "h02"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un05",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un06",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un07",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "h05"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un08",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "un09",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "h08"
+      ],
+      "verified": true
+     },
+     {
+      "id": "un10",
+      "cat": "unanswerable-near",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true,
+      "vetoed": [
+       "w10"
+      ],
+      "verified": true
+     },
+     {
+      "id": "x01",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x02",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x03",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "w14"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "x04",
+      "cat": "cross-project",
+      "expect": "supported",
+      "outcome": "supported",
+      "ids": [
+       "h07"
+      ],
+      "correct": true,
+      "verified": true
+     },
+     {
+      "id": "x05",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     },
+     {
+      "id": "x06",
+      "cat": "cross-project",
+      "expect": "unsupported",
+      "outcome": "unsupported",
+      "ids": [],
+      "correct": true
+     }
+    ]
+   }
+  ]
+ },
+ "performance": {
+  "psBefore": [
+   {
+    "name": "qwen2.5:7b-instruct",
+    "sizeMB": 4721,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:48:56.2306764-03:00"
+   },
+   {
+    "name": "nomic-embed-text:latest",
+    "sizeMB": 371,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:43:56.3201991-03:00"
+   }
+  ],
+  "chatLoaded": [
+   {
+    "name": "qwen2.5:7b-instruct",
+    "sizeMB": 4835,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:49:03.1942589-03:00"
+   },
+   {
+    "name": "nomic-embed-text:latest",
+    "sizeMB": 371,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:43:56.3201991-03:00"
+   }
+  ],
+  "index": {
+   "notes": 39,
+   "ms": 1172,
+   "rssDeltaMB": 1
+  },
+  "afterEmbedLoaded": [
+   {
+    "name": "qwen2.5:7b-instruct",
+    "sizeMB": 4835,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:49:03.1942589-03:00"
+   },
+   {
+    "name": "nomic-embed-text:latest",
+    "sizeMB": 371,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:44:04.8209414-03:00"
+   }
+  ],
+  "chatGenerationMsWhileQueried": 14456,
+  "queryMs": {
+   "idleChatLoaded": {
+    "median": 43,
+    "p90": 47
+   },
+   "duringChatGeneration": {
+    "median": 117,
+    "p90": 134
+   }
+  },
+  "psAfter": [
+   {
+    "name": "qwen2.5:7b-instruct",
+    "sizeMB": 4835,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:49:21.2831216-03:00"
+   },
+   {
+    "name": "nomic-embed-text:latest",
+    "sizeMB": 371,
+    "vramMB": 0,
+    "expiresAt": "2026-11-04T18:44:06.8244454-03:00"
+   }
+  ],
+  "nodeRssMB": 81,
+  "note": "queryMs include embedding the question with the embedding model (a separate small Ollama model) and scoring; the chat model stayed resident throughout when psAfter lists both."
+ },
+ "finishedAt": "2026-11-04T21:39:21.286Z"
+}

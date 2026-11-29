@@ -38,4 +38,21 @@ module.exports = async function (t) {
   ons['terminal:input'](ev(good));
   t.equal('and runs for the app page', ran, before + 1);
   t.ok('every refusal was reported', refused.length >= 5);
+
+  // Coverage of the real main process (static): the guard wraps handle/on only, so a handler registered any other way, or before the guard is installed, would be unguarded.
+  // (REA's static pass counts "sender validations" per handler and reports 0 for a wrapper like this; the live check in acceptance:sovereign proves the refusal.)
+  const fs = require('fs');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+  const lines = src.split('\n');
+  const installAt = lines.findIndex((l) => /ipcGuard\.install\(ipcMain/.test(l));
+  const reg = [];
+  lines.forEach((l, i) => { if (/ipcMain\.(handle|on)\(/.test(l)) reg.push(i); });
+  t.ok('the guard is installed in main.js (' + (installAt + 1) + ') and ' + reg.length + ' handlers are registered', installAt >= 0 && reg.length >= 100);
+  t.ok('every ipcMain.handle / ipcMain.on registration comes AFTER the guard is installed', reg.every((i) => i > installAt));
+  t.ok('the guard is installed inside registerIpc() before any registration, and registerIpc is called once', (src.match(/\bregisterIpc\(\)/g) || []).length === 2 && /function registerIpc\(\) \{\s*\n[^\n]*\n\s*ipcGuard\.install\(/.test(src));
+  const unguardedApis = /ipcMain\.(once|handleOnce|addListener|prependListener|prependOnceListener)\(/;
+  t.ok('no registration style that bypasses the wrapper is used anywhere in electron/ (once, handleOnce, addListener, prepend...)', !fs.readdirSync(path.join(__dirname, '..', 'electron')).filter((f) => f.endsWith('.js')).some((f) => unguardedApis.test(fs.readFileSync(path.join(__dirname, '..', 'electron', f), 'utf8'))) && !fs.readdirSync(path.join(__dirname, '..', 'electron', 'lib')).filter((f) => f.endsWith('.js')).some((f) => unguardedApis.test(fs.readFileSync(path.join(__dirname, '..', 'electron', 'lib', f), 'utf8'))));
+  const others = fs.readdirSync(path.join(__dirname, '..', 'electron')).filter((f) => f.endsWith('.js') && f !== 'main.js' && f !== 'ipc-guard.js').concat(fs.readdirSync(path.join(__dirname, '..', 'electron', 'lib')).filter((f) => f.endsWith('.js') && f !== 'ipc-guard.js').map((f) => 'lib/' + f));
+  t.ok('no other electron file registers IPC handlers (they would not be behind the guard)', !others.some((f) => /ipcMain\s*\.\s*(handle|on)\s*\(/.test(fs.readFileSync(path.join(__dirname, '..', 'electron', f), 'utf8'))));
+  t.ok('webviews stay disabled and the app window is sandboxed with context isolation (so a page cannot add a frame that carries the preload)', /webviewTag: false/.test(src) && /sandbox: true/.test(src) && /contextIsolation: true/.test(src) && !/nodeIntegrationInSubFrames:\s*true/.test(src));
 };

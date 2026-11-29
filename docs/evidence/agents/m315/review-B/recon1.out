@@ -1,0 +1,14 @@
+{
+ "removed": [
+  "/.m37-bbbbbbbbbbbb-8751d0993f35.tmp/.m37-cccccccccccc-fd83fb56abdc.tmp [unpublished leftover]",
+  "/sub/.m37-222222222222-ed9283e4cf43.tmp [unpublished leftover]",
+  "/sub/.m37-888888888888-45fc424148c4.tmp [unpublished leftover]",
+  "/sub/.m37-aaaaaaaaaaaa-c03705e611e2.tmp [duplicate name of a ]"
+ ],
+ "kept": [
+  "/sub/.m37-333333333333-021e576a67e7.tmp : tag does not verify: not made by this installation, left in place"
+ ],
+ "truncated": null
+}
+outside victim still there: true
+important.txt content: USER DATA that must survive

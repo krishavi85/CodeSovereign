@@ -1,0 +1,115 @@
+{
+ "state": "finished",
+ "runId": "abr_9d07d6a78aa3",
+ "project": "a5-project",
+ "startedAt": 1794785739978,
+ "emulatorRequested": true,
+ "stages": [
+  {
+   "id": "toolchain",
+   "status": "passed",
+   "ms": 7
+  },
+  {
+   "id": "dependencyResolution",
+   "status": "passed",
+   "ms": 32984,
+   "dependencies": 61
+  },
+  {
+   "id": "build",
+   "status": "passed",
+   "ms": 25279
+  },
+  {
+   "id": "unitTests",
+   "status": "passed",
+   "ms": 25744,
+   "tests": 2,
+   "failures": 0
+  },
+  {
+   "id": "apkInspection",
+   "status": "passed",
+   "ms": 12
+  }
+ ],
+ "emulatorSteps": [
+  {
+   "id": "gate",
+   "status": "passed",
+   "ms": 14
+  },
+  {
+   "id": "accel",
+   "status": "passed",
+   "ms": 252
+  },
+  {
+   "id": "avd",
+   "status": "passed",
+   "ms": 2978
+  },
+  {
+   "id": "boot",
+   "status": "passed",
+   "ms": 153192
+  },
+  {
+   "id": "install",
+   "status": "passed",
+   "ms": 3919
+  },
+  {
+   "id": "launch",
+   "status": "passed",
+   "ms": 5513
+  },
+  {
+   "id": "observe",
+   "status": "passed",
+   "ms": 1229
+  },
+  {
+   "id": "shutdown",
+   "status": "passed",
+   "ms": 2006
+  }
+ ],
+ "label": "built and launched in an emulator, NOT isolated (the build and these tools ran with your user rights)",
+ "finishedAt": 1794785999155,
+ "result": {
+  "status": "passed",
+  "reason": null,
+  "failedStep": null,
+  "note": "the APK installed and the app was alive after launch with no crash in the log; this is NOT a test of its behaviour, and NOT isolated"
+ },
+ "summary": {
+  "dependencies": 61,
+  "repositories": [
+   "google()",
+   "mavenCentral()"
+  ],
+  "violations": [],
+  "unitTests": {
+   "tests": 2,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0
+  },
+  "apk": {
+   "bytes": 5766141,
+   "sha256": "7fc8901d6fb7d6ea83574def04534d63be07b8498cc056a0a70eaff5c2c5cdaf",
+   "output": "app/build/outputs/apk/debug/app-debug.apk"
+  },
+  "emulator": {
+   "applicationId": "com.codesovereign.workoutlog",
+   "processAlive": true,
+   "crashed": false,
+   "accel": "accel: 0 WHPX(10.0.26300) is installed and usable. accel ",
+   "status": "passed",
+   "reason": null,
+   "failedStep": null
+  }
+ }
+}

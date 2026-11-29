@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "sms/model-version/1",
+  "title": "SMS model version (an immutable adapter or merged artifact; metadata only)",
+  "description": "A model version is never trained in place. agent_scope lets one registry hold a shared model and per-agent adapters; deployments are recorded per agent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["model_version_id", "name", "version", "kind", "base_model_id", "agent_scope", "status"],
+  "properties": {
+    "model_version_id": { "type": "string", "pattern": "^mv_[0-9a-f]{16}$" },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "kind": { "enum": ["base", "adapter", "merged"] },
+    "base_model_id": { "type": "string" },
+    "parent_model_version_id": { "type": ["string", "null"] },
+    "job_id": { "type": ["string", "null"] },
+    "agent_scope": { "enum": ["shared", "codesovereign", "sovereignmind", "sovereignclaw"] },
+    "artifact_rel_path": { "type": ["string", "null"], "maxLength": 300 },
+    "artifact_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "status": { "enum": ["candidate", "approved", "rejected", "retired"] }
+  }
+}

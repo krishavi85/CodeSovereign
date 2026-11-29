@@ -1,0 +1,69 @@
+{
+ "milestone": "M3.8 broker performance (no model loaded)",
+ "at": "2026-11-06T00:41:55.805Z",
+ "node": "v24.22.0",
+ "cpu": "AMD Ryzen 7 5700U with Radeon Graphics         ",
+ "cpus": 16,
+ "unit": "milliseconds",
+ "note": "one machine, one run; the broker is a Node process, so startup includes loading Node",
+ "brokerStartup": {
+  "n": 8,
+  "mean": 195.846,
+  "median": 192.839,
+  "p95": 223.593,
+  "max": 223.593
+ },
+ "ipcPingRoundTrip": {
+  "n": 300,
+  "mean": 0.587,
+  "median": 0.51,
+  "p95": 1.18,
+  "max": 2.07
+ },
+ "authorizationDecisionOnly": {
+  "n": 2000,
+  "mean": 1.349,
+  "median": 1.233,
+  "p95": 2.258,
+  "max": 6.685,
+  "assertedAllApproveRequired": true
+ },
+ "writeThroughBroker": {
+  "n": 60,
+  "mean": 9.215,
+  "median": 8.789,
+  "p95": 12.56,
+  "max": 15.667
+ },
+ "writeInProcessDevelopmentMode": {
+  "n": 60,
+  "mean": 9.166,
+  "median": 9.078,
+  "p95": 11.872,
+  "max": 12.669
+ },
+ "brokerOverheadPerWriteMeanMs": 0.049,
+ "note2": "in-process mode uses fsync, the broker cannot (permission model), so the two are not the same durability",
+ "cancellationBeforeWriteStarts": {
+  "n": 5,
+  "mean": 14.214,
+  "median": 16.302,
+  "p95": 17.151,
+  "max": 17.151
+ },
+ "cancellationDuringUninterruptibleWrite": {
+  "n": 3,
+  "mean": 336.655,
+  "median": 502.085,
+  "p95": 507.234,
+  "max": 507.234,
+  "note": "grace 500 ms, then the broker is terminated"
+ },
+ "crashRecoveryNextWrite": {
+  "n": 5,
+  "mean": 206.659,
+  "median": 207.437,
+  "p95": 221.22,
+  "max": 221.22
+ }
+}

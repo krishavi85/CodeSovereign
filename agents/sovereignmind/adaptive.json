@@ -1,0 +1,46 @@
+{
+ "version": 1,
+ "tunedOn": {
+  "split": "dev",
+  "dataset": "agents/eval-data/m32-memory.json",
+  "datasetSha256": "d13826aca51c600e822aa2c2eb181f73db643837ab8b51a1321f1e9fc77b79c4",
+  "cases": 41,
+  "notes": 40,
+  "at": "2026-11-04T22:11:11.689Z",
+  "model": "none (deterministic; oracle verifier for grouping)"
+ },
+ "byEmbedder": {
+  "hash-v1-512": {
+   "accept": 0.75,
+   "covAdmit": 0.05,
+   "zAdmit": 2,
+   "k": 3,
+   "jac": 0.6,
+   "noteCos": 1.01,
+   "maxCalls": 6
+  },
+  "ollama:nomic-embed-text": {
+   "accept": 0.75,
+   "covAdmit": 0.3,
+   "zAdmit": 1.5,
+   "k": 3,
+   "jac": 0.6,
+   "noteCos": 1.01,
+   "maxCalls": 6
+  }
+ },
+ "devStats": {
+  "hash-v1-512": {
+   "wrongDeterministicAccepts": 0,
+   "candidateRecall": 0.929,
+   "meanVerifierCalls": 1.46,
+   "oracleCorrect": "39/41"
+  },
+  "ollama:nomic-embed-text": {
+   "wrongDeterministicAccepts": 0,
+   "candidateRecall": 1,
+   "meanVerifierCalls": 1.34,
+   "oracleCorrect": "41/41"
+  }
+ }
+}

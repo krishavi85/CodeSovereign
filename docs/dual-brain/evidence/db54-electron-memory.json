@@ -1,0 +1,28 @@
+{
+ "measuredAt": "2026-11-12T04:00:03.622Z",
+ "samples": [
+  {
+   "privMb": 154,
+   "wsMb": 312,
+   "procs": 3
+  },
+  {
+   "privMb": 154,
+   "wsMb": 312,
+   "procs": 3
+  },
+  {
+   "privMb": 154,
+   "wsMb": 312,
+   "procs": 3
+  },
+  {
+   "privMb": 150,
+   "wsMb": 311,
+   "procs": 3
+  }
+ ],
+ "maxWorkingSetMb": 312,
+ "maxPrivateMb": 154,
+ "note": "idle app, no model loaded, Dual-Brain screen closed"
+}

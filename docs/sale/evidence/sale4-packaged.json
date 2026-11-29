@@ -1,0 +1,197 @@
+{
+ "checks": [
+  {
+   "name": "the bridge has 24 methods: the 9 SALE-2 ones are present, none takes a path, score or confidence",
+   "pass": true,
+   "detail": [
+    "approveSource",
+    "cancelSync",
+    "claims",
+    "document",
+    "documents",
+    "job",
+    "jobs",
+    "knowledge",
+    "proposeSource",
+    "publish",
+    "retrySource",
+    "reviewDocument",
+    "rollback",
+    "schedule",
+    "search",
+    "setEgress",
+    "setEnabled",
+    "setSchedule",
+    "setSourceAuthority",
+    "setSourceState",
+    "sources",
+    "startSync",
+    "status",
+    "validate"
+   ]
+  },
+  {
+   "name": "off by default: validate and search refuse",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "turned on: the phase names SALE-2, no snapshot, nothing trusted",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "seeded 5 quarantined documents into a profile at migration 10",
+   "pass": true,
+   "detail": {
+    "migration": 10
+   }
+  },
+  {
+   "name": "before validation nothing is trusted: all 5 QUARANTINED and a search finds nothing",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "validate: 2 accepted (the clean page, the page that disagrees only on a date), 1 rejected (hidden directive), 1 held for review (visible directive)... ",
+   "pass": true,
+   "detail": {
+    "examined": 5,
+    "accepted": 3,
+    "rejected": 1,
+    "review": 1,
+    "discovery_only": 0,
+    "duplicates": 0,
+    "claims": 2,
+    "errors": 0
+   }
+  },
+  {
+   "name": "statuses: clean/zebra/other ACCEPTED-or-CONFLICTED, hidden REJECTED, visible still QUARANTINED (waiting for review)",
+   "pass": true,
+   "detail": {
+    "good": "CONFLICTED",
+    "hidden": "REJECTED",
+    "visible": "QUARANTINED",
+    "other": "CONFLICTED",
+    "zebra": "ACCEPTED"
+   }
+  },
+  {
+   "name": "the two pages disagree on the Widget 3.1.0 release date: BOTH claims are disputed, neither presented as settled",
+   "pass": true,
+   "detail": [
+    "release:2026-05-11:disputed",
+    "release:2026-05-04:disputed"
+   ]
+  },
+  {
+   "name": "the two disagreeing pages are held back (CONFLICTED)",
+   "pass": true,
+   "detail": {
+    "good": "CONFLICTED",
+    "hidden": "REJECTED",
+    "visible": "QUARANTINED",
+    "other": "CONFLICTED",
+    "zebra": "ACCEPTED"
+   }
+  },
+  {
+   "name": "publish: snapshot 1 holds only the page nobody contests",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "status": "published",
+    "snapshotId": "snap_148e85ca65775574",
+    "version": 1,
+    "documents": 1,
+    "chunks": 3,
+    "claims": 0
+   }
+  },
+  {
+   "name": "search returns the page with its provenance and \"reference_data_only / no instruction authority\"",
+   "pass": true,
+   "detail": {
+    "schema_version": 1,
+    "document_id": "doc_092cb896f540c33668d529b4",
+    "source_id": "lsrc_8c1891577e9f8b84",
+    "topic": "software_engineering",
+    "canonical_url": "https://docs.example-site.org/docs/zebra",
+    "source_revision": "sha256:e171082973fc953f",
+    "published_at": null,
+    "retrieved_at": "2026-11-12T22:00:23.485Z",
+    "content_sha256": "e171082973fc953f3a8f5269faac2cfeb5e1294fe891a0f316b3587762b926eb",
+    "license": {
+     "identifier": "CC-BY-4.0",
+     "index_allowed": true,
+     "training_allowed": false
+    },
+    "security": {
+     "status": "clean",
+     "findings": []
+    },
+    "validation": {
+     "status": "INDEXED",
+     "reviewed_at": "2026-11-12T22:00:28.116Z"
+    }
+   }
+  },
+  {
+   "name": "the hostile pages are not searchable (hidden text, visible directive, upload instruction)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the review dialog, left untouched, ends in a denial by timeout: the page stays unaccepted",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "status": "PENDING",
+    "outcome": "timeout"
+   }
+  },
+  {
+   "name": "declaring a source PRIMARY (native dialog) left untouched is denied by timeout",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "declined",
+    "rank": "secondary",
+    "outcome": "timeout"
+   }
+  },
+  {
+   "name": "a \"confidence\" field is rejected by the schema on every SALE-2 channel that takes input",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "restart: snapshot 1 is still active and search still answers",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "restart: source permissions unchanged by any of the pages (training still false, nothing escalated)",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "the audit chain verifies and records validation and publication",
+   "pass": true,
+   "detail": {
+    "checked": 10
+   }
+  },
+  {
+   "name": "every validation was signed by \"rules\" (nothing by a model or the page); ACCEPTED documents all have one",
+   "pass": true,
+   "detail": {
+    "validations": 5,
+    "accepted": 3
+   }
+  }
+ ],
+ "pass": true
+}

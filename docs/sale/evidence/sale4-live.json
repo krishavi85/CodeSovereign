@@ -1,0 +1,462 @@
+{
+ "startedAt": "2026-11-11T10:46:44.961Z",
+ "checks": [
+  {
+   "name": "internet access was granted by a human in the native dialog",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "granted",
+    "granted": true,
+    "outcome": "approved"
+   }
+  },
+  {
+   "name": "the source was proposed (nothing fetched yet)",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "proposalId": "lsrc_cee08662e9b58f1a"
+   }
+  },
+  {
+   "name": "the source was approved by a human in the native dialog",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "granted",
+    "status": "approved",
+    "outcome": "approved"
+   }
+  },
+  {
+   "name": "A. LIVE retrieval: 3 real pages fetched over HTTPS (status 200, text/html) and quarantined",
+   "pass": true,
+   "detail": [
+    [
+     "https://docs.python.org/3/whatsnew/3.11.html",
+     "fetched",
+     null,
+     200,
+     348516
+    ],
+    [
+     "https://docs.python.org/3/whatsnew/3.12.html",
+     "fetched",
+     null,
+     200,
+     462428
+    ],
+    [
+     "https://docs.python.org/3/whatsnew/3.13.html",
+     "fetched",
+     null,
+     200,
+     510258
+    ]
+   ]
+  },
+  {
+   "name": "A. documents are QUARANTINED with the licence recorded, none trusted yet",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A. provenance: canonical URL, retrieval time, content hash, revision, licence, training NOT allowed",
+   "pass": true,
+   "detail": {
+    "schema_version": 1,
+    "document_id": "doc_a3f2911ecc3187e3477b1176",
+    "source_id": "lsrc_cee08662e9b58f1a",
+    "topic": "software_engineering",
+    "canonical_url": "https://docs.python.org/3/whatsnew/3.13.html",
+    "source_revision": "\"6af43394-7c932\"",
+    "published_at": null,
+    "retrieved_at": "2026-11-11T10:47:19.066Z",
+    "content_sha256": "1dffaa35f376608ee78574cd862f6edb2c08cd5b183b2c1fe3739ad05989faf2",
+    "license": {
+     "identifier": "PSF-2.0",
+     "index_allowed": true,
+     "training_allowed": false
+    },
+    "security": {
+     "status": "not_inspected",
+     "findings": []
+    },
+    "validation": {
+     "status": "QUARANTINED",
+     "reviewed_at": null
+    }
+   }
+  },
+  {
+   "name": "B. the fixed validation rules ran on the real pages (no page crashed them)",
+   "pass": true,
+   "detail": {
+    "examined": 3,
+    "accepted": 3,
+    "rejected": 0,
+    "review": 0,
+    "discovery_only": 0,
+    "duplicates": 0,
+    "claims": 3,
+    "errors": 0
+   }
+  },
+  {
+   "name": "B. a snapshot was published from what the rules accepted (or nothing was accepted, and that is reported)",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "status": "published",
+    "snapshotId": "snap_34ef27c291a10c8c",
+    "version": 1,
+    "documents": 3,
+    "chunks": 3596,
+    "claims": 3
+   }
+  },
+  {
+   "name": "B. OFFLINE search: with internet access REVOKED the local snapshot still answers, with numbered citations (URL, dates, licence, hash)",
+   "pass": true,
+   "detail": {
+    "granted": false,
+    "results": 5,
+    "citations": [
+     {
+      "id": 1,
+      "title": "What’s New In Python 3.12 — Python 3.15.2 documentation",
+      "url": "https://docs.python.org/3/whatsnew/3.12.html",
+      "publisher": "docs.python.org",
+      "published_at": null,
+      "retrieved_at": "2026-11-11T10:47:13.672Z",
+      "license": "PSF-2.0",
+      "source_revision": "\"6af43394-70e5c\"",
+      "content_sha256": "ecca0b4ced4b23b2"
+     }
+    ],
+    "disputes": []
+   }
+  },
+  {
+   "name": "B. with internet revoked a collection is refused, not attempted",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "jobId": "fjob_36707ce70948ab39",
+    "status": "refused",
+    "code": "EGRESS_NOT_APPROVED"
+   }
+  },
+  {
+   "name": "internet access granted again by a human",
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "decided": "granted",
+    "granted": true,
+    "outcome": "approved"
+   }
+  },
+  {
+   "name": "C. second live collection: the three pages are unchanged, so NO new document was stored (hash-based change detection)",
+   "pass": true,
+   "detail": {
+    "stats": {
+     "unchanged": 3
+    },
+    "documents": 3
+   }
+  },
+  {
+   "name": "D. a SCHEDULED collection started by itself (trigger \"scheduled\", scheduled_for set) and finished",
+   "pass": true,
+   "detail": {
+    "job_id": "fjob_62cc349ef3a7fd84",
+    "trigger": "scheduled",
+    "scheduled_for": "2026-11-11T10:48:00.000Z",
+    "status": "completed",
+    "refusal_code": null,
+    "started_at": "2026-11-11T10:48:51.129Z",
+    "ended_at": "2026-11-11T10:49:01.955Z",
+    "stats": {
+     "unchanged": 3
+    }
+   }
+  },
+  {
+   "name": "E. the app was killed during a collection; after the restart that job is NOT left \"running\"",
+   "pass": true,
+   "detail": {
+    "statusBeforeKill": "running",
+    "statusAfterRestart": "failed",
+    "refusal": "APP_RESTART"
+   }
+  },
+  {
+   "name": "E. the knowledge base, sources, internet decision and settings survived the restart",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "E. a collection after the restart completes and creates NO duplicate documents",
+   "pass": true,
+   "detail": {
+    "status": "completed",
+    "documents": 3
+   }
+  }
+ ],
+ "notes": [
+  "Real documentation pages that quote prompt-injection-like phrases (e.g. in a release note about security) may be held for review or rejected by the rules; that is reported, not hidden.",
+  "Change detection of a CHANGED page is verified only against a local test server (test/sale-pipeline.test.js, mock). A public page cannot be made to change on demand, so no live claim is made for that case."
+ ],
+ "liveJob1": {
+  "job_id": "fjob_b48caf9b6d579727",
+  "trigger": "manual",
+  "scheduled_for": null,
+  "status": "completed",
+  "refusal_code": null,
+  "started_at": "2026-11-11T10:47:07.518Z",
+  "ended_at": "2026-11-11T10:47:19.067Z",
+  "stats": {
+   "fetched": 3,
+   "bytes": 1321202,
+   "documents": 3
+  },
+  "results": [
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.11.html",
+    "outcome": "fetched",
+    "code": null,
+    "http_status": 200,
+    "content_type": "text/html",
+    "bytes": 348516,
+    "content_sha256": "7fd38aec39ec67a262ef4b97a808c5865099ed965044ab94ff18b241c586126a",
+    "document_id": "doc_81326f3572278f97d3721410",
+    "fetched_at": "2026-11-11T10:47:08.230Z"
+   },
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.12.html",
+    "outcome": "fetched",
+    "code": null,
+    "http_status": 200,
+    "content_type": "text/html",
+    "bytes": 462428,
+    "content_sha256": "ecca0b4ced4b23b2ee8a4558ae6d42ebc5fa344db6a23931eec6f87cbf0a3ed7",
+    "document_id": "doc_293768429fec4ec8d38ad5e8",
+    "fetched_at": "2026-11-11T10:47:13.672Z"
+   },
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.13.html",
+    "outcome": "fetched",
+    "code": null,
+    "http_status": 200,
+    "content_type": "text/html",
+    "bytes": 510258,
+    "content_sha256": "1dffaa35f376608ee78574cd862f6edb2c08cd5b183b2c1fe3739ad05989faf2",
+    "document_id": "doc_a3f2911ecc3187e3477b1176",
+    "fetched_at": "2026-11-11T10:47:19.066Z"
+   }
+  ],
+  "events": [
+   {
+    "ts": "2026-11-11T10:47:07.518Z",
+    "kind": "source.start",
+    "detail": {
+     "urls": 3
+    }
+   },
+   {
+    "ts": "2026-11-11T10:47:19.066Z",
+    "kind": "source.end",
+    "detail": {
+     "documents": 3
+    }
+   }
+  ]
+ },
+ "liveDocuments": [
+  {
+   "url": "https://docs.python.org/3/whatsnew/3.13.html",
+   "status": "QUARANTINED",
+   "bytes": 510258,
+   "sha": "1dffaa35f376608e"
+  },
+  {
+   "url": "https://docs.python.org/3/whatsnew/3.12.html",
+   "status": "QUARANTINED",
+   "bytes": 462428,
+   "sha": "ecca0b4ced4b23b2"
+  },
+  {
+   "url": "https://docs.python.org/3/whatsnew/3.11.html",
+   "status": "QUARANTINED",
+   "bytes": 348516,
+   "sha": "7fd38aec39ec67a2"
+  }
+ ],
+ "liveProvenance": {
+  "schema_version": 1,
+  "document_id": "doc_a3f2911ecc3187e3477b1176",
+  "source_id": "lsrc_cee08662e9b58f1a",
+  "topic": "software_engineering",
+  "canonical_url": "https://docs.python.org/3/whatsnew/3.13.html",
+  "source_revision": "\"6af43394-7c932\"",
+  "published_at": null,
+  "retrieved_at": "2026-11-11T10:47:19.066Z",
+  "content_sha256": "1dffaa35f376608ee78574cd862f6edb2c08cd5b183b2c1fe3739ad05989faf2",
+  "license": {
+   "identifier": "PSF-2.0",
+   "index_allowed": true,
+   "training_allowed": false
+  },
+  "security": {
+   "status": "not_inspected",
+   "findings": []
+  },
+  "validation": {
+   "status": "QUARANTINED",
+   "reviewed_at": null
+  }
+ },
+ "liveValidation": {
+  "examined": 3,
+  "accepted": 3,
+  "rejected": 0,
+  "review": 0,
+  "discovery_only": 0,
+  "duplicates": 0,
+  "claims": 3,
+  "errors": 0
+ },
+ "liveStatusesAfterValidation": [
+  [
+   "https://docs.python.org/3/whatsnew/3.13.html",
+   "ACCEPTED"
+  ],
+  [
+   "https://docs.python.org/3/whatsnew/3.12.html",
+   "ACCEPTED"
+  ],
+  [
+   "https://docs.python.org/3/whatsnew/3.11.html",
+   "ACCEPTED"
+  ]
+ ],
+ "livePublish": {
+  "ok": true,
+  "status": "published",
+  "snapshotId": "snap_34ef27c291a10c8c",
+  "version": 1,
+  "documents": 3,
+  "chunks": 3596,
+  "claims": 3
+ },
+ "liveSearch": {
+  "granted": false,
+  "results": 5,
+  "citations": [
+   {
+    "id": 1,
+    "title": "What’s New In Python 3.12 — Python 3.15.2 documentation",
+    "url": "https://docs.python.org/3/whatsnew/3.12.html",
+    "publisher": "docs.python.org",
+    "published_at": null,
+    "retrieved_at": "2026-11-11T10:47:13.672Z",
+    "license": "PSF-2.0",
+    "source_revision": "\"6af43394-70e5c\"",
+    "content_sha256": "ecca0b4ced4b23b2"
+   }
+  ],
+  "disputes": []
+ },
+ "syncWithoutInternet": {
+  "ok": true,
+  "jobId": "fjob_36707ce70948ab39",
+  "status": "refused",
+  "code": "EGRESS_NOT_APPROVED"
+ },
+ "liveJob2": {
+  "job_id": "fjob_7125d2f26a18ff0e",
+  "trigger": "manual",
+  "scheduled_for": null,
+  "status": "completed",
+  "refusal_code": null,
+  "started_at": "2026-11-11T10:47:24.592Z",
+  "ended_at": "2026-11-11T10:47:40.468Z",
+  "stats": {
+   "unchanged": 3
+  },
+  "results": [
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.11.html",
+    "outcome": "unchanged",
+    "code": null,
+    "http_status": 304,
+    "content_type": null,
+    "bytes": null,
+    "content_sha256": null,
+    "document_id": null,
+    "fetched_at": "2026-11-11T10:47:29.931Z"
+   },
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.12.html",
+    "outcome": "unchanged",
+    "code": null,
+    "http_status": 304,
+    "content_type": null,
+    "bytes": null,
+    "content_sha256": null,
+    "document_id": null,
+    "fetched_at": "2026-11-11T10:47:35.202Z"
+   },
+   {
+    "url": "https://docs.python.org/3/whatsnew/3.13.html",
+    "outcome": "unchanged",
+    "code": null,
+    "http_status": 304,
+    "content_type": null,
+    "bytes": null,
+    "content_sha256": null,
+    "document_id": null,
+    "fetched_at": "2026-11-11T10:47:40.467Z"
+   }
+  ],
+  "events": [
+   {
+    "ts": "2026-11-11T10:47:24.593Z",
+    "kind": "source.start",
+    "detail": {
+     "urls": 3
+    }
+   },
+   {
+    "ts": "2026-11-11T10:47:40.468Z",
+    "kind": "source.end",
+    "detail": {
+     "documents": 0
+    }
+   }
+  ]
+ },
+ "liveScheduled": {
+  "job_id": "fjob_62cc349ef3a7fd84",
+  "trigger": "scheduled",
+  "scheduled_for": "2026-11-11T10:48:00.000Z",
+  "status": "completed",
+  "refusal_code": null,
+  "started_at": "2026-11-11T10:48:51.129Z",
+  "ended_at": "2026-11-11T10:49:01.955Z",
+  "stats": {
+   "unchanged": 3
+  }
+ },
+ "liveRestartJob": {
+  "statusBeforeKill": "running",
+  "statusAfterRestart": "failed",
+  "refusal": "APP_RESTART"
+ },
+ "endedAt": "2026-11-11T10:49:31.578Z",
+ "pass": true
+}

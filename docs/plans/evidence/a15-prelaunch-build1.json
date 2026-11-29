@@ -1,0 +1,47 @@
+{
+ "when": "2026-11-17T04:37:29.603Z",
+ "what": "A15 pre-launch record (Build 1 of 2, repro mode)",
+ "project": {
+  "name": "a5-project",
+  "files": 16,
+  "listSha256": "b53a0a72d088c50a0c9fdddbf6cc93d8980fecda2bc3ae7a35c19788394e8b0e"
+ },
+ "cache": {
+  "present": true,
+  "files": 886,
+  "bytes": 222529944,
+  "preparedAt": "2026-11-16T20:42:10.085Z",
+  "treeSha256": "b635e1c7cd1ac0c2865ac3ac64d9ab5d447600d4cadb602ef7a92ea4796c9415"
+ },
+ "signingFixture": {
+  "id": "codesovereign-repro-debug-v1",
+  "keystoreSha256": "a10be0074986bb3683d0e9d1d4ebe9728c071004b6ad4b6f6ae3ed1978dcd7ea",
+  "certSha256": "6d01f2659f214765919403ab40c44de38afb8ba174d308c888d86cdeeeda0321"
+ },
+ "buildConfig": {
+  "networking": "Disable",
+  "offline": true,
+  "repro": true,
+  "variant": "debug",
+  "commands": [
+   "dependencies --configuration debugRuntimeClasspath",
+   "assembleDebug",
+   "testDebugUnitTest"
+  ],
+  "gradleFlags": [
+   "-q",
+   "--console=plain",
+   "--no-daemon",
+   "--offline"
+  ],
+  "toolchain": {
+   "jdkMajor": 17,
+   "gradle": "8.13",
+   "agp": "8.13.2",
+   "kotlin": "2.1.21",
+   "apiLevel": 36,
+   "platform": "android-36",
+   "buildTools": "35.0.0"
+  }
+ }
+}

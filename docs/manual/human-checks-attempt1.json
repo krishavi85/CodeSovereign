@@ -1,0 +1,44 @@
+{
+ "startedAt": "2026-11-11T03:56:03.491Z",
+ "checks": [
+  {
+   "name": "run approval dialog",
+   "result": {
+    "ok": true,
+    "decided": "declined",
+    "status": "awaiting_approval",
+    "outcome": "no_checkbox"
+   },
+   "waitedMs": 7072
+  },
+  {
+   "name": "native folder picker",
+   "result": {
+    "ok": true,
+    "cancelled": true
+   },
+   "waitedMs": 221010
+  }
+ ],
+ "pageSawSources": {
+  "ok": true,
+  "sources": []
+ },
+ "pageSawAPath": false,
+ "approvalDecisions": [
+  {
+   "decision": "declined",
+   "source": "native_dialog",
+   "outcome": "no_checkbox",
+   "elapsed_ms": 7067,
+   "response": 0,
+   "checkbox": 0,
+   "scopes": "[\"dual_run\"]"
+  }
+ ],
+ "audit": [
+  "dual.run.create",
+  "approval.request",
+  "approval.declined"
+ ]
+}

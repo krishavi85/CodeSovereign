@@ -257,6 +257,8 @@
     ['ml-training', /\b(train (a|an|the|our|my)? ?(new )?(ml |ai |deep learning )?model|model training|fine-?tun(e|ing) (a|an|the|our)? ?(model|llm|network)|from-scratch training|pre-?train(ing)? (a|an)? ?(model|llm)|train a (neural net|transformer|classifier|lstm|cnn|rnn)|\blora\b|\bqlora\b|\bsft\b|\bdpo\b|\bgrpo\b|reinforcement learning from|rlhf)\b/i]
   ];
   function detectTarget(prompt) {
+    // A16: the platform classifier honours negations ("not for iOS", "not a web app") and conflicts; when it is decisive that the request is native Android that wins over the first-match order below
+    var AS = Engine.AndroidSpec; if (AS && AS.classifyPlatform) { var pc = AS.classifyPlatform(prompt); if (pc.platform === 'android') return 'android'; }
     for (var i = 0; i < TARGET_RE.length; i++) if (TARGET_RE[i][1].test(prompt)) return TARGET_RE[i][0];
     return 'web';
   }
@@ -312,7 +314,9 @@
     version: 1, way: 1, time: 1, day: 1, week: 1, month: 1, year: 1, number: 1, name: 1, title: 1, status: 1,
     web: 1, mobile: 1, desktop: 1, android: 1, ios: 1, extension: 1, browser: 1, server: 1, cloud: 1,
     test: 1, tests: 1, docker: 1, deployment: 1, environment: 1, access: 1, control: 1, management: 1,
-    example: 1, everything: 1, anything: 1, someone: 1, something: 1
+    example: 1, everything: 1, anything: 1, someone: 1, something: 1,
+    filter: 1, tab: 1, theme: 1, setting: 1, option: 1, shortcut: 1, animation: 1, export: 1, import: 1, integration: 1, analytic: 1, metric: 1,
+    notification: 1, style: 1, language: 1, widget: 1, plugin: 1, test: 1, mode: 1, layout: 1, sidebar: 1, menu: 1
   };
   // very small, deterministic singulariser — good enough for domain nouns
   function singular(w) {
@@ -355,6 +359,20 @@
     // The verb patterns above capture only the FIRST noun after the verb —
     // "manage recipes and ingredients" lost `ingredient`. Take the whole
     // coordinated list ("a, b and c") after a management verb.
+    // "a notes app with tags" / "a tracker with projects, labels and comments": plural nouns right after "<app-ish word> with" are things the app stores.
+    // Plural only (singular ones are usually features: "with search", "with dark mode"), and the stop list above still applies.
+    var PL = "[a-z][a-z-]{2,19}s";
+    var WITH = new RegExp("\\b(?:apps?|applications?|systems?|tools?|sites?|websites?|platforms?|managers?|trackers?|organi[sz]ers?|boards?|lists?|apis?|backends?)\\s+with\\s+(?:their |your |my |our |the |all |multiple |searchable |custom )*(" + PL + "(?:\\s*,\\s*(?:and\\s+)?" + PL + ")*(?:\\s*,?\\s+and\\s+" + PL + ")?)\\b", "gi");
+    var wm;
+    while ((wm = WITH.exec(raw)) !== null) {
+      wm[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/).forEach(function (w) { if (w) addHit(w); });
+    }
+    // "a recipe app", "a bookmark manager", "a habit tracker": the noun in front of an app-ish word is what the app is about. Adjectives in the same position
+    // ("a simple app", "a modern dashboard") are not nouns, so a list of common ones is skipped; anything unlisted still has to pass the stop list above.
+    var PRE_ADJ = { simple: 1, small: 1, basic: 1, new: 1, modern: 1, minimal: 1, minimalist: 1, responsive: 1, fast: 1, secure: 1, offline: 1, online: 1, nice: 1, clean: 1, great: 1, cool: 1, good: 1, personal: 1, private: 1, public: 1, social: 1, custom: 1, beautiful: 1, professional: 1, enterprise: 1, free: 1, open: 1, local: 1, little: 1, tiny: 1, big: 1, large: 1, quick: 1, easy: 1, dark: 1, light: 1, full: 1, real: 1, smart: 1, sample: 1, demo: 1, fun: 1, cute: 1, pretty: 1, lightweight: 1, powerful: 1, scalable: 1, robust: 1, complete: 1, single: 1, multi: 1, another: 1, other: 1, same: 1, working: 1, functional: 1, production: 1, realistic: 1, lean: 1, mini: 1, micro: 1, core: 1, generic: 1, hello: 1, world: 1, whole: 1, entire: 1, standard: 1, typical: 1, general: 1, native: 1, hosted: 1, shared: 1, team: 1, family: 1, company: 1, business: 1 };
+    var PRE = /\b([a-z][a-z-]{3,20})\s+(?:app|application|tracker|manager|organi[sz]er|planner|catalog(?:ue)?|library|diary|journal)\b/gi;
+    var pm;
+    while ((pm = PRE.exec(raw)) !== null) { if (!PRE_ADJ[pm[1].toLowerCase()]) addHit(pm[1]); }
     var LIST = /\b(?:manage|managing|track|tracking|organi[sz]e|organi[sz]ing|store|storing|catalog(?:ue)?|record|recording|log|logging)\s+(?:their |your |my |our |the |all )*([a-z][a-z-]{2,20}(?:\s*,\s*(?:and\s+)?[a-z][a-z-]{2,20})*\s*,?\s+and\s+[a-z][a-z-]{2,20})\b/gi;
     var lm;
     while ((lm = LIST.exec(raw)) !== null) {
@@ -539,6 +557,79 @@
       : Promise.resolve(null);
     return intentP.then(function (intent) { return _derivePrompt(prompt, opts, intent); },
       function () { return _derivePrompt(prompt, opts, null); });
+  }
+
+  /* ---- A16 (generator trial defect): an Android request is typed, stored and judged as an ANDROID app --------------------------------------------------------------------
+     The generic derivation above is built for web apps (frontend framework, REST API, Postgres, REST-CRUD requirements). For target 'android' the trial showed it call a request for a
+     native expense tracker "buildable, nothing unsupported" and attach web assumptions, a Postgres store, REST requirements and an invented entity ("native"), while Engine.Mobile
+     builds one generic in-memory list. This step corrects that: the product is an Android application, storage is device-local, web-only requirements are removed, junk entity words are
+     dropped, and EVERY requested capability the Android generator cannot build today is recorded as `unsupported` with its reason. ANDROID_GENERATOR_CAPS is the single place that says what
+     the generator really builds: a capability is only marked supported when the generator's source contains it; update it together with Engine.Mobile (never ahead of it). */
+  var ANDROID_GENERATOR_CAPS = {
+    // what Engine.Mobile.androidFiles emits today: one screen, an in-memory list of text items with an add button, two JVM unit tests of the trim rule
+    'item-list': true, 'unit-tests': true
+  };
+  var ANDROID_FEATURES = [
+    ['dashboard', 'a dashboard / overview screen', /\b(dashboard|overview|home screen|summary screen)\b/i],
+    ['amounts-and-dates', 'amounts, dates and typed records (income / expense)', /\b(income|expense|expenses|transaction|transactions|deposit|payment|amount|balance|budget)\b/i],
+    ['categories', 'categories', /\b(categor(y|ies)|tags?|labels?)\b/i],
+    ['edit-delete', 'editing and deleting records', /\b(edit|editing|delet(e|ing|ion)|remov(e|ing)|update|modify)\b/i],
+    ['persistent-storage', 'persistent local storage', /\b(persist(ent|ence)?|local storage|database|sqlite|offline|saved? (locally|on the device)|stored? (locally|on the device))\b/i],
+    ['summaries', 'summaries / reports (for example monthly)', /\b(summar(y|ies)|monthly|weekly|yearly|report|reports|statistics|totals?|insights?)\b/i],
+    ['search', 'search', /\bsearch(ing)?\b/i],
+    ['filtering', 'filtering', /\b(filter|filters|filtering|sort|sorting)\b/i],
+    ['theme-dark-light', 'a dark / light theme', /\b(dark|light)\b.{0,12}\b(theme|mode)\b|\bdark\b.{0,6}\blight\b|\btheming?\b/i],
+    ['navigation', 'several screens with navigation', /\b(navigation|navigate|multiple screens|several screens|tabs?|bottom (bar|nav(igation)?)|drawer)\b/i],
+    ['authentication', 'sign-in / authentication', /\b(log ?in|sign ?in|sign ?up|authenticat(e|ion)|passwords?|pin code|biometric|fingerprint|accounts?)\b/i],
+    ['backend-api', 'a backend / network API or sync', /\b(api|rest|backend|server|cloud|sync(hroni[sz]ation)?|online|web ?service)\b/i],
+    ['notifications', 'notifications / reminders', /\b(notifications?|reminders?|alarms?|push)\b/i],
+    ['charts', 'charts / graphs', /\b(charts?|graphs?|plots?|visuali[sz]ations?)\b/i],
+    ['export-import', 'export / import (CSV, PDF, backup)', /\b(export|import|csv|pdf|backup|share)\b/i],
+    ['media-device', 'camera, photos, maps or location', /\b(camera|photo|photos|scan(ner)?|barcode|maps?|location|gps)\b/i]
+  ];
+  var ANDROID_ENTITY_STOP = ['native', 'android', 'mobile', 'app', 'application', 'modern', 'dark', 'light', 'theme', 'personal', 'local', 'storage', 'financial', 'monthly', 'search', 'filtering', 'dashboard', 'tracker', 'registration', 'summary', 'summaries', 'income'];
+  var ANDROID_WEB_ONLY_REQ = /REST API|REST API surface|database schema with migrations|GraphQL|CORS|Dockerfile|Docker|Compose|HTTP|endpoint/i;
+  function applyAndroidTruth(contract, prompt) {
+    if (!contract || contract.target !== 'android') return contract;
+    // the catalogue (engine.androidspec.js) is the single source of truth; the inline list below is only a fallback when that script is not loaded (a test checks the two never drift)
+    var A = Engine.AndroidSpec; var featureSrc = A ? A.featureList() : ANDROID_FEATURES; var capSrc = A ? A.generatorCaps() : ANDROID_GENERATOR_CAPS;
+    var requested = featureSrc.filter(function (f) { return f[2].test(prompt); });
+    var unsup = [], supported = [];
+    requested.forEach(function (f) { (capSrc[f[0]] ? supported : unsup).push(f); });
+    contract.product = Object.assign({}, contract.product, { type: 'android_application', platform: 'android' });
+    contract.storage = { choice: 'device-local', reason: 'Android app: data stays on the device (framework SQLite when the generator supports persistence); the web-app database default (Postgres) does not apply' };
+    contract.supportedStack = { platform: 'android', language: 'kotlin', ui: 'android-views-xml', database: 'device-local', backend: 'none', api: null, build: 'gradle (offline, Windows Sandbox)', output: 'debug APK',
+      requestedBackend: requested.some(function (f) { return f[0] === 'backend-api'; }), requestedAuth: requested.some(function (f) { return f[0] === 'authentication'; }) };
+    contract.assumptions = [
+      { id: 'ASM-AND-001', about: 'platform', decision: 'native Android (Kotlin, View-based XML layouts), built as a debug APK offline in the Windows Sandbox', default: 'android', rationale: 'the request names a native Android app' },
+      { id: 'ASM-AND-002', about: 'dependencies', decision: 'only the libraries in the offline cache (androidx core-ktx, appcompat, material, constraintlayout); no Room, Compose or networking libraries', default: 'offline-cache', rationale: 'the builder compiles offline' }
+    ];
+    // web-only requirements do not apply to an Android app
+    var dropped = [];
+    contract.requirements = (contract.requirements || []).filter(function (r) { var tx = String(r.statement || r.text || r.title || ''); if (ANDROID_WEB_ONLY_REQ.test(tx)) { dropped.push(r.id); return false; } return true; });
+    // junk entity words (the generic parser took "native" from "native Android")
+    var before = (contract.entities || []).length;
+    contract.entities = (contract.entities || []).filter(function (e) { return ANDROID_ENTITY_STOP.indexOf(String(e && e.name || '').toLowerCase()) < 0; });
+    // one requirement per requested capability, with the honest status
+    var base = contract.requirements.length;
+    requested.forEach(function (f, i) {
+      var ok = !!capSrc[f[0]];
+      // same shape as every other requirement; implementationFiles stays EMPTY until the generator really emits source for the capability (never marked implemented without that evidence)
+      contract.requirements.push({ id: 'REQ-AND-' + String(base + i + 1).padStart(3, '0'), statement: 'The Android app provides ' + f[1] + '.', category: 'functional', priority: 'mandatory', acceptanceCriteria: [], dependsOn: [], implementationFiles: [], traceIds: [], status: ok ? 'planned' : 'unsupported', source: 'android-rules', capability: f[0], generatorSupport: ok ? 'supported' : 'unsupported' });
+    });
+    contract.unsupported = (contract.unsupported || []).concat(unsup.map(function (f) { return { id: 'UNS-AND-' + f[0], request: f[1], reason: 'the Android generator does not build this yet; it is NOT silently replaced by a generic screen' + (A && A.byId[f[0]] && A.byId[f[0]].unsupportedReason ? ' (' + A.byId[f[0]].unsupportedReason + ')' : '') }; }));
+    contract.scope = Object.assign({}, contract.scope, { excluded: (contract.scope && contract.scope.excluded || []).concat(unsup.map(function (f) { return 'UNS-AND-' + f[0]; })),
+      mandatory: (contract.scope && contract.scope.mandatory || []).filter(function (id) { return dropped.indexOf(id) < 0; }) });
+    contract.androidCoverage = { requestedCapabilities: requested.map(function (f) { return f[0]; }), supportedByGenerator: supported.map(function (f) { return f[0]; }), unsupportedByGenerator: unsup.map(function (f) { return f[0]; }),
+      droppedWebRequirements: dropped, droppedEntityWords: before - contract.entities.length,
+      completeness: requested.length === 0 ? 'no-capabilities-detected' : (unsup.length === 0 ? 'complete' : (supported.length ? 'partial' : 'generic-skeleton-only')) };
+    contract.totals = Object.assign({}, contract.totals, { requirements: contract.requirements.length, unsupported: contract.unsupported.length });
+    // the generator builds the supported part and REPORTS the rest (verdict stays "buildable" as the engine defines it for partial scope); the card and the ledger must show the list
+    // A16 milestone 2: the typed spec for the request, built by the rule-based builder (statuses from the catalogue, nothing copied from the prompt but a sanitised app name)
+    if (A && A.buildSpec) { var bs = A.buildSpec(prompt); if (bs.spec) { contract.androidSpec = bs.spec; contract.androidSpecValid = bs.ok === true; } contract.androidSpecReport = bs.report;
+      if (bs.report && bs.report.questions && bs.report.questions.length) { contract.blockingQuestions = (contract.blockingQuestions || []).concat(bs.report.questions.map(function (q) { return { id: q.id, question: q.question }; })); contract.totals = Object.assign({}, contract.totals, { blockingQuestions: contract.blockingQuestions.length }); } }
+    contract.verdictNote = unsup.length ? 'buildable as a skeleton only: ' + unsup.length + ' requested capabilities are not built (see unsupported[])' : null;
+    return contract;
   }
 
   function _derivePrompt(prompt, opts, intent) {
@@ -887,6 +978,7 @@
       contract.mode = 'from-prompt';
       if (!unsafe.length) contract.verdict = 'buildable';
     }
+    applyAndroidTruth(contract, prompt);
 
     var finish = function (llmReqs) {
       if (llmReqs && llmReqs.length) {

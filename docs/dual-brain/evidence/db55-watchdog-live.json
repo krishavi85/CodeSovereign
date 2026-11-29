@@ -1,0 +1,47 @@
+{
+ "startedAt": "2026-11-12T06:03:07.541Z",
+ "freeMbBefore": 18883,
+ "floorMb": 4096,
+ "steps": [],
+ "coderGeneratingAt": "2026-11-12T06:03:49.067Z",
+ "freeWhileGeneratingMb": 12114,
+ "ballastMb": 8832,
+ "freeWithBallastMb": 3396,
+ "watchdogTrippedAfterMs": 1262,
+ "freeAfterBallastReleaseMb": 18892,
+ "afterTrip": {
+  "status": "blocked",
+  "failureCode": "BLOCKED_RESOURCE",
+  "failureDetail": "free memory fell to 3396 MB, below the 4096 MB floor, while qwen3.5:9b was generating; the model was unloaded and nothing was forced",
+  "tasks": [
+   "brain_a:plan:done",
+   "brain_b:implement:failed"
+  ],
+  "watchdogEvent": {
+   "model": "qwen3.5:9b",
+   "freeMb": 3396,
+   "floorMb": 4096,
+   "action": "abort generation, unload model, block run"
+  },
+  "unloadConfirmed": [
+   true,
+   true
+  ],
+  "loadedModels": [],
+  "activeLeases": 0,
+  "freeAfterMb": 18851,
+  "patchArtifacts": 0,
+  "verifications": 0
+ },
+ "afterResume": {
+  "status": "verified",
+  "repairsUsed": 0,
+  "verdicts": [
+   "pass"
+  ],
+  "loadedModels": [],
+  "activeLeases": 0
+ },
+ "auditChainOk": true,
+ "endedAt": "2026-11-12T06:05:29.018Z"
+}

@@ -35,6 +35,104 @@
 
   var NODE_CORE = /^(node:)?(fs|path|http|https|os|url|vm|crypto|events|stream|util|assert|child_process|net|zlib|buffer|timers|dns|tls|readline|worker_threads|perf_hooks|process|module|string_decoder|querystring|test|sqlite|inspector|constants|console)$/;
 
+  /* ---------------- levels ----------------
+     PASS means "nothing failed". The level says whether that also means proven: a check that never ran,
+     or a requirement without passing evidence, keeps a project out of "verified". */
+  var HEADLINES = { verified: 'SOVEREIGN VERIFIED', unproven: 'CHECKS PASSED — NOT FULLY PROVEN', failed: 'NOT VERIFIED' };
+  function headline(level) { return HEADLINES[level] || HEADLINES.failed; }
+  // A record without a known level (written by an earlier build) is never read as verified.
+  function levelOf(dod) {
+    if (!dod || dod.PASS !== true) return 'failed';
+    return dod.level === 'verified' ? 'verified' : 'unproven';
+  }
+  // The verdict other screens show. The saved record decides; an older run state can lower it but never raise it,
+  // and without a record nothing is verified.
+  function verdictOf(dod, run) {
+    var r = run && (run.result || run.state);
+    if (r === 'PARTIAL') r = 'UNPROVEN';
+    var other = r && r !== 'VERIFIED' && r !== 'UNPROVEN' ? r : null;
+    if (!dod || typeof dod !== 'object') return r && r !== 'VERIFIED' ? r : 'UNKNOWN';
+    var level = levelOf(dod);
+    if (level === 'failed') return other || 'NOT VERIFIED';
+    if (other) return other;
+    return level === 'unproven' || r === 'UNPROVEN' ? 'UNPROVEN' : 'VERIFIED';
+  }
+  // a report counts only if it is an object carrying what the check reads, and does not say it could not check
+  function checked(report, keys) {
+    return !!report && typeof report === 'object' && !report.note && report.present !== false &&
+      keys.some(function (k) { return report[k] !== undefined; });
+  }
+  function gaps() {
+    var list = { unproven: [], notChecked: [] };
+    list.add = function (key, sentence) {
+      list.unproven.push(sentence);
+      if (key && list.notChecked.indexOf(key) < 0) list.notChecked.push(key);
+    };
+    return list;
+  }
+  // every requirement needs at least one passing piece of evidence and no failing one
+  function requirementGaps(g, contract, ledger) {
+    var reqs = (contract && contract.requirements) || [];
+    if (!reqs.length) { g.add('acceptanceCriteriaPass', 'No requirements are recorded.'); return; }
+    var byId = {};
+    ((ledger && ledger.claims) || []).forEach(function (c) { byId[c.requirementId] = c; });
+    var open = reqs.filter(function (r) {
+      var c = byId[r.id];
+      return !c || (c.failures || 0) > 0 || !(c.evidence || []).some(function (e) { return e.result === 'PASS'; });
+    });
+    if (open.length) g.add('acceptanceCriteriaPass', open.length + ' of ' + reqs.length + ' requirements have no passing evidence.');
+  }
+  function reportGaps(g, key, name, report, keys) {
+    if (!checked(report, keys)) g.add(key, name + ' was not checked.');
+  }
+  function stamp(dod, g) {
+    dod.level = !dod.PASS ? 'failed' : (g.unproven.length ? 'unproven' : 'verified');
+    dod.unproven = g.unproven;
+    dod.notChecked = g.notChecked;
+    return dod;
+  }
+  function webGaps(contract, ledger, scripts, gates, qualityGated) {
+    var g = gaps();
+    // the same files the accessibility audit looks at: not build output, dependencies or tests
+    var hasHtml = Object.keys(Engine.FS._data).some(function (p) {
+      return /\.html?$/i.test(p) && !/^\/?(\.sovereign|node_modules|\.git|dist|build|release|coverage|vendor)\//.test(p) && !/(^|\/)(test|tests|spec|__tests__|e2e)\//i.test(p);
+    });
+    if (!scripts.test) g.add('testsSucceed', 'There is no test script, so no tests were run.');
+    else if (gates.testsPass === undefined) g.add('testsSucceed', 'The tests have no recorded result.');
+    reportGaps(g, 'dependenciesConnected', 'The connections between files', j('connection-health.json'), ['broken']);
+    reportGaps(g, 'securityGatesPass', 'Security', j('security-findings.json'), ['bySeverity']);
+    reportGaps(g, 'architectureSound', 'Architecture', j('architecture-findings.json'), ['bySeverity']);
+    reportGaps(g, 'privacyRespected', 'Privacy', j('privacy-findings.json'), ['bySeverity']);
+    var a11y = j('a11y-findings.json');
+    if (!(a11y && !hasHtml && /not applicable/i.test(String(a11y.note || '')))) reportGaps(g, 'accessibilityPass', 'Accessibility', a11y, ['byImpact']);
+    reportGaps(g, 'visualIntegrityPass', 'Visual layout', j('visual-findings.json'), ['byImpact']);
+    reportGaps(g, 'licensesCompatible', 'Licences and dependencies', j('dependency-intel.json'), ['licensesCompatible', 'byImpact']);
+    reportGaps(g, 'performanceHealthy', 'Performance', j('perf-findings.json'), ['present', 'healthy', 'byImpact']);
+    if (qualityGated) reportGaps(g, 'codeQualityPass', 'Code quality', j('quality-findings.json'), ['pass']);
+    requirementGaps(g, contract, ledger);
+    if (contract && contract.journeys && contract.journeys.length) {
+      var jr = j('journey-evidence.json');
+      if (!(jr && jr.total > 0 && jr.covered >= jr.total)) g.add('acceptanceCriteriaPass', 'Not every user journey is covered by a passing test.');
+    }
+    var wantsL10n = ((contract && contract.requirements) || []).some(function (r) { return /locali[sz]|translat|i18n|multi-?lingual|right-to-left|\bRTL\b/i.test(r.statement || ''); });
+    var l10n = j('localization-findings.json');
+    if ((wantsL10n || (l10n && l10n.requested === true)) && !(l10n && typeof l10n === 'object' && !l10n.note && l10n.present !== false)) g.add('acceptanceCriteriaPass', 'Localisation was asked for and not checked.');
+    return g;
+  }
+
+  // the same questions for every target: was it only partial, did tests run, were the code reports made, is each requirement evidenced
+  function targetGaps(dod, contract, testsRan) {
+    var g = gaps();
+    if (dod.partial) g.add(null, 'Some stages could not run on this computer.');
+    if (!testsRan) g.add('testsSucceed', 'No tests were run for this target.');
+    reportGaps(g, 'securityGatesPass', 'Security', j('security-findings.json'), ['bySeverity']);
+    reportGaps(g, 'architectureSound', 'Architecture', j('architecture-findings.json'), ['bySeverity']);
+    reportGaps(g, 'privacyRespected', 'Privacy', j('privacy-findings.json'), ['bySeverity']);
+    var ledger = null; try { ledger = Engine.Ledger && Engine.Ledger.load(); } catch (_) {}
+    requirementGaps(g, contract, ledger);
+    return g;
+  }
+
   // A runtime-adapter target run (native mobile / ML training / blockchain) is
   // gated on its adapter evidence, not the web-observer criteria.
   // iOS is a special case — its DoD is split into per-stage evidence
@@ -81,6 +179,7 @@
         fullyVerified: fullyVerified
       }
     };
+    stamp(dod, targetGaps(dod, contract, false));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var ds3 = j('decision-state.json') || {};
@@ -143,6 +242,7 @@
           .concat(buildFailedNonGating ? ['build stage did not pass (non-gating for this target — the artifact still validates + loads)'] : [])
       }
     };
+    stamp(dod, targetGaps(dod, contract, target === 'desktop' && st.test === 'PASS'));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var dss = j('decision-state.json') || {};
@@ -203,6 +303,7 @@
         transactions: (tev && (tev.transactions || []).length) || 0
       }
     };
+    stamp(dod, targetGaps(dod, contract, criteria.testsSucceed === true));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var ds2 = j('decision-state.json') || {};
@@ -387,6 +488,7 @@
         assertions: (ledger && ledger.totals && ledger.totals.assertions) || 0
       }
     };
+    stamp(dod, webGaps(contract, ledger, scripts, gates, qualityGated));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var d2 = j('decision-state.json') || ds || {};
@@ -402,16 +504,20 @@
     var contract = Engine.Contract && Engine.Contract.load();
     var ev = j('execution-evidence.json') || {};
     var name = (contract && contract.product && contract.product.name) || 'project';
-    var line = function (label, ok) { return '| ' + label + (Array(Math.max(2, 26 - label.length)).join(' ')) + ' | ' + (ok === true ? 'PASS' : ok === false ? 'FAIL' : 'n/a') + ' |'; };
+    var line = function (label, ok) { return '| ' + label + (Array(Math.max(2, 26 - label.length)).join(' ')) + ' | ' + (ok === true ? 'PASS' : ok === false ? 'FAIL' : ok || 'n/a') + ' |'; };
     var c = dod.criteria || {};
+    var level = levelOf(dod);
+    var status = '**' + headline(level) + '**';
+    // a check that never ran is not shown as a pass
+    var shown = function (k) { return c[k] !== false && (dod.notChecked || []).indexOf(k) >= 0 ? 'NOT CHECKED' : c[k]; };
+    var reasons = dod.unproven && dod.unproven.length ? dod.unproven : ['This record does not say what was checked.'];
+    var notProven = level === 'unproven' ? '## Not proven\n\n' + reasons.map(function (r) { return '- ' + r; }).join('\n') + '\n\n' : '';
 
     // ---- iOS staged certificate ----
     if (dod.mode === 'target' && dod.target === 'ios') {
       var di = dod.detail || {}; var sg = di.stages || {};
       var stg = function (label, v) { return '| ' + label + (Array(Math.max(2, 22 - label.length)).join(' ')) + ' | ' + (v || 'n/a') + ' |'; };
-      var head = dod.PASS
-        ? (di.fullyVerified ? '**SOVEREIGN VERIFIED**' : '**SOVEREIGN VERIFIED — PARTIAL** (source + static; build/runtime need host tooling)')
-        : '**NOT VERIFIED**';
+      var head = status;
       var imd =
         '# CodeSovereign Release Certificate\n\n_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
         '- **Project:** ' + name + '\n- **Target:** Native iOS  (staged runtime adapter)\n' +
@@ -426,6 +532,7 @@
         stg('Device execution', sg.deviceExecution) + '\n' +
         stg('Simulator execution', sg.simulatorExecution) + '\n\n' +
         (di.blockers && di.blockers.length ? '**Host-limited stages:** ' + di.blockers.join('; ') + '\n\n' : '') +
+        notProven +
         '_Evidence: `.sovereign/mobile-ios-evidence.json`_\n';
       if (S()) S().write('release-certificate.md', imd);
       return imd;
@@ -436,7 +543,7 @@
       var dd = dod.detail || {}; var ss = dd.stages || {};
       var stg2 = function (label, v) { return '| ' + label + (Array(Math.max(2, 24 - label.length)).join(' ')) + ' | ' + (v || 'n/a') + ' |'; };
       var head2 = dod.PASS
-        ? (dod.partial ? '**SOVEREIGN VERIFIED — PARTIAL** (generation + ' + (dod.target === 'desktop' ? 'compile check' : 'MV3 validation') + '; the packaged build / runtime inspection need a toolchain)' : '**SOVEREIGN VERIFIED**')
+        ? status
         : (dd.adapterStatus === 'BLOCKED' ? '**BLOCKED** — ' + (dd.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**');
       var smd = '# CodeSovereign Release Certificate\n\n_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
         '- **Project:** ' + name + '\n- **Target:** ' + (dod.target === 'desktop' ? 'Native desktop (' + (dd.framework || 'Tauri/Electron') + ')' : 'Browser extension (Manifest V3)') + '  (staged runtime adapter)\n' +
@@ -444,6 +551,7 @@
         '| Stage | Result |\n|---|---|\n' +
         Object.keys(ss).map(function (k) { return stg2(k.replace(/([A-Z])/g, ' $1').replace(/^./, function (c0) { return c0.toUpperCase(); }), ss[k]); }).join('\n') + '\n\n' +
         (dd.blockers && dd.blockers.length ? '**Needs a toolchain:** ' + dd.blockers.join('; ') + '\n\n' : '') +
+        notProven +
         '_Evidence: `.sovereign/' + dd.evidenceFile + '`_\n';
       if (S()) S().write('release-certificate.md', smd);
       return smd;
@@ -457,19 +565,20 @@
         '- **Project:** ' + name + '\n' +
         '- **Target:** ' + (contract && contract.targetLabel || dod.target) + '  (runtime adapter)\n' +
         '- **Runtime:** ' + (d.runtime || 'n/a') + '\n' +
-        '- **Status:** ' + (dod.PASS ? '**SOVEREIGN VERIFIED**' : (d.blocked ? '**BLOCKED** — ' + (d.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**')) + '\n' +
+        '- **Status:** ' + (dod.PASS ? status : (d.blocked ? '**BLOCKED** — ' + (d.adapterReason || 'runtime prerequisite missing') : '**NOT VERIFIED**')) + '\n' +
         (d.contracts ? '- **Contracts:** ' + d.contracts.join(', ') + '\n' : '') +
         (d.transactions ? '- **On-chain transactions executed:** ' + d.transactions + '\n' : '') +
         (d.metric ? '- **Model metric:** ' + d.metric.name + ' = ' + d.metric.value + '\n' : '') + '\n' +
         '| Gate | Result |\n|---|---|\n' +
-        line('Artifact generated', c.artifactGenerated) + '\n' +
-        line('Build / compile', c.buildSucceeds) + '\n' +
-        line('Runtime verified', c.runtimeVerified) + '\n' +
-        line('Tests / assertions', c.testsSucceed) + '\n' +
-        line('No fake implementation', c.noFakeImplementation) + '\n' +
-        line('Security gates', c.securityGatesPass) + '\n' +
-        line('Architecture sound', c.architectureSound) + '\n' +
-        line('Privacy respected', c.privacyRespected) + '\n\n' +
+        line('Artifact generated', shown('artifactGenerated')) + '\n' +
+        line('Build / compile', shown('buildSucceeds')) + '\n' +
+        line('Runtime verified', shown('runtimeVerified')) + '\n' +
+        line('Tests / assertions', shown('testsSucceed')) + '\n' +
+        line('No fake implementation', shown('noFakeImplementation')) + '\n' +
+        line('Security gates', shown('securityGatesPass')) + '\n' +
+        line('Architecture sound', shown('architectureSound')) + '\n' +
+        line('Privacy respected', shown('privacyRespected')) + '\n\n' +
+        notProven +
         '_Evidence: `.sovereign/' + (d.evidenceFile || 'target-evidence.json') + '`_\n';
       if (S()) S().write('release-certificate.md', tmd);
       return tmd;
@@ -479,26 +588,27 @@
       '# CodeSovereign Release Certificate\n\n' +
       '_Generated ' + new Date(dod.generatedAt).toISOString() + '_\n\n' +
       '- **Project:** ' + name + '\n' +
-      '- **Status:** ' + (dod.PASS ? '**SOVEREIGN VERIFIED**' : '**NOT VERIFIED**') + '\n' +
+      '- **Status:** ' + status + '\n' +
       '- **Evidence assertions:** ' + ((dod.detail && dod.detail.assertions) || 0) + '\n' +
       '- **Failing requirements:** ' + ((dod.detail && dod.detail.ledgerFailing) == null ? 'n/a' : dod.detail.ledgerFailing) +
       (dod.detail && dod.detail.openManualClaims ? '  ·  open (needs human): ' + dod.detail.openManualClaims : '') + '\n\n' +
       '| Gate | Result |\n|---|---|\n' +
-      line('Implementation exists', c.implementationExists) + '\n' +
-      line('Dependencies connected', c.dependenciesConnected) + '\n' +
-      line('Build succeeds', c.buildSucceeds) + '\n' +
-      line('Tests succeed', c.testsSucceed) + '\n' +
-      line('Runtime action succeeds', c.runtimeActionSucceeds) + '\n' +
-      line('No fake implementation', c.noFakeImplementation) + '\n' +
-      line('Security gates', c.securityGatesPass) + '\n' +
-      line('Architecture sound', c.architectureSound) + '\n' +
-      line('Privacy respected', c.privacyRespected) + '\n' +
-      line('Accessibility', c.accessibilityPass) + '\n' +
-      line('Visual integrity', c.visualIntegrityPass) + '\n' +
-      line('Licences compatible', c.licensesCompatible) + '\n' +
-      line('Performance healthy', c.performanceHealthy) + '\n' +
-      line('Acceptance criteria', c.acceptanceCriteriaPass) + '\n\n' +
+      line('Implementation exists', shown('implementationExists')) + '\n' +
+      line('Dependencies connected', shown('dependenciesConnected')) + '\n' +
+      line('Build succeeds', shown('buildSucceeds')) + '\n' +
+      line('Tests succeed', shown('testsSucceed')) + '\n' +
+      line('Runtime action succeeds', shown('runtimeActionSucceeds')) + '\n' +
+      line('No fake implementation', shown('noFakeImplementation')) + '\n' +
+      line('Security gates', shown('securityGatesPass')) + '\n' +
+      line('Architecture sound', shown('architectureSound')) + '\n' +
+      line('Privacy respected', shown('privacyRespected')) + '\n' +
+      line('Accessibility', shown('accessibilityPass')) + '\n' +
+      line('Visual integrity', shown('visualIntegrityPass')) + '\n' +
+      line('Licences compatible', shown('licensesCompatible')) + '\n' +
+      line('Performance healthy', shown('performanceHealthy')) + '\n' +
+      line('Acceptance criteria', shown('acceptanceCriteriaPass')) + '\n\n' +
       (dod.detail && dod.detail.perf ? '_Perf: p50 ' + dod.detail.perf.p50 + 'ms · p95 ' + dod.detail.perf.p95 + 'ms · p99 ' + dod.detail.perf.p99 + 'ms · ' + dod.detail.perf.errors + ' errors · heap +' + dod.detail.perf.heapGrowthKB + 'KB' + (dod.detail.perf.leak ? ' · LEAK' : '') + '_\n\n' : '') +
+      notProven +
       (ledger ? '## Claims\n\n| Requirement | Confidence | Assertions |\n|---|---|---|\n' +
         (ledger.claims || []).map(function (cl) {
           return '| ' + String(cl.claim).slice(0, 70) + ' | ' + cl.confidence + ' | ' + cl.assertions + ' |';
@@ -510,6 +620,6 @@
 
   function load() { return j('definition-of-done.json'); }
 
-  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load };
+  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load, levelOf: levelOf, headline: headline, verdictOf: verdictOf };
   console.info('[DoD] definition-of-done gate ready — Engine.DoD');
 })();

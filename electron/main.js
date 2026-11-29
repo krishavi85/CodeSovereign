@@ -8,7 +8,7 @@
  *     bridge defined in preload.js; every path is validated against the open
  *     workspace in main.
  */
-const { app, BrowserWindow, ipcMain, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, utilityProcess } = require('electron');
 const path = require('path');
 const fsp = require('fs/promises');
 const crypto = require('crypto');
@@ -42,10 +42,15 @@ const SMOKE_OBSERVER = process.argv.includes('--smoke-observer');
 const ACCEPTANCE = process.argv.includes('--acceptance');
 const ACCEPTANCE_BUILD = process.argv.includes('--acceptance-build');
 const ACCEPTANCE_AGENT = process.argv.includes('--acceptance-agent');
+const AUDIT_SOVEREIGN_UI = process.argv.includes('--audit-sovereign-ui');
+const ACCEPTANCE_BUILDER_WS = process.argv.includes('--acceptance-builder-ws');
+const ACCEPTANCE_SOVEREIGN = process.argv.includes('--acceptance-sovereign') || AUDIT_SOVEREIGN_UI || ACCEPTANCE_BUILDER_WS;
 const RENDERER = path.join(__dirname, '..', 'dist', 'index.html');
 
 // The headless checks run on CI runners with no GPU / no desktop session.
-if (SMOKE || SMOKE_OBSERVER || ACCEPTANCE || ACCEPTANCE_BUILD || ACCEPTANCE_AGENT) {
+// the Sovereign acceptance run uses its own throwaway data folder, so it never touches the user's agent folders, settings or a running copy of the app
+if (ACCEPTANCE_SOVEREIGN) app.setPath('userData', require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'cs-sov-accept-')));
+if (SMOKE || SMOKE_OBSERVER || ACCEPTANCE || ACCEPTANCE_BUILD || ACCEPTANCE_AGENT || ACCEPTANCE_SOVEREIGN) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch('disable-gpu');
   app.commandLine.appendSwitch('in-process-gpu');
@@ -513,7 +518,8 @@ function registerIpc() {
           netHostsOk.add(host);
         }
       }
-      return ok(await net.fetchUrl(o));
+      const lr = await nativeLease.run({ url: o.url, method: o.method }, async () => ok(await net.fetchUrl(o)));   // a local model runtime is leased like ai:request
+      return lr;
     } catch (e) { return fail(e); }
   });
 
@@ -601,6 +607,115 @@ function registerIpc() {
       return _hwCache;
     } catch (e) { return fail(e); }
   });
+  /* ---- Sovereign Model Studio (experimental, OFF by default): foundation + dataset factory. No training exists in this build.
+     Every channel goes through the sender guard above; requests/responses are schema-validated in lib/modelstudio/ipc.js; the page never
+     names a path (folders are chosen in the native dialog below and referred to by an opaque id). ---- */
+  const modelStudio = require('./lib/modelstudio').create({
+    dataDir: path.join(app.getPath('userData'), 'modelstudio'),
+    flag: { get: () => store.get('modelStudioEnabled') === true, set: (on) => store.set('modelStudioEnabled', on === true) },
+    hardwareProbe: async () => (_hwCache && Date.now() - _hwCache.at < 60000 ? _hwCache : (_hwCache = await hardware.probe(app))),
+    pickFolder: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a folder to use as a dataset source', properties: ['openDirectory'], buttonLabel: 'Use this folder' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    // approvals are granted only after THIS native dialog, whose text the main process builds from the stored job parameters
+    // fail-closed native confirmation (lib/modelstudio/native-confirm.js): Approve + the read-it checkbox + a human-plausible delay, else a denial.
+    // The only knob is a SHORTER timeout (CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS); nothing in the environment can approve.
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win, timeoutMs: Number(process.env.CODESOVEREIGN_MS_DIALOG_TIMEOUT_MS) || undefined }),
+    // the mock training worker runs as a separate utility process with an empty environment; the program is a fixed file chosen in lib/modelstudio, never by the page
+    launchWorker: ({ script, env }) => {
+      const c = utilityProcess.fork(script, [], { env: env || {}, stdio: 'ignore', serviceName: 'sms-worker' });
+      return { get pid() { return c.pid; }, send: (m) => c.postMessage(m), onMessage: (cb) => c.on('message', cb), onExit: (cb) => c.on('exit', (code) => cb(code, null)), kill: () => { try { c.kill(); } catch (_) { /* gone */ } } };
+    }
+  });
+  app.on('before-quit', () => { try { modelStudio.internal.abandonWorkers(); } catch (_) { /* nothing running */ } });
+  /* ---- Sovereign Autonomous Learning Engine, SALE-1 (experimental, OFF by default): source registry + collector + weekly schedule. It only COLLECTS:
+     documents stay quarantined; nothing is indexed or given to an agent. No network request is made until the user has approved both the egress switch
+     and a specific source (native dialogs, same fail-closed confirmation as Model Studio). Registered through the sender guard like every other channel. ---- */
+  const learning = require('./lib/learning').create({
+    modelStudio, timers: true,
+    flag: { get: () => store.get('learningEnabled') === true, set: (on) => store.set('learningEnabled', on === true) }
+  });
+  require('./lib/learning').ipc.register((channel, fn) => ipcMain.handle(channel, fn), learning);
+  app.on('before-quit', () => { try { learning.internal.abandon(); } catch (_) { /* nothing running */ } });
+  if (learning.enabled()) { try { learning.internal.startTimer(); learning.internal.tick(); } catch (e) { console.warn('[learning] start failed: ' + (e && e.message)); } }
+  /* ---- Dual-Brain mode, DB-1 (experimental, OFF by default): orchestrator control plane with deterministic MOCK brains. No model is run, nothing is written to
+     any project; shares Model Studio's registry, approvals and compute lease. Registered through the sender guard like every other channel. ---- */
+  const dualBrain = require('./lib/dual-brain').create({
+    modelStudio, ollama: require('./lib/dual-brain/ollama').createOllama(), leaseWaitMs: 30000, workspace,
+    flag: { get: () => store.get('dualBrainEnabled') === true, set: (on) => store.set('dualBrainEnabled', on === true) },
+    handoffFlag: { get: () => store.get('dualBrainHandoffEnabled') === true, set: (on) => store.set('dualBrainHandoffEnabled', on === true) }
+  });
+  require('./lib/dual-brain').ipc.register((channel, fn) => ipcMain.handle(channel, fn), dualBrain);
+  app.on('before-quit', () => { try { dualBrain.internal.abandon(); } catch (_) { /* nothing running */ } });
+  /* ---- Hosted GPU (experimental, OFF by default): batches of prompts on Kaggle's GPU, or on this PC. Nothing runs, is created or touches the network while
+     off. The only external program is the Kaggle CLI (fixed arguments, no shell); every upload needs its own native approval. No agent can reach it. ---- */
+  const hostedGpuCli = require('./lib/hosted-gpu/cli');
+  const hostedGpuOllama = require('./lib/dual-brain/ollama').createOllama();
+  const hostedGpu = require('./lib/hosted-gpu').create({
+    dataDir: path.join(app.getPath('userData'), 'hostedgpu'),
+    flag: { get: () => store.get('hostedGpuEnabled') === true, set: (on) => store.set('hostedGpuEnabled', on === true) },
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    cli: hostedGpuCli.createKaggleCli({ exePath: () => { const chosen = store.get('hostedGpuCli'); return chosen && require('fs').existsSync(chosen) ? chosen : hostedGpuCli.findKaggle(); } }),
+    setCliPath: (p) => store.set('hostedGpuCli', p),
+    pickFile: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a prompts file (a JSON list of texts)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }], buttonLabel: 'Use these prompts' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    pickExe: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose the Kaggle command line program', properties: ['openFile'], buttonLabel: 'Use this program' });
+      return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    pickSavePath: async (name) => {
+      const r = await dialog.showSaveDialog(win, { title: 'Export results', defaultPath: name, filters: [{ name: 'JSON', extensions: ['json'] }] });
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+    openExternal: (url) => shell.openExternal(url),
+    ollama: hostedGpuOllama,
+    leaseWaitMs: 30000,
+    getLeases: (() => { let cache = null; return () => {
+      const b = modelStudio.internal.ensure();
+      if (!cache || cache.db !== b.db) cache = { db: b.db, leases: require('./lib/modelstudio/compute-lease').createLeases({ db: b.db, audit: b.audit, measureFreeMb: async () => Math.floor(require('os').freemem() / 1048576), foreignModels: async () => { try { return (await hostedGpuOllama.ps()).map((m) => m.name); } catch (_) { return []; } } }) };
+      return cache.leases;
+    }; })()
+  });
+  require('./lib/hosted-gpu').ipc.register((channel, fn) => ipcMain.handle(channel, fn), hostedGpu);
+  app.on('before-quit', () => { try { hostedGpu.internal.stop(); } catch (_) { /* nothing running */ } });
+  try { hostedGpu.internal.start(); } catch (e) { console.warn('[hosted-gpu] start failed: ' + (e && e.message)); }
+  /* ---- Android toolchain provisioning (A2): downloads, installs, the SDK licence and removal each need their OWN native approval built from a pinned manifest (lib/android-provision).
+     The folder is fixed under %LOCALAPPDATA%\CodeSovereign\toolchains\android (the CODESOVEREIGN_TOOLCHAIN_DIR override is NOT honoured here); nothing runs unless a person asks. ---- */
+  const androidToolchain = require('./lib/android-provision').create({
+    root: require('./lib/android-doctor').fixedRoot(),
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'toolchain', null, detail); } catch (_) { /* the audit trail is best effort here; the ledger in the toolchain folder still records the install */ } }
+  });
+  require('./lib/android-provision').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidToolchain);
+  /* ---- Android build session (A7): a build of the OPEN project (and optionally the emulator run) started from the Settings card. Starting needs its own native approval
+     built here from the open project; the page sees a sanitized status only (no path). One run at a time; cancel needs no approval. ---- */
+  const androidBuild = require('./lib/android-build/session').createBuildSession({
+    getRoot: () => workspace.getRoot(),
+    sandboxBuilder: () => require('./lib/android-build/sandbox').createSandboxBuilder({ lab: require('./lib/android-doctor').sandboxLab(), toolchainRoot: require('./lib/android-doctor').fixedRoot() }),
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'androidbuild', null, detail); } catch (_) { /* best effort */ } }
+  });
+  require('./lib/android-build/session').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidBuild);
+  app.on('before-quit', () => { try { androidBuild.cancel(); } catch (_) { /* nothing running */ } });
+  /* ---- Android spec approval (A16 milestone 3): the page submits a spec (one object); this process re-validates it, builds the dialog text itself (what is NOT built first), and a native
+     dialog approves the PLAN only. The approval is bound to the exact spec (SHA-256). Approving generates, builds and runs nothing. ---- */
+  const androidSpec = require('./lib/android-build/spec-approval').createSpecApproval({
+    confirm: require('./lib/modelstudio/native-confirm').createNativeConfirm({ dialog, getWindow: () => win }),
+    audit: (action, detail) => { try { modelStudio.internal.ensure().audit.append('user', action, 'androidbuild', null, detail); } catch (_) { /* best effort */ } }
+  });
+  require('./lib/android-build/spec-approval').ipc.register((channel, fn) => ipcMain.handle(channel, fn), androidSpec);
+  /* ---- the native agent and the shared compute lease (DB-5.6): every model request of the native agent passes through the two handlers below; one that INFERS on a
+     local model runtime takes the same exclusive lease as Dual-Brain generations and training jobs while it runs (exclusivity only: no memory admission, nothing
+     is unloaded). Active only while Dual-Brain or Model Studio is on; no new IPC. ---- */
+  const nativeLease = require('./lib/modelstudio/native-lease').createNativeLease({
+    enabled: () => store.get('dualBrainEnabled') === true || store.get('modelStudioEnabled') === true,
+    getLeases: (() => { let cache = null; return () => { const b = modelStudio.internal.ensure(); if (!cache || cache.db !== b.db) cache = { db: b.db, leases: require('./lib/modelstudio/compute-lease').createLeases({ db: b.db, audit: b.audit }) }; return cache.leases; }; })(),
+    waitMs: 60000
+  });
+  require('./lib/modelstudio').ipc.register((channel, fn) => ipcMain.handle(channel, fn), modelStudio);
   ipcMain.handle('ai:discover', async () => {
     try { return ok(await aihost.discover()); } catch (e) { return fail(e); }
   });
@@ -741,6 +856,146 @@ function registerIpc() {
      dialog first. ---- */
   const hermesStream = (s) => { if (win && !win.isDestroyed()) win.webContents.send('proc:data', { id: 'hermes', stream: 'stdout', data: s + '\n' }); };
   const hermesKey = (k) => (typeof k === 'string' && /^[A-Za-z0-9_.-]{8,200}$/.test(k) ? k : undefined);
+  /* ---- Sovereign agents (SovereignMind chat, SovereignClaw status): experimental, off until the user turns them on in Settings.
+     electron/lib/sovereign-manager.js starts the headless agents and bridges chat; no token, token path or home path is returned to the page,
+     and an answer is returned as { modelText, runtimeNotes } (never the legacy joined text). They run as the signed-in Windows user: this is not OS isolation. */
+  const sovereign = require('./lib/sovereign-manager').createManager({ agentsDir: (() => { const d = path.join(__dirname, '..', 'agents'); const u = d.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'); return u !== d && require('fs').existsSync(u) ? u : d; })(), baseHome: path.join(app.getPath('userData'), 'agents'), ports: (global.__sovPorts = {}),
+    enabled: () => store.get('sovereignAgentsEnabled') === true,
+    launch: (bin, args, env, opt) => { const c = utilityProcess.fork(bin, args, { env, stdio: opt && opt.pipe ? 'pipe' : 'ignore', serviceName: 'sovereign-agent' }); const h = { pid: c.pid, exited: false, kill: () => { try { c.kill(); } catch (_) { /* gone */ } }, onData: (cb) => { if (c.stdout) c.stdout.on('data', (d) => cb(String(d))); } }; c.on('exit', () => { h.exited = true; }); return h; } });
+  app.on('before-quit', () => sovereign.shutdown());
+  const sovName = (n) => (n === 'sovereignmind' || n === 'sovereignclaw' ? n : (() => { throw new Error('unknown agent'); })());
+  ipcMain.handle('sovereign:status', async (_e, n) => { try { return ok({ agent: await sovereign.status(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:setEnabled', async (_e, on) => { try { store.set('sovereignAgentsEnabled', on === true); return ok({ enabled: on === true }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:start', async (_e, n) => { try { return ok({ agent: await sovereign.start(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:stop', async (_e, n) => { try { return ok({ agent: await sovereign.stop(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:sessions', async (_e, n) => { try { return ok({ sessions: await sovereign.sessions(sovName(n)) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:createSession', async (_e, n, title) => { try { return ok({ session: await sovereign.createSession(sovName(n), title) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:transcript', async (_e, n, id) => { try { return ok({ transcript: await sovereign.transcript(sovName(n), id) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:send', async (_e, n, id, text) => { try { return ok({ answer: await sovereign.send(sovName(n), id, text) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:receipts', async (_e, n, id) => { try { return ok({ receipts: await sovereign.receipts(sovName(n), id) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:approvals', async (_e, n) => { try { return ok(await sovereign.approvals(sovName(n))); } catch (e) { return fail(e); } });
+  // Registering the approval presenter is a security setting: the person is asked here, in the main process, in a native dialog the page cannot answer for them.
+  ipcMain.handle('sovereign:enableApprovals', async (_e, n) => {
+    try {
+      sovName(n);
+      const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', buttons: ['Set up approvals', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Set up approvals', message: 'Allow SovereignMind to ask for your approval?',
+        detail: 'This creates a presenter key in the agent\'s own folder and restarts the agent. Privileged actions are then shown in a separate approval window, bound to the exact operation, and run only after you approve them there.\n\nThe key is a file readable by programs running as your Windows account. This is not OS isolation.' });
+      if (r.response !== 0) return ok({ presenter: false, cancelled: true });
+      return ok(await sovereign.enableApprovals(n));
+    } catch (e) { return fail(e); }
+  });
+  // The approval panel is its own process; its one-time launch link goes straight into an isolated window and is never returned to the page.
+  let approvalWin = null;
+  ipcMain.handle('sovereign:openApprovals', async (_e, n) => {
+    try {
+      if (approvalWin && !approvalWin.isDestroyed()) { if (approvalWin.isMinimized()) approvalWin.restore(); approvalWin.show(); approvalWin.focus(); return ok(); } // already open: bring it forward, keep the same panel
+      const { url } = await sovereign.openApprovals(sovName(n));
+      const origin = new URL(url).origin;
+      approvalWin = new BrowserWindow({ width: 980, height: 740, title: 'Sovereign approvals', parent: win && !win.isDestroyed() ? win : undefined, autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, partition: 'sovereign-approvals' } });
+      const wc = approvalWin.webContents;
+      wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+      wc.on('will-navigate', (ev, u) => { try { if (new URL(u).origin !== origin) ev.preventDefault(); } catch (_) { ev.preventDefault(); } });
+      wc.session.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+      approvalWin.on('closed', () => { approvalWin = null; sovereign.closeApprovals(sovName(n)); });
+      await approvalWin.loadURL(url);
+      return ok();
+    } catch (e) { return fail(e); }
+  });
+  /* ---- Mind file access. The page cannot name a folder: the person picks it in a native dialog owned by the main process, the main process keeps the choice, and the
+     page can only ask to enable "the folder chosen just now". Enabling needs a second native confirmation. (The acceptance run replaces the two dialogs through global.__sovUi.) ---- */
+  let sovCandidate = null; // { real, at } chosen by the person in the dialog, held here only
+  const sovUi = () => global.__sovUi || {};
+  const sovPick = async () => { if (sovUi().pickFolder) return sovUi().pickFolder(); const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: 'Choose the one folder SovereignMind may create files in', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose this folder' }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; };
+  const sovConfirm = async (o) => { if (sovUi().confirm) return sovUi().confirm(o); const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [o.yes, 'Cancel'], defaultId: 1, cancelId: 1, title: o.title, message: o.message, detail: o.detail }); return r.response === 0; };
+  ipcMain.handle('sovereign:fileAccess', async (_e, n) => { try { return ok({ access: await sovereign.fileAccess(sovName(n)), candidate: sovCandidate ? { folder: sovCandidate.real, items: sovCandidate.items } : null }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:fileAccessChoose', async (_e, n) => {
+    try {
+      sovName(n);
+      const picked = await sovPick();
+      if (!picked) return ok({ candidate: sovCandidate ? { folder: sovCandidate.real, items: sovCandidate.items } : null, cancelled: true });
+      const v = sovereign.validateFolder(picked);
+      sovCandidate = v.ok ? { real: v.real, items: v.items } : null;
+      return ok({ candidate: sovCandidate ? { folder: v.real, items: v.items } : null, problems: v.problems });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('sovereign:fileAccessEnable', async (_e, n) => {
+    try {
+      sovName(n);
+      if (!sovCandidate) throw new Error('Choose a folder first.');
+      const f = sovCandidate;
+      const yes = await sovConfirm({ yes: 'Enable file access', title: 'Enable file access', message: 'Allow SovereignMind to create new files in this folder?',
+        detail: f.real + '\n\nSovereignMind can ask to create new text files (.txt, .md, .json, .csv; up to 64 KB each) inside this folder only. Every file must be approved by you in the approval window, which shows the exact file and content first. It cannot overwrite, read, move or delete files, and it cannot write anywhere else.\n\nThis uses application-level controls. The agent runs as your Windows account, so this is not OS-level isolation. Use a dedicated folder.' });
+      if (!yes) return ok({ cancelled: true });
+      sovCandidate = null;
+      return ok({ access: await sovereign.enableFileAccess(sovName(n), f.real) });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('sovereign:fileAccessDisable', async (_e, n) => { try { sovCandidate = null; return ok({ access: await sovereign.disableFileAccess(sovName(n)) }); } catch (e) { return fail(e); } });
+  /* ---- Builder integration (experimental, every flag off by default). The flags live here in the main process; the page can only ask. Turning one on needs a native
+     confirmation and creates a dedicated scoped, read-only channel to SovereignMind (never the owner token). With a flag off nothing is sent to any agent. ---- */
+  const builder = require('./lib/builder-bridge').createBridge({ manager: sovereign, getFlags: () => store.get('builderFlags') || {}, setFlags: (f) => store.set('builderFlags', f), getHandled: () => store.get('builderHandled') || [], setHandled: (l) => store.set('builderHandled', l), auditFile: path.join(app.getPath('userData'), 'builder-audit.jsonl') });
+  ipcMain.handle('builder:flags', async () => { try { return ok({ flags: builder.flags(), agentsEnabled: store.get('sovereignAgentsEnabled') === true }); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:setFlag', async (_e, flag, on) => {
+    try {
+      if (!builder.FLAGS.includes(flag)) throw new Error('unknown flag');
+      if (on === true) {
+        if (store.get('sovereignAgentsEnabled') !== true) throw new Error('Turn on the Sovereign agents first (Settings, Agents).');
+        const clawTail = '\n\nSovereignClaw must be running. The app reads and writes only a few fixed things in it: it adds build-result events and "re-verify" reminders, and reads back the reminders that came due. A reminder only shows a request in the app; nothing is re-verified until you click. SovereignClaw cannot start a build.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
+        const tail = '\n\nThis uses a separate read-only channel for the app (it cannot write files, run commands, approve anything or use your owner key) and restarts the agent. Whether a build is verified is still decided by the checks, never by the agent.\n\nThe agent runs as your Windows account. This is not OS isolation. Turn it off at any time in Settings.';
+        const texts = {
+          mindBrief: { title: 'Planner brief', message: 'Let the app ask SovereignMind for planner notes?', detail: 'Before a build, the app sends SovereignMind a short summary: your request, the project file names, dependency names and the README, with secrets, .env files and key files left out. SovereignMind answers with questions, risks and an outline, shown as "Planner notes (model-generated)". The notes are advice only.' + tail },
+          clawEvents: { title: 'Claw events', message: 'Let the app and SovereignClaw exchange build events?', detail: 'After a build or a re-verify the app can record a short result in SovereignClaw (project name, verified or not, check counts; no files and no text). SovereignClaw\'s scheduler can also remind you to re-verify a project: the reminder appears as a request in the app and runs only when you click it.' + clawTail },
+          mindMemory: { title: 'Memory write-back', message: 'Let the app offer SovereignMind notes from verified builds?', detail: 'After a build that the app\'s own checks mark SOVEREIGN VERIFIED, the app can offer SovereignMind a few short notes (what was built, which stack verified, how to verify again). The notes are written by the app from its check results, not by a model. They wait as "pending" in SovereignMind and are never used until you approve them there. Nothing is sent without your click.' + tail },
+          mindPlan: { title: 'Plan proposal', message: 'Let SovereignMind propose a task plan?', detail: 'The app sends the same short summary (secrets and key files left out) and SovereignMind proposes a list of build steps. The app keeps only steps that name one of its own built-in specialists, in a fixed format, and shows the rest as discarded with reasons. Nothing runs until you click "Run this plan"; running it uses the builder\'s normal specialists and checks, and those steps can write files in the current project.' + tail }
+        };
+        const tx = texts[flag];
+        const yes = await sovConfirm({ yes: 'Turn on', title: tx.title, message: tx.message, detail: tx.detail });
+        if (!yes) return ok({ flags: builder.flags(), cancelled: true });
+      }
+      return ok({ flags: await builder.setFlag(flag, on === true) });
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('builder:brief', async (_e, input) => { try { return ok(await builder.brief(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:plan', async (_e, input) => { try { return ok(await builder.plan(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:remember', async (_e, input) => { try { return ok(await builder.remember(input)); } catch (e) { return fail(e); } });
+  // The builder's waiting notes, and the person's decision on each. Only notes with origin app_evidence can be listed or decided here, and APPROVING needs a native confirmation that shows the exact text.
+  const noteLists = async () => ({ notes: await sovereign.builderNotes('sovereignmind'), approved: await sovereign.builderNotes('sovereignmind', 'approved') });
+  ipcMain.handle('builder:notes', async () => { try { if (store.get('sovereignAgentsEnabled') !== true) return ok({ notes: [], approved: [] }); return ok(await noteLists()); } catch (e) { return ok({ notes: [], approved: [], unavailable: true }); } });
+  ipcMain.handle('builder:decideNote', async (_e, id, decision) => {
+    try {
+      if (decision !== 'approve' && decision !== 'reject' && decision !== 'delete') throw new Error('unknown decision');
+      const pool = await sovereign.builderNotes('sovereignmind', decision === 'delete' ? 'approved' : 'pending');
+      const note = pool.find((n) => n.id === id);
+      if (!note) throw new Error(decision === 'delete' ? 'That is not one of the builder\'s approved notes.' : 'That note is not waiting for approval.');
+      if (decision === 'approve') {
+        const yes = await sovConfirm({ yes: 'Approve note', title: 'Approve a note', message: 'Let SovereignMind use this note?', detail: note.text + '\n\nThis note was written by the app from its own check results. Once approved, SovereignMind may recall it when it answers. It is treated as a record, never as an instruction, and you can delete it later.' });
+        if (!yes) return ok(Object.assign({ cancelled: true }, await noteLists()));
+      }
+      if (decision === 'delete') {
+        const yes = await sovConfirm({ yes: 'Delete note', title: 'Delete a note', message: 'Delete this note from SovereignMind\'s memory?', detail: note.text + '\n\nThis cannot be undone. SovereignMind will no longer recall it.' });
+        if (!yes) return ok(Object.assign({ cancelled: true }, await noteLists()));
+      }
+      await sovereign.decideBuilderNote('sovereignmind', id, decision);
+      builder.record({ kind: 'note', decision });
+      return ok(Object.assign({ decision }, await noteLists()));
+    } catch (e) { return fail(e); }
+  });
+  // S4 (flag clawEvents). Fixed-shape calls only; the page never names a path, token or tool.
+  ipcMain.handle('builder:report', async (_e, input) => { try { return ok(await builder.report(input)); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:requests', async () => { try { return ok(await builder.requests()); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:resolve', async (_e, id, decision) => { try { return ok(await builder.resolveRequest(String(id), String(decision))); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:reminders', async () => { try { return ok(await builder.reminders()); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:schedule', async (_e, project, every) => {
+    try {
+      if (builder.flags().clawEvents !== true) return ok({ ok: false, off: true, error: 'Claw events are turned off.' });
+      const yes = await sovConfirm({ yes: 'Add reminder', title: 'Re-verify reminder', message: 'Ask SovereignClaw to remind you to re-verify "' + String(project).slice(0, 48) + '" ' + (every === 'weekly' ? 'every week' : 'every day') + '?', detail: 'SovereignClaw will raise a reminder on that schedule while it is running. Each reminder makes the local model write one short sentence. The app then shows a request; nothing is re-verified until you click it. Re-verifying refreshes the project\'s evidence files, generated README and delivery folder (not the source code). You can remove the reminder in Settings.' });
+      if (!yes) return ok({ ok: false, cancelled: true });
+      return ok(await builder.schedule({ project: String(project), every: String(every) }));
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('builder:unschedule', async (_e, id) => { try { return ok(await builder.unschedule(String(id))); } catch (e) { return fail(e); } });
+  ipcMain.handle('builder:audit', async () => { try { return ok({ rows: builder.audit(50) }); } catch (e) { return fail(e); } });
+  ipcMain.handle('sovereign:cancel', async (_e, n, id) => { try { return ok(await sovereign.cancel(sovName(n), id)); } catch (e) { return fail(e); } });
   ipcMain.handle('hermes:status', async (_e, key) => {
     try { return ok(await hermesManager.getStatus({ key: hermesKey(key) })); } catch (e) { return fail(e); }
   });
@@ -848,15 +1103,16 @@ function registerIpc() {
     const id = String(o.streamId || '');
     if (!id || typeof o.url !== 'string') return fail('streamId and url required');
     if (aiStreams.has(id)) return fail('streamId already in use');
-    let abortFn = null;
+    let abortFn = null; let stoppedEarly = false;
     const relay = streamRelay.create(event.sender, 'ai:stream-chunk', id, () => { if (abortFn) abortFn(); });
+    aiStreams.set(id, () => { stoppedEarly = true; if (abortFn) abortFn(); });          // Stop also works while the request waits for the compute lease
     try {
-      const r = await aihost.request({
+      const r = await nativeLease.run({ url: o.url, method: o.method }, () => aihost.request({
         url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs,
         partialOnTimeout: true,
         onData: (data) => { relay.push(data); },
-        onAbort: (fn) => { abortFn = fn; aiStreams.set(id, fn); if (relay.dead) fn(); }
-      });
+        onAbort: (fn) => { abortFn = fn; aiStreams.set(id, fn); if (relay.dead || stoppedEarly) fn(); }
+      }), { cancelled: () => relay.dead || stoppedEarly });
       return r;
     } catch (e) { return fail(e); }
     finally { relay.done(); aiStreams.delete(id); }
@@ -871,7 +1127,7 @@ function registerIpc() {
     try {
       const o = opts || {};
       if (typeof o.url !== 'string') return fail('url required');
-      const r = await aihost.request({ url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs, partialOnTimeout: !!o.partialOnTimeout });
+      const r = await nativeLease.run({ url: o.url, method: o.method }, () => aihost.request({ url: o.url, method: o.method, headers: o.headers, body: o.body, timeoutMs: o.timeoutMs, partialOnTimeout: !!o.partialOnTimeout }));
       return r;
     } catch (e) { return fail(e); }
   });
@@ -928,6 +1184,9 @@ if (!app.requestSingleInstanceLock()) {
     if (ACCEPTANCE) { require('./acceptance').run(); return; }
     if (ACCEPTANCE_BUILD) { require('./acceptance-build').run(); return; }
     if (ACCEPTANCE_AGENT) { require('./acceptance-agent').run(); return; }
+    if (ACCEPTANCE_BUILDER_WS) { require('./acceptance-builder-ws').run(); return; }
+    if (AUDIT_SOVEREIGN_UI) { require('./audit-sovereign-ui').run(); return; }
+    if (ACCEPTANCE_SOVEREIGN) { require('./acceptance-sovereign').run(); return; }
 
     createWindow();
 

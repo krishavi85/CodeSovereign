@@ -1,0 +1,117 @@
+{
+  "when": "2026-11-09T19:29:57.110Z",
+  "electron": "43.6.0",
+  "node": "24.20.0",
+  "model": "qwen2.5:7b-instruct",
+  "note": "Real Electron main, preload, IPC and utilityProcess; real agents and approval panel; real Ollama; throwaway data folder. The native consent dialog was not clicked.",
+  "steps": [
+    {
+      "name": "the preload exposes the sovereign bridge to the page (17 calls, none that takes a path, token or url)",
+      "ok": true,
+      "detail": "approvals,cancel,chooseFolder,createSession,disableFileAccess,enableApprovals,enableFileAccess,fileAccess,openApprovals,receipts,send,sessions,setEnabled,start,status,stop,transcript"
+    },
+    {
+      "name": "a fresh data folder: SovereignMind reads stopped and the experimental switch is off",
+      "ok": true
+    },
+    {
+      "name": "start is refused while the switch is off",
+      "ok": true
+    },
+    {
+      "name": "the switch can be turned on through the bridge and is stored by the main process",
+      "ok": true
+    },
+    {
+      "name": "both agents start through Electron utilityProcess and read running",
+      "ok": true,
+      "detail": "mind pid 14408, claw pid 22876, 666 ms"
+    },
+    {
+      "name": "the agents report the real model server as reachable",
+      "ok": true,
+      "detail": "model qwen2.5:7b-instruct"
+    },
+    {
+      "name": "nothing returned over the bridge contains a token or the agent folder path",
+      "ok": true
+    },
+    {
+      "name": "a real question is answered by the real model through the bridge (modelText and runtimeNotes, no joined text)",
+      "ok": true,
+      "detail": "2319 ms: \"I am SovereignMind, a reasoning and research assistant running locally on your computer.\""
+    },
+    {
+      "name": "Stop generating through the bridge cancels the run and the agent keeps running",
+      "ok": true,
+      "detail": "status cancelled"
+    },
+    {
+      "name": "after stop and start the chat is restored from the agent store",
+      "ok": true,
+      "detail": "turns 4"
+    },
+    {
+      "name": "approvals summary reads from the running agent (presenter registered, nothing pending)",
+      "ok": true,
+      "detail": "presenter registered by the harness (the consent dialog cannot be clicked here)"
+    },
+    {
+      "name": "openApprovals opens the isolated window and returns no launch link to the page",
+      "ok": true
+    },
+    {
+      "name": "the approval window exists, loaded the panel on 127.0.0.1, and the one-time launch fragment has been consumed",
+      "ok": true,
+      "detail": "http://127.0.0.1:62002/"
+    },
+    {
+      "name": "inside the approval window there is no desktop bridge, no require, no process, and the launch fragment is gone",
+      "ok": true,
+      "detail": "{\"desktop\":\"undefined\",\"req\":\"undefined\",\"proc\":\"undefined\",\"hash\":\"\",\"ready\":\"complete\",\"text\":\"Approval panel\\n\\nLocal, first-party prototype. It shows exactly what the agent's record binds; it does"
+    },
+    {
+      "name": "navigating the approval window to another origin is blocked",
+      "ok": true,
+      "detail": "http://127.0.0.1:62002/"
+    },
+    {
+      "name": "window.open from the approval window is denied",
+      "ok": true
+    },
+    {
+      "name": "closing the approval window ends the panel process",
+      "ok": true
+    },
+    {
+      "name": "file access: Mind restarted against a scripted model for the exact tool calls (the earlier steps used the real model)",
+      "ok": true
+    },
+    {
+      "name": "file access is OFF by default, with no folder, overwrite off, and the mode stated as not OS isolation",
+      "ok": true
+    },
+    {
+      "name": "the native picker is used, and a broad folder (the user profile) is refused with reasons and not remembered",
+      "ok": true,
+      "detail": "Choose a dedicated sub-folder, not C:\\Users\\krish itself."
+    },
+    {
+      "name": "a dedicated folder is accepted and shown back (empty)",
+      "ok": true
+    },
+    {
+      "name": "WITHOUT Node.js on this computer, enabling file access is refused with a clear message and nothing is changed",
+      "ok": true,
+      "detail": "File access needs Node.js 22 or newer installed on this computer (the file broker runs under Node's permission model). Install Node.js, then try again."
+    },
+    {
+      "name": "the agent keeps running without write tools after the refusal",
+      "ok": true
+    },
+    {
+      "name": "SovereignClaw ran alongside Mind the whole time and is still running; stopping it does not stop Mind",
+      "ok": true
+    }
+  ]
+}
