@@ -105,6 +105,19 @@
     return g;
   }
 
+  // the same questions for every target: was it only partial, did tests run, were the code reports made, is each requirement evidenced
+  function targetGaps(dod, contract, testsRan) {
+    var g = gaps();
+    if (dod.partial) g.add(null, 'Some stages could not run on this computer.');
+    if (!testsRan) g.add('testsSucceed', 'No tests were run for this target.');
+    reportGaps(g, 'securityGatesPass', 'Security', j('security-findings.json'), ['bySeverity']);
+    reportGaps(g, 'architectureSound', 'Architecture', j('architecture-findings.json'), ['bySeverity']);
+    reportGaps(g, 'privacyRespected', 'Privacy', j('privacy-findings.json'), ['bySeverity']);
+    var ledger = null; try { ledger = Engine.Ledger && Engine.Ledger.load(); } catch (_) {}
+    requirementGaps(g, contract, ledger);
+    return g;
+  }
+
   // A runtime-adapter target run (native mobile / ML training / blockchain) is
   // gated on its adapter evidence, not the web-observer criteria.
   // iOS is a special case — its DoD is split into per-stage evidence
@@ -151,6 +164,7 @@
         fullyVerified: fullyVerified
       }
     };
+    stamp(dod, targetGaps(dod, contract, false));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var ds3 = j('decision-state.json') || {};
@@ -213,6 +227,7 @@
           .concat(buildFailedNonGating ? ['build stage did not pass (non-gating for this target — the artifact still validates + loads)'] : [])
       }
     };
+    stamp(dod, targetGaps(dod, contract, target === 'desktop' && st.test === 'PASS'));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var dss = j('decision-state.json') || {};
@@ -273,6 +288,7 @@
         transactions: (tev && (tev.transactions || []).length) || 0
       }
     };
+    stamp(dod, targetGaps(dod, contract, criteria.testsSucceed === true));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var ds2 = j('decision-state.json') || {};
