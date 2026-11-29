@@ -35,6 +35,76 @@
 
   var NODE_CORE = /^(node:)?(fs|path|http|https|os|url|vm|crypto|events|stream|util|assert|child_process|net|zlib|buffer|timers|dns|tls|readline|worker_threads|perf_hooks|process|module|string_decoder|querystring|test|sqlite|inspector|constants|console)$/;
 
+  /* ---------------- levels ----------------
+     PASS means "nothing failed". The level says whether that also means proven: a check that never ran,
+     or a requirement without passing evidence, keeps a project out of "verified". */
+  var HEADLINES = { verified: 'SOVEREIGN VERIFIED', unproven: 'CHECKS PASSED — NOT FULLY PROVEN', failed: 'NOT VERIFIED' };
+  function headline(level) { return HEADLINES[level] || HEADLINES.failed; }
+  // A record without a known level (written by an earlier build) is never read as verified.
+  function levelOf(dod) {
+    if (!dod || dod.PASS !== true) return 'failed';
+    return dod.level === 'verified' ? 'verified' : 'unproven';
+  }
+  // a report counts only if it is an object carrying what the check reads, and does not say it could not check
+  function checked(report, keys) {
+    return !!report && typeof report === 'object' && !report.note && report.present !== false &&
+      keys.some(function (k) { return report[k] !== undefined; });
+  }
+  function gaps() {
+    var list = { unproven: [], notChecked: [] };
+    list.add = function (key, sentence) {
+      list.unproven.push(sentence);
+      if (key && list.notChecked.indexOf(key) < 0) list.notChecked.push(key);
+    };
+    return list;
+  }
+  // every requirement needs at least one passing piece of evidence and no failing one
+  function requirementGaps(g, contract, ledger) {
+    var reqs = (contract && contract.requirements) || [];
+    if (!reqs.length) { g.add('acceptanceCriteriaPass', 'No requirements are recorded.'); return; }
+    var byId = {};
+    ((ledger && ledger.claims) || []).forEach(function (c) { byId[c.requirementId] = c; });
+    var open = reqs.filter(function (r) {
+      var c = byId[r.id];
+      return !c || (c.failures || 0) > 0 || !(c.evidence || []).some(function (e) { return e.result === 'PASS'; });
+    });
+    if (open.length) g.add('acceptanceCriteriaPass', open.length + ' of ' + reqs.length + ' requirements have no passing evidence.');
+  }
+  function reportGaps(g, key, name, report, keys) {
+    if (!checked(report, keys)) g.add(key, name + ' was not checked.');
+  }
+  function stamp(dod, g) {
+    dod.level = !dod.PASS ? 'failed' : (g.unproven.length ? 'unproven' : 'verified');
+    dod.unproven = g.unproven;
+    dod.notChecked = g.notChecked;
+    return dod;
+  }
+  function webGaps(contract, ledger, scripts, gates, qualityGated) {
+    var g = gaps();
+    var hasHtml = Object.keys(Engine.FS._data).some(function (p) { return /\.html?$/i.test(p); });
+    if (!scripts.test) g.add('testsSucceed', 'There is no test script, so no tests were run.');
+    else if (gates.testsPass === undefined) g.add('testsSucceed', 'The tests have no recorded result.');
+    reportGaps(g, 'dependenciesConnected', 'The connections between files', j('connection-health.json'), ['broken']);
+    reportGaps(g, 'securityGatesPass', 'Security', j('security-findings.json'), ['bySeverity']);
+    reportGaps(g, 'architectureSound', 'Architecture', j('architecture-findings.json'), ['bySeverity']);
+    reportGaps(g, 'privacyRespected', 'Privacy', j('privacy-findings.json'), ['bySeverity']);
+    var a11y = j('a11y-findings.json');
+    if (!(a11y && !hasHtml && /not applicable/i.test(String(a11y.note || '')))) reportGaps(g, 'accessibilityPass', 'Accessibility', a11y, ['byImpact']);
+    reportGaps(g, 'visualIntegrityPass', 'Visual layout', j('visual-findings.json'), ['byImpact']);
+    reportGaps(g, 'licensesCompatible', 'Licences and dependencies', j('dependency-intel.json'), ['licensesCompatible', 'byImpact']);
+    reportGaps(g, 'performanceHealthy', 'Performance', j('perf-findings.json'), ['present', 'healthy', 'byImpact']);
+    if (qualityGated) reportGaps(g, 'codeQualityPass', 'Code quality', j('quality-findings.json'), ['pass']);
+    requirementGaps(g, contract, ledger);
+    if (contract && contract.journeys && contract.journeys.length) {
+      var jr = j('journey-evidence.json');
+      if (!(jr && jr.total > 0 && jr.covered >= jr.total)) g.add('acceptanceCriteriaPass', 'Not every user journey is covered by a passing test.');
+    }
+    var wantsL10n = ((contract && contract.requirements) || []).some(function (r) { return /locali[sz]|translat|i18n|multi-?lingual|right-to-left|\bRTL\b/i.test(r.statement || ''); });
+    var l10n = j('localization-findings.json');
+    if ((wantsL10n || (l10n && l10n.requested === true)) && !(l10n && typeof l10n === 'object' && !l10n.note && l10n.present !== false)) g.add('acceptanceCriteriaPass', 'Localisation was asked for and not checked.');
+    return g;
+  }
+
   // A runtime-adapter target run (native mobile / ML training / blockchain) is
   // gated on its adapter evidence, not the web-observer criteria.
   // iOS is a special case — its DoD is split into per-stage evidence
@@ -387,6 +457,7 @@
         assertions: (ledger && ledger.totals && ledger.totals.assertions) || 0
       }
     };
+    stamp(dod, webGaps(contract, ledger, scripts, gates, qualityGated));
     if (S()) {
       S().write('definition-of-done.json', dod);
       var d2 = j('decision-state.json') || ds || {};
@@ -510,6 +581,6 @@
 
   function load() { return j('definition-of-done.json'); }
 
-  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load };
+  Engine.DoD = { evaluate: evaluate, certificate: certificate, load: load, levelOf: levelOf, headline: headline };
   console.info('[DoD] definition-of-done gate ready — Engine.DoD');
 })();
