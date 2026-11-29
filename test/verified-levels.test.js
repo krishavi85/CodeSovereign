@@ -32,6 +32,10 @@ module.exports = async (t) => {
   const noHtml = world({ reports: { 'a11y-findings.json': { note: 'no HTML in the workspace — accessibility audit not applicable', byImpact: {} } } }).evaluate();
   t.equal('levels: accessibility does not apply without any page', noHtml.level, 'verified');
 
+  const na = { 'a11y-findings.json': { note: 'no HTML in the workspace — accessibility audit not applicable', byImpact: {} } };
+  t.equal('levels: pages only in tests or build output are not product pages, as the accessibility audit sees it', world({ reports: na, files: ['/test/fixtures/page.html', '/dist/index.html', '/coverage/report.html'] }).evaluate().level, 'verified');
+  t.equal('levels: a product page with a not-applicable report is unproven', world({ reports: na, files: ['/public/index.html'] }).evaluate().level, 'unproven');
+
   const red = world({ gates: { testsPass: false, buildPasses: true } }).evaluate();
   t.deepEqual('levels: a failing test is failed', [red.PASS, red.level], [false, 'failed']);
   const none = world({ requirements: [], claims: [] }).evaluate();

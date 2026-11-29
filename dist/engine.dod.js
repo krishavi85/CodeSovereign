@@ -93,7 +93,10 @@
   }
   function webGaps(contract, ledger, scripts, gates, qualityGated) {
     var g = gaps();
-    var hasHtml = Object.keys(Engine.FS._data).some(function (p) { return /\.html?$/i.test(p); });
+    // the same files the accessibility audit looks at: not build output, dependencies or tests
+    var hasHtml = Object.keys(Engine.FS._data).some(function (p) {
+      return /\.html?$/i.test(p) && !/^\/?(\.sovereign|node_modules|\.git|dist|build|release|coverage|vendor)\//.test(p) && !/(^|\/)(test|tests|spec|__tests__|e2e)\//i.test(p);
+    });
     if (!scripts.test) g.add('testsSucceed', 'There is no test script, so no tests were run.');
     else if (gates.testsPass === undefined) g.add('testsSucceed', 'The tests have no recorded result.');
     reportGaps(g, 'dependenciesConnected', 'The connections between files', j('connection-health.json'), ['broken']);

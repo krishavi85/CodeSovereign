@@ -15,6 +15,7 @@ const REPORTS = {
 function world(opts) {
   const o = opts || {};
   const files = { '/package.json': JSON.stringify({ scripts: o.scripts || { test: 'node t', build: 'node b' } }), '/public/app.js': '1' };
+  for (const p of o.files || []) files[p] = '<p>x</p>';
   const sov = Object.assign({ 'execution-evidence.json': { gates: o.gates || { testsPass: true, buildPasses: true } } }, REPORTS, o.reports || {});
   for (const k of Object.keys(sov)) if (sov[k] === undefined) delete sov[k];
   const requirements = o.requirements || [{ id: 'R1', statement: 'Save works' }];

@@ -61,6 +61,25 @@ module.exports = async (t) => {
     t.equal('readers: agent pipeline record ' + level, rec.sovereignVerified, flag);
   }
 
+  const archive = (level) => {
+    const sov = stale(level);
+    delete sov['ultramode-run.json'];
+    const D = load('engine.delivery.js', sov).Delivery;
+    return { text: D.assemble().entries.find((e) => e.name === 'README.md').data, dod: D.manifest().definitionOfDone };
+  };
+  const am = archive('unproven');
+  t.doesNotMatch('readers: archive README does not claim an unproven result', am.text, /SOVEREIGN VERIFIED|criteria PASS/);
+  t.match('readers: archive README says it is not fully proven', am.text, /not fully proven/);
+  t.equal('readers: archive manifest carries the level', am.dod.level, 'unproven');
+  t.match('readers: archive README for a verified record', archive('verified').text, /all 1 criteria PASS/);
+  const af = load('engine.delivery.js', { 'definition-of-done.json': { PASS: false, level: 'failed', criteria: { a: true } } }).Delivery;
+  t.doesNotMatch('readers: a failed record with no false criterion is not shown as all passing', af.assemble().entries.find((e) => e.name === 'README.md').data, /criteria PASS|SOVEREIGN VERIFIED/);
+
+  const verifyStep = load('engine.agents.js', {});
+  Object.assign(verifyStep.Sovereign, { analyze() {}, runEvidence: async () => {}, observe: async () => {} });
+  t.doesNotMatch('readers: the verify step does not call its own work verified', (await verifyStep.Agents.run('verify')).note, /^verified$|SOVEREIGN/);
+  t.doesNotMatch('readers: the certificate file is not labelled as verified', fs.readFileSync(path.join(__dirname, '..', 'dist', 'engine.sovereign.js'), 'utf8').match(/'release-certificate\.md':[^\n]*/)[0], /VERIFIED/);
+
   const delivered = (level) => {
     const sov = stale(level);
     delete sov['ultramode-run.json'];

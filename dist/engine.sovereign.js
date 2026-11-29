@@ -80,7 +80,7 @@
     'product-contract.json':     'Requirements with machine-checkable acceptance criteria',
     'evidence-ledger.json':      'Every claim -> evidence -> confidence, with assertion counts',
     'definition-of-done.json':   'The DoD gate: 9 criteria computed from the evidence',
-    'release-certificate.md':    'Cross-gate SOVEREIGN VERIFIED certificate',
+    'release-certificate.md':    'Cross-gate release certificate',
     'orchestrator-run.json':     'Last Ultra pipeline run (tasks, generators, DoD before/after)',
     'cost-analysis.json':        'Per-dependency cost tier + zero-cost alternatives (spec §30)',
     'cost-sovereignty.md':       'Readable mandatory vs optional cost breakdown',

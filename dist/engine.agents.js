@@ -81,7 +81,7 @@
         if (allowed('observe')) chain = chain.then(function () { return S.observe({ max: 25 }).catch(function () {}); });
         return chain.then(function () { try { S.analyze(); } catch (_) {} return flush(); }).then(function () {
           var ev = null; try { ev = JSON.parse(S.read('execution-evidence.json') || 'null'); } catch (_) {}
-          return { evidence: ev && ev.gates, note: 'verified' };
+          return { evidence: ev && ev.gates, note: 'analysis, tests and observation finished' };
         });
       } },
 

@@ -160,7 +160,9 @@
     var crit = dod.criteria || {};
     var keys = Object.keys(crit);
     var failing = dod.failing || keys.filter(function (k) { return !crit[k]; });
+    var level = Engine.DoD && Engine.DoD.levelOf ? Engine.DoD.levelOf(dod) : null;
     return {
+      level: level,
       pass: dod.pass === true || dod.passed === true || dod.status === 'PASS' || (keys.length > 0 && failing.length === 0),
       total: keys.length || dod.total || 0,
       passed: keys.length ? keys.length - failing.length : (dod.passed || 0),
@@ -214,7 +216,8 @@
     L.push('## Verdict — **' + m.verdict + '**\n');
     if (m.definitionOfDone) {
       var d = m.definitionOfDone;
-      L.push('- **Definition of Done:** ' + (d.pass ? '✅ all ' + d.total + ' criteria PASS'
+      L.push('- **Definition of Done:** ' + (d.level === 'verified' && d.pass ? '✅ all ' + d.total + ' criteria PASS'
+        : d.level === 'unproven' ? '🟨 nothing failed, but not fully proven (the certificate lists what was not checked)'
         : '⚠️ ' + d.passed + '/' + d.total + ' PASS — failing: `' + (d.failing.join('`, `') || 'n/a') + '`'));
     }
     if (m.performance) L.push('- **Performance:** p50 ' + m.performance.p50 + 'ms · p95 ' + m.performance.p95 +
@@ -226,7 +229,7 @@
     L.push('| Path | Purpose |');
     L.push('|---|---|');
     L.push('| `MANIFEST.json` | machine-readable index + per-file hashes |');
-    if (m.certificate) L.push('| `release-certificate.md` | the cross-gate SOVEREIGN VERIFIED certificate |');
+    if (m.certificate) L.push('| `release-certificate.md` | the cross-gate release certificate; its status line gives the verdict |');
     L.push('| `ultramode-report.md` | the full run narrative + requirement traceability |');
     L.push('| `evidence/` | every `.sovereign/` evidence file the verdict rests on (' + m.counts.evidence + ' files) |');
     L.push('| `continuation/` | `ultramode-run.json` + `ultramode-plan.json` — resume with `Engine.UltraMode.resume()` |');
