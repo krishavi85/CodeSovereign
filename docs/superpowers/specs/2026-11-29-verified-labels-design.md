@@ -1,6 +1,6 @@
 # Three-level verification result
 
-Date: 2026-11-29. Status: waiting for approval. Branch `fix/verified-labels` (from `feat/hosted-gpu`).
+Date: 2026-11-29. Status: approved by the user on 2026-11-29. Branch `fix/verified-labels` (from `feat/hosted-gpu`).
 
 ## Intent
 
