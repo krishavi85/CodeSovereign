@@ -3998,21 +3998,45 @@ h1{font-size:18px;color:var(--mut);font-weight:600;margin:0 0 14px}
       try { frame.setAttribute('csp', PREVIEW_CSP); } catch (_) {}
       frame.srcdoc = html == null ? '' : String(html);
     },
+    // The page to show. A project whose server serves public/ (what a generated full-stack app does) is shown by that page, even
+    // when an older /index.html (such as the sample project's) is still lying next to it.
+    entry(){
+      if (FS.exists('/public/index.html') && FS.exists('/server.js')
+        && /(path\.join\(\s*__dirname\s*,\s*['"]public['"]\s*\)|express\.static\([^)]*public)/.test(FS.read('/server.js') || '')) return '/public/index.html';
+      return FS.exists('/index.html') ? '/index.html' : null;
+    },
     build(){
-      const htmlPath = '/index.html';
-      if (!FS.exists(htmlPath)) return null;
+      const htmlPath = this.entry();
+      if (!htmlPath) return null;
+      // under public/ every local reference, relative or from the web root, is a file in public/
+      const local = htmlPath === '/public/index.html' ? (ref) => '/public/' + ref.replace(/^(\.?\/)+/, '') : (ref) => ref;
       let html = withDocumentStartCsp(FS.read(htmlPath) || '');
       // inline <link rel="stylesheet" href="..."> for local css
       html = html.replace(/<link[^>]+rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/g, (m, href) => {
-        if (FS.exists(href)) return '<style>' + (FS.read(href) || '') + '</style>';
+        if (FS.exists(local(href))) return '<style>' + (FS.read(local(href)) || '') + '</style>';
         return m;
       });
       // inline <script src="..."> for local js
       html = html.replace(/<script[^>]+src=["']([^"']+)["'][^>]*><\/script>/g, (m, src) => {
-        if (FS.exists(src)) return '<script>' + (FS.read(src) || '') + '</script>';
+        if (FS.exists(local(src))) return '<script>' + (FS.read(local(src)) || '') + '</script>';
         return m;
       });
+      if (htmlPath === '/public/index.html') html = this.withPageFiles(html);
       return html;
+    },
+    // The preview's policy blocks every load, so the page's own translation files travel with it. Without them a generated page
+    // replaces its English text with key names such as "app.title". Every other request still goes to the browser.
+    withPageFiles(html){
+      const files = {};
+      Object.keys(FS._data || {}).forEach((p) => {
+        if (/^\/public\/i18n\/[^/]+\.json$/.test(p) && FS.isFile(p)) files[p.slice('/public/'.length)] = FS.read(p) || '';
+      });
+      if (!Object.keys(files).length) return html;
+      const shim = '<script data-cs-preview-files>(function(){var files=' + JSON.stringify(files).replace(/</g, '\\u003c')
+        + ',real=window.fetch;window.fetch=function(u){var k=String(u).replace(/^(\\.?\\/)+/,"");'
+        + 'if(Object.prototype.hasOwnProperty.call(files,k))return Promise.resolve(new Response(files[k],{headers:{"content-type":"application/json"}}));'
+        + 'return real.apply(this,arguments);};})();</script>';
+      return html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, (meta) => meta + shim);
     },
     inspect(html){
       html = html == null ? (this.build() || '') : String(html);

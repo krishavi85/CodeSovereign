@@ -41,7 +41,8 @@ function buildMenu(send) {
         { label: 'Export Delivery Archive…', click: () => send('export-delivery') },
         { label: 'Reveal in File Manager', click: () => send('reveal') },
         { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit' }
+        // closing the window (then the app) lets the unsaved-work question come before anything is shut down
+        isMac ? { role: 'close' } : { label: 'Quit', accelerator: 'Ctrl+Q', click: (_item, w) => (w ? w.close() : app.quit()) }
       ]
     },
     {

@@ -1348,7 +1348,11 @@
       }
       const cfg = Engine.LLM && Engine.LLM.getConfig ? Engine.LLM.getConfig() : {};
       const key = cfg && cfg.apiKey;
-      if (key && cfg.providerId && /openai/i.test(cfg.providerId)) {
+      // The key and the prompt go to OpenAI only when OpenAI itself is the chosen provider and nothing points elsewhere.
+      // "openai_compat" is every other server that speaks the same protocol, local ones included.
+      const toOpenAI = cfg && cfg.enabled !== false && cfg.providerId === 'openai'
+        && (!cfg.baseUrl || /^https:\/\/api\.openai\.com(\/|$)/i.test(cfg.baseUrl));
+      if (key && toOpenAI) {
         const live = await liveHttp('https://api.openai.com/v1/images/generations', {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },

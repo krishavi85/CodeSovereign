@@ -273,7 +273,7 @@
 
   // Kill any live PTY sessions when the workspace/project switches, so a
   // stale shell rooted in the old folder doesn't linger unseen.
-  window.addEventListener('beforeunload', function () {
+  window.addEventListener('pagehide', function () {
     try { Object.keys(xterms).forEach(function (id) { D.terminal && D.terminal.kill(id); }); } catch (_) {}
   });
 })();
