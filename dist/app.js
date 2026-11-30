@@ -858,7 +858,7 @@ function runPreview() {
   }
   if (title) {
     const proj = Engine.Proj.current();
-    title.textContent = (proj ? proj.name : 'preview') + ' — preview';
+    title.textContent = (proj ? proj.name : 'preview') + ' — preview' + (Engine.Preview.entry() === '/public/index.html' ? ' (page only — the server is not running)' : '');
   }
   if (modal) modal.style.display = 'block';
   toast('Preview running in sandboxed iframe', '#34d399');
@@ -941,7 +941,15 @@ function openFile(p) {
   S.ideDirty = false;
   renderAll();
 }
+// The editor works on a copy of the open file. Without unsaved edits that copy follows the file, so what a run wrote is what you
+// see, and Save can never put an older text back.
+function syncIdeBuffer() {
+  if (!S.ideFile || S.ideDirty) return;
+  if (!Engine.FS.exists(S.ideFile)) { S.ideFile = null; S.ideBuffer = ''; return; }
+  S.ideBuffer = Engine.FS.read(S.ideFile) || '';
+}
 function saveFile() {
+  syncIdeBuffer();
   if (!S.ideFile) return;
   Engine.FS.write(S.ideFile, S.ideBuffer);
   S.ideDirty = false;
@@ -1560,6 +1568,7 @@ function bindPipelineModal() {
 
 
 function renderIDE() {
+  syncIdeBuffer();
   const allFiles = Object.keys(Engine.FS._data).filter(p => Engine.FS.isFile(p)).sort();
   if (!S.ideFile && allFiles.length > 0) { S.ideFile = allFiles[0]; S.ideBuffer = Engine.FS.read(S.ideFile) || ''; S.ideDirty = false; }
 
@@ -1697,6 +1706,8 @@ function renderIDE() {
 
   // Live Preview panel - shows the running app in a larger iframe
   const previewHtml2 = Engine.Preview.build();
+  const previewEntry = Engine.Preview.entry() || '/index.html';
+  const previewPageOnly = previewEntry !== '/index.html';
   let previewBody;
   if (previewHtml2){
     previewBody = `<div style="flex:1;display:flex;background:#0a0e17;min-height:0">
@@ -1705,10 +1716,10 @@ function renderIDE() {
           <div style="display:flex;align-items:center;gap:8px">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;animation:csPulse 1.6s infinite"></span>
             <span style="font-size:11px;font-weight:600;color:#34d399;letter-spacing:.05em">LIVE</span>
-            <span style="font-size:11.5px;color:#8b93a7">workspace preview <span style="color:#a9b0ff;font-family:'JetBrains Mono',monospace">preview://index.html</span></span>
+            <span style="font-size:11.5px;color:#8b93a7">workspace preview <span style="color:#a9b0ff;font-family:'JetBrains Mono',monospace">preview:/${esc(previewEntry)}</span></span>${previewPageOnly ? '<span style="font-size:11px;color:#f59e0b">page only — the server is not running, so saving and loading data will not work here</span>' : ''}
           </div>
           <div style="display:flex;align-items:center;gap:6px">
-            <span style="font-size:10.5px;color:#7b859c">${Engine.FS.count()} files \xb7 ${(Engine.FS.read('/index.html')||'').length} bytes</span>
+            <span style="font-size:10.5px;color:#7b859c">${Engine.FS.count()} files \xb7 ${(Engine.FS.read(previewEntry)||'').length} bytes</span>
             <span id="refreshPreviewPanel" title="Reload preview" style="width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);color:#8b93a7;cursor:pointer"><span style="width:13px;height:13px;display:inline-flex">${I.refresh}</span></span>
             <span id="openPreviewPanel" title="Open preview in new tab" style="width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);color:#8b93a7;cursor:pointer"><span style="width:13px;height:13px;display:inline-flex">${I.ext}</span></span>
           </div>
