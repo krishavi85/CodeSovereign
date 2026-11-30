@@ -150,7 +150,10 @@ module.exports = async function (t) {
       t.ok('metrics: a deterministic loss was recorded per step', db.get("SELECT COUNT(*) n FROM metrics WHERE job_id = ? AND name = 'loss'", r.jobId).n === 20);
       t.equal('the mock produced NO model version and NO deployment (it is not a model)', db.get('SELECT COUNT(*) n FROM model_versions').n + db.get('SELECT COUNT(*) n FROM deployments').n, 0);
       t.ok('the audit chain records create, approvals, consume and the transitions, and verifies', c.audit(200).chain.ok && c.audit(200).events.some((e) => e.action === 'approval.granted') && c.audit(200).events.filter((e) => e.action === 'job.transition').length >= 6);
-      t.equal('the worker process is gone', alive(c.jobGet(r.jobId).job.attempts[0] && db.get('SELECT pid FROM job_attempts WHERE job_id = ?', r.jobId).pid), false);
+      // the job is COMPLETED as soon as the supervisor says so; the worker it then kills takes a moment to be gone
+      const donePid = db.get('SELECT pid FROM job_attempts WHERE job_id = ?', r.jobId).pid;
+      await until(() => !alive(donePid), 5000, 'worker exit').catch(() => { /* reported by the check below */ });
+      t.equal('the worker process is gone', alive(donePid), false);
       let again = null; try { await c.jobResume(r.jobId); } catch (e) { again = e.code; }
       t.equal('a COMPLETED job cannot be resumed (terminal states never return to RUNNING)', again, 'ILLEGAL_TRANSITION');
     }
