@@ -87,7 +87,9 @@ module.exports = async function (t) {
       // answers that name another request, replay a used id, arrive late, or come from a queue that cannot do request-bound approvals
       const { rt, ws } = await bootMind({ askTimeoutMs: 400 });
       const sid = session(rt, 'Create notes/a.txt, notes/b.txt, notes/c.txt and notes/d.txt');
-      const stub = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-stub-' + (++n), expiresAtMs: Date.now() + 400 }; const info = build(slot); return OWN.own(info, await resp(info, slot)); } });
+      // a long expiry: these checks are about the id and the echo, and a slow CI machine can take over 400 ms to reach the write.
+      // Lateness has its own check below, with its own expiry.
+      const stub = (resp) => ({ async requestBound(build) { const slot = { id: 'apr-stub-' + (++n), expiresAtMs: Date.now() + 30000 };const info = build(slot); return OWN.own(info, await resp(info, slot)); } });
       const run = (resp) => call(rt, 'write_workspace_file', { target: 'T1', content: 'x' }, ctxOf(rt, sid, { approvals: stub(resp) }));
       const otherId = await run((i) => ({ decision: 'allow', id: 'apr-someone-else', bind: i.bind, echo: i.bind }));
       const noEcho = await run((i, s) => ({ decision: 'allow', id: s.id, bind: i.bind }));
