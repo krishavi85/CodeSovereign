@@ -140,6 +140,8 @@ function createWindow() {
     });
   }
 
+  require('./lib/leave-guard').install(win, dialog);
+
   win.on('close', () => {
     if (win && !win.isDestroyed()) {
       const b = win.getBounds();

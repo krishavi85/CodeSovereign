@@ -898,6 +898,7 @@ function deploy() {
 }
 
 function createProjectFromTemplate(name, templateId) {
+  window.CSDrafts.clear();
   const meta = Engine.Proj.create(name, templateId);
   resetAgentSession();
   toast('Scaffolded “' + meta.name + '” (' + meta.fileCount + ' files)', '#22d3ee');
@@ -921,6 +922,7 @@ function createProjectFromTemplate(name, templateId) {
 function openProject(id) {
   const meta = Engine.Proj.switchTo(id);
   if (!meta) return;
+  window.CSDrafts.clear();
   resetAgentSession();
   toast('Opened “' + meta.name + '”', '#22d3ee');
   S.screen = 'ide';
@@ -936,9 +938,7 @@ function deleteProject(id) {
   renderAll();
 }
 function openFile(p) {
-  S.ideFile = p;
-  S.ideBuffer = Engine.FS.read(p) || '';
-  S.ideDirty = false;
+  window.CSDrafts.select(p);
   renderAll();
 }
 // The editor works on a copy of the open file. Without unsaved edits that copy follows the file, so what a run wrote is what you
@@ -947,18 +947,29 @@ function syncIdeBuffer() {
   if (!S.ideFile || S.ideDirty) return;
   if (!Engine.FS.exists(S.ideFile)) { S.ideFile = null; S.ideBuffer = ''; return; }
   S.ideBuffer = Engine.FS.read(S.ideFile) || '';
+  S.ideBase = S.ideBuffer;
 }
 function saveFile() {
   syncIdeBuffer();
   if (!S.ideFile) return;
-  Engine.FS.write(S.ideFile, S.ideBuffer);
-  S.ideDirty = false;
-  toast('Saved ' + S.ideFile, '#34d399');
-  try { markArtifactWritten(S.ideFile); } catch (_) {}
-  renderAll();
+  const persist = window.CSPersist;
+  return window.CSDrafts.save({
+    path: S.ideFile,
+    text: S.ideBuffer,
+    write: writeIdeFile,
+    disk: persist ? persist.diskReader() : null,
+    confirm: (message) => showPromptModal({ title: 'Replace the newer version?', message: message, confirmLabel: 'Replace it', showInput: false }).then(Boolean)
+  });
+}
+function writeIdeFile(path, text) {
+  Engine.FS.write(path, text);
+  if (window.CSPersist && window.CSPersist.scratch()) toast('Kept in the scratch project only — it is not on disk yet. Use Save Project.', '#f59e0b');
+  else toast('Saved ' + path, '#34d399');
+  try { markArtifactWritten(path); } catch (_) {}
+  setTimeout(renderAll, 0);
 
   // Persist to backend
-  try { window.Backend && window.Backend.saveFile(S.ideFile, S.ideBuffer, Engine.Proj.current() ? Engine.Proj.current().id : null).catch(() => {}); } catch (e) {}
+  try { window.Backend && window.Backend.saveFile(path, text, Engine.Proj.current() ? Engine.Proj.current().id : null).catch(() => {}); } catch (e) {}
 }
 
 /* ============================================================
@@ -1543,9 +1554,7 @@ function runPipelinePick(appType) {
   const allFiles = Object.keys(Engine.FS._data || {}).filter(p => Engine.FS.isFile(p)).sort();
   if (allFiles.length > 0) {
     const main = allFiles.find(p => /\/index\.html$/.test(p)) || allFiles[0];
-    S.ideFile = main;
-    S.ideBuffer = Engine.FS.read(main) || '';
-    S.ideDirty = false;
+    window.CSDrafts.select(main);
   }
   // Sync build buckets
   try { syncBuildFromFS(); } catch (_) {}
@@ -2117,9 +2126,7 @@ function rvOpen(path) {
   if (c.status === 'deleted') { toast('Deleted by the agent — Undo restores it', '#f59e0b'); return; }
   if (window.CSEditor && window.CSEditor.reviewing()) window.CSEditor.endReview('left');
   S.screen = 'ide';
-  S.ideFile = path;
-  S.ideBuffer = Engine.FS.read(path) || '';
-  S.ideDirty = false;
+  window.CSDrafts.select(path);
   renderAll();
   const go = () => {
     const ed = window.CSEditor && window.CSEditor.ready ? window.CSEditor.current() : null;
@@ -2374,9 +2381,7 @@ async function newFileDialog() {
   const path = name.startsWith('/') ? name : '/' + name;
   if (Engine.FS.exists(path)) { toast('File already exists', '#f59e0b'); return; }
   Engine.FS.write(path, '// ' + fileName(path) + '\n');
-  S.ideFile = path;
-  S.ideBuffer = Engine.FS.read(path) || '';
-  S.ideDirty = false;
+  window.CSDrafts.select(path);
   try { markArtifactWritten(path); } catch (_) {}
   toast('Created ' + path, '#34d399');
   renderAll();

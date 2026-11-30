@@ -34,6 +34,8 @@ the project's own tests and do not count them. The coding agent's own "verified"
 
 ## Known limits
 
+- A project without a folder ("scratch") is kept in memory only: use **Save Project** before closing. Unsaved work is not
+  recovered after a crash, and a run can replace files in your folder. Details: [PROJECT_PERSISTENCE.md](PROJECT_PERSISTENCE.md).
 - Small local models often fail on harder changes (renames across files, longer features, subtle bugs).
 - Experimental features are off by default and have had little or no use by a person: Model Studio (trains no real model),
   Dual-Brain, Autonomous Learning, Hosted GPU (uploads to your own Kaggle account when you approve), Android builds in

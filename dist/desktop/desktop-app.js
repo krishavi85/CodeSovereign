@@ -23,6 +23,7 @@
     pendingBoot: []
   };
   window.CSDesktop = CSDesktop;
+  CSDesktop.applyTree = function (res) { return applyTree(res); };
 
   function toast(m, c) { try { window.toast && window.toast(m, c || '#22d3ee'); } catch (_) {} }
   function rerender() { try { window.renderAll(); } catch (_) {} }
@@ -54,6 +55,7 @@
 
   function applyTree(res) {
     if (!res || res.ok === false) { toast('Open failed: ' + (res && res.error || 'unknown'), '#ef4444'); return false; }
+    if (window.CSDrafts) window.CSDrafts.clear();   // asked about before getting here
     FS.__loadFromDisk(res.files || []);
     CSDesktop.project = {
       id: res.root, root: res.root, name: res.name,
@@ -74,14 +76,24 @@
     return true;
   }
 
+  // replacing the open project asks first when that would discard anything
+  function unlessDiscardRefused(go) {
+    if (!window.CSPersist) return Promise.resolve(go());
+    return window.CSPersist.confirmDiscard().then(function (ok) { return ok ? go() : undefined; });
+  }
+
   function openFolder(dir) {
-    return D.workspace.open(dir).then(applyTree).catch(function (e) { toast('Open failed: ' + e.message, '#ef4444'); });
+    return unlessDiscardRefused(function () {
+      return D.workspace.open(dir).then(applyTree).catch(function (e) { toast('Open failed: ' + e.message, '#ef4444'); });
+    });
   }
 
   function openFolderPicker() {
-    return D.workspace.pickAndOpen().then(function (res) {
-      if (res === null) return;                 // cancelled
-      applyTree(res);
+    return unlessDiscardRefused(function () {
+      return D.workspace.pickAndOpen().then(function (res) {
+        if (res === null) return;                 // cancelled
+        applyTree(res);
+      });
     });
   }
 
@@ -93,6 +105,10 @@
   }
 
   function newProjectFlow(opts) {
+    return unlessDiscardRefused(function () { createNewProject(opts); });
+  }
+
+  function createNewProject(opts) {
     opts = opts || {};
     promptNewProject(opts.name || 'my-app', opts.templateId || templateOptions()[0]).then(function (choice) {
       if (!choice) return;
@@ -161,9 +177,20 @@
   }
   function saveAll() {
     if (!FS.__hasWorkspace || !FS.__hasWorkspace()) { toast('Open a project folder first', '#f59e0b'); return; }
-    var n = 0;
-    Object.keys(FS._data).forEach(function (p) { if (FS.isFile(p) && !FS._data[p].binary) { FS.write(p, FS._data[p].content); n++; } });
-    FS.__flush().then(function () { toast('Flushed ' + n + ' files to disk', '#34d399'); });
+    // Files the app writes are already on disk; what is left is the editor's unsaved text. Rewriting every file would replace
+    // changes other programs made.
+    var edits = window.CSDrafts ? window.CSDrafts.latest() : {};
+    var disk = window.CSPersist ? window.CSPersist.diskReader() : null;
+    var chain = Promise.resolve(), n = 0;
+    Object.keys(edits).forEach(function (p) {
+      chain = chain.then(function () {
+        return window.CSDrafts.save({ path: p, text: edits[p], write: function (f, text) { FS.write(f, text); }, disk: disk,
+          confirm: function (m) { return window.showPromptModal({ title: 'Replace the newer version?', message: m, confirmLabel: 'Replace it', showInput: false }).then(Boolean); } });
+      }).then(function (wrote) { if (wrote) n++; });
+    });
+    chain.then(function () { return FS.__flush(); }).then(function () {
+      toast(n ? 'Saved ' + n + ' file(s) to disk' : 'Nothing unsaved', '#34d399'); rerender();
+    });
   }
 
   /* ---------------- credential migration ---------------- */
@@ -257,10 +284,12 @@
     el = document.createElement('div');
     el.id = 'csDesktopBanner';
     el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:120;display:flex;align-items:center;gap:12px;padding:10px 16px;background:#141a2b;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.5);font:500 12.5px Inter,sans-serif;color:#e6e9f2';
-    el.innerHTML = 'Scratch project — not saved to disk. ' +
-      '<button class="btn primary" id="csbNew" style="padding:5px 11px;font-size:12px">New Project</button>' +
+    el.innerHTML = 'Temporary scratch project — lost when you close or reload. ' +
+      '<button class="btn primary" id="csbSave" style="padding:5px 11px;font-size:12px">Save Project</button>' +
+      '<button class="btn ghost" id="csbNew" style="padding:5px 11px;font-size:12px">New Project</button>' +
       '<button class="btn ghost" id="csbOpen" style="padding:5px 11px;font-size:12px">Open Folder</button>';
     document.body.appendChild(el);
+    el.querySelector('#csbSave').onclick = function () { if (window.CSPersist) window.CSPersist.saveProject().then(ensureBanner); };
     el.querySelector('#csbNew').onclick = function () { newProjectFlow({}); };
     el.querySelector('#csbOpen').onclick = function () { openFolderPicker(); };
   }
@@ -418,8 +447,6 @@
     var _ra = window.renderAll;
     window.renderAll = function () { var r = _ra.apply(this, arguments); try { ensureBanner(); } catch (_) {} return r; };
 
-    // Flush pending disk writes before the window closes.
-    window.addEventListener('beforeunload', function () { try { FS.__flush && FS.__flush(); } catch (_) {} });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
